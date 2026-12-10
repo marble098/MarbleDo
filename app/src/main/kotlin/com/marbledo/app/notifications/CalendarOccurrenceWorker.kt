@@ -165,7 +165,7 @@ class CalendarOccurrenceWorker(
             contentIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val collapsedUpcoming = titles.firstOrNull()?.let { it } ?: days
+        val collapsedUpcoming = listOf(days, titles.firstOrNull().orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
         val notification = NotificationCompat.Builder(context, NotificationChannels.CALENDAR)
             .addExtras(Bundle().apply {
                 putBoolean(EXTRA_EDUCATIONAL_CONTENT, occasions.any { it.category == OccasionCategory.EDUCATIONAL })
@@ -178,13 +178,17 @@ class CalendarOccurrenceWorker(
             .setColor(accent)
             .setContentTitle(title)
             .setContentText(collapsedUpcoming)
-            .setSubText(days)
             .setNumber(occasions.size)
             .setStyle(inbox)
             .setContentIntent(pending)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(NotificationCompat.Builder(context, NotificationChannels.CALENDAR)
+                .setSmallIcon(R.drawable.ic_stat_calendar)
+                .setContentTitle(context.getString(R.string.app_name))
+                .setContentText(context.getString(R.string.notification_private))
+                .setShowWhen(false).build())
             .setShowWhen(false)
             .setAutoCancel(true)
             .addAction(
@@ -221,16 +225,11 @@ class CalendarOccurrenceWorker(
             events.size,
             TextNormalizer.formatDigits(events.size.toString(), numeralMode),
         )
-        val summary = context.getString(
-            R.string.calendar_notification_summary,
-            bidi.unicodeWrap(dateLabel),
-            bidi.unicodeWrap(eventCount),
-        )
         val eventTitles = events.map { bidi.unicodeWrap(it.title(languageTag)) }
         val title = context.getString(R.string.calendar_notification_title)
         val inbox = NotificationCompat.InboxStyle()
             .setBigContentTitle(dateLabel)
-            .setSummaryText(summary)
+            .setSummaryText(eventCount)
         eventTitles.take(MAX_VISIBLE_EVENTS).forEach { inbox.addLine(it) }
         val hiddenCount = eventTitles.size - MAX_VISIBLE_EVENTS
         if (hiddenCount > 0) {
@@ -256,7 +255,7 @@ class CalendarOccurrenceWorker(
             contentIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val collapsedEvent = eventTitles.firstOrNull()?.let { it } ?: summary
+        val collapsedEvent = listOf(dateLabel, eventTitles.firstOrNull().orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
         val mood = NotificationArtwork.mood(
             hasHoliday = events.any(Occasion::isHoliday),
             hasReligiousOccasion = events.any { it.category == OccasionCategory.RELIGIOUS },
@@ -289,13 +288,17 @@ class CalendarOccurrenceWorker(
             .setColor(accentColor)
             .setContentTitle(title)
             .setContentText(collapsedEvent)
-            .setSubText(eventCount)
             .setNumber(events.size)
             .setStyle(inbox)
             .setContentIntent(pending)
             .setCategory(NotificationCompat.CATEGORY_EVENT)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(NotificationCompat.Builder(context, NotificationChannels.OCCASIONS)
+                .setSmallIcon(R.drawable.ic_stat_calendar)
+                .setContentTitle(context.getString(R.string.app_name))
+                .setContentText(context.getString(R.string.notification_private))
+                .setShowWhen(false).build())
             .setShowWhen(false)
             .setOnlyAlertOnce(true)
             .setAutoCancel(true)

@@ -13,7 +13,6 @@ import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.drawable.toBitmap
 import com.marble098.marbledo.R
 import com.marbledo.core.data.settings.SettingsRepository
 import com.marbledo.domain.model.AppSettings
@@ -155,8 +154,6 @@ class ReminderReceiver : BroadcastReceiver() {
         val doneIntent = NotificationActions.done(context, id, requestCode = id.hashCode() * 2)
         val snoozeIntent = NotificationActions.snoozePicker(context, id, requestCode = id.hashCode() * 2 + 1)
         val themeAccent = notificationAccent(context.applicationContext, settings)
-        val largeIcon = NotificationArtwork.tintedFallbackIcon(context, R.drawable.ic_notification_large, themeAccent)
-            ?: ContextCompat.getDrawable(context, R.drawable.ic_notification_large)?.toBitmap()
         // Classification of the reminder decides the channel and the state chip: a task that
         // slipped goes to the loud "overdue" channel, today's work to the calm "today" one.
         val classification = ReminderClassification.of(task, System.currentTimeMillis(), zone)
@@ -177,19 +174,17 @@ class ReminderReceiver : BroadcastReceiver() {
         }
         val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_marble)
-            .setLargeIcon(largeIcon)
             .setColor(themeAccent)
             .setContentTitle(task.title)
-            .setContentText(stateWord)
-            .setSubText(listOf(priority, task.category).filter { it.isNotBlank() }.joinToString(" · "))
+            .setContentText(listOf(stateWord, detail).distinct().joinToString(" · "))
+            .setSubText(listOf(priority, task.category).filter { it.isNotBlank() }.distinct().joinToString(" · "))
             .setStyle(NotificationCompat.InboxStyle().also { inbox ->
                 inbox.setBigContentTitle(task.title)
                 inbox.addLine(stateWord)
-                inbox.addLine(detail)
+                if (detail != stateWord) inbox.addLine(detail)
                 if (task.checklist.isNotEmpty()) inbox.addLine(TextNormalizer.formatDigits(context.getString(R.string.notification_checklist,
                     task.checklist.count { it.isDone }, task.checklist.size), settings.numeralMode))
                 if (task.description.isNotBlank()) inbox.addLine(task.description.take(200))
-                inbox.setSummaryText(priority)
             })
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(NotificationCompat.Builder(context, channel)

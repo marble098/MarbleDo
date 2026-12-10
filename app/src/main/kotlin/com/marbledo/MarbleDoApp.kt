@@ -12,7 +12,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings as AndroidSettings
 import android.widget.Toast
-import android.view.accessibility.AccessibilityManager
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
@@ -91,23 +90,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import com.marbledo.core.designsystem.FloatingGlassTabBar
+import com.marbledo.core.designsystem.floatingTabBarHeight
 import com.marbledo.core.designsystem.GlassTabItem
 import com.marbledo.core.designsystem.LocalGlassNavInset
 import com.marbledo.core.designsystem.MarbleGlass
 import com.marbledo.core.designsystem.MarbleSpacing
-import com.marbledo.core.designsystem.TabBarAutoHide
-import com.marbledo.core.designsystem.glassBackdropSource
-import com.marbledo.core.designsystem.glassTintOnBackground
 import com.marbledo.core.designsystem.MarblePalettes
 import com.marbledo.core.data.backup.BackupCodec
 import com.marbledo.core.data.backup.BackupEnvelope
@@ -621,7 +611,7 @@ fun MarbleDoApp(
                     ) {
                         Surface(
                             shape = androidx.compose.foundation.shape.RoundedCornerShape(MarbleGlass.corner),
-                            color = glassTintOnBackground(),
+                            color = colors.surfaceContainerHigh,
                             modifier = Modifier.padding(
                                 start = MarbleSpacing.sm,
                                 top = MarbleSpacing.sm,
@@ -669,7 +659,7 @@ fun MarbleDoApp(
                                     icon = {
                                         Icon(
                                             if (selected) destination.selectedIcon else destination.unselectedIcon,
-                                            contentDescription = stringResource(destination.label),
+                                            contentDescription = null,
                                         )
                                     },
                                     label = {
@@ -679,8 +669,8 @@ fun MarbleDoApp(
                                         )
                                     },
                                     colors = NavigationRailItemDefaults.colors(
-                                        selectedIconColor = colors.primary,
-                                        selectedTextColor = colors.primary,
+                                        selectedIconColor = colors.onPrimaryContainer,
+                                        selectedTextColor = colors.onSurface,
                                         indicatorColor = colors.primaryContainer,
                                         unselectedIconColor = colors.onSurfaceVariant,
                                         unselectedTextColor = colors.onSurfaceVariant,
@@ -696,46 +686,24 @@ fun MarbleDoApp(
                         }
                     }
                 } else {
-                    // The compact shell: one floating liquid-glass tab bar over full-bleed content,
-                    // with a real capture of what scrolls underneath it (docs/UI_OVERHAUL_2025.md).
-                    val backdrop = rememberGraphicsLayer()
-                    val backdropOrigin = remember { mutableStateOf(Offset.Zero) }
-                    val autoHide = remember { mutableStateOf(TabBarAutoHide()) }
+                    // Reserve real layout space for navigation instead of placing an invisible
+                    // touch target over scrolling content. The keyboard alone hides the dock.
                     val density = LocalDensity.current
-                    val thresholdPx = with(density) { MarbleGlass.scrollThreshold.toPx() }
+                    val barHeight = floatingTabBarHeight(density.fontScale)
                     val navBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     val imeBottom = with(density) { WindowInsets.ime.getBottom(this).toDp() }
-                    val contentInset = maxOf(MarbleGlass.clearance(navBarsBottom), imeBottom)
-                    // The bar follows sustained scroll direction. Reduced-motion users and
-                    // touch-exploration (TalkBack) users get a bar that never moves.
-                    val touchExplorationEnabled = rememberTouchExplorationEnabled()
-                    val autoHideEnabled = !settings.reduceMotion && !touchExplorationEnabled
-                    LaunchedEffect(autoHideEnabled, imeBottom > 0.dp) {
-                        if (!autoHideEnabled || imeBottom > 0.dp) autoHide.value = autoHide.value.reset()
-                    }
-                    val scrollConnection = remember(autoHideEnabled, thresholdPx) {
-                        object : NestedScrollConnection {
-                            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                                if (autoHideEnabled && source == NestedScrollSource.UserInput) {
-                                    autoHide.value = autoHide.value.scrolled(available.y, thresholdPx)
-                                }
-                                return Offset.Zero
+                    val showDock = imeBottom <= 0.dp
+                    Column(
+                        Modifier.fillMaxSize()
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+                    ) {
+                        val contentInset = if (showDock) MarbleGlass.clearanceGap else maxOf(navBarsBottom, imeBottom)
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                            CompositionLocalProvider(LocalGlassNavInset provides contentInset) {
+                                content(Modifier.widthIn(max = 880.dp).fillMaxSize())
                             }
                         }
-                    }
-                    Box(Modifier.fillMaxSize().nestedScroll(scrollConnection)) {
-                        Box(
-                            Modifier
-                                .fillMaxSize()
-                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                                .onGloballyPositioned { backdropOrigin.value = it.positionInWindow() }
-                                .glassBackdropSource(backdrop),
-                        ) {
-                            CompositionLocalProvider(LocalGlassNavInset provides contentInset) {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                                    content(Modifier.widthIn(max = 880.dp).fillMaxSize())
-                                }
-                            }
+                        if (showDock) {
                             FloatingGlassTabBar(
                                 items = destinations.map { destination ->
                                     GlassTabItem(
@@ -745,21 +713,11 @@ fun MarbleDoApp(
                                     )
                                 },
                                 selectedIndex = destinations.indexOfFirst { it.key == selectedDestination.key },
-                                onSelect = { index ->
-                                    navigateTo(destinations[index].key)
-                                    autoHide.value = autoHide.value.reset()
-                                },
-                                backdrop = backdrop,
-                                backdropOrigin = backdropOrigin.value,
-                                visible = autoHide.value.shouldShow(autoHideEnabled, imeBottom > 0.dp),
+                                onSelect = { index -> navigateTo(destinations[index].key) },
+                                barHeight = barHeight,
                                 modifier = Modifier
-                                    .align(Alignment.BottomCenter)
                                     .navigationBarsPadding()
-                                    .padding(
-                                        bottom = MarbleGlass.floatGap,
-                                        start = MarbleGlass.floatMargin,
-                                        end = MarbleGlass.floatMargin,
-                                    ),
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
                             )
                         }
                     }
@@ -1047,21 +1005,3 @@ private fun Context.findActivity(): android.app.Activity? {
 private fun isSystemDark(context: Context): Boolean =
     context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
         android.content.res.Configuration.UI_MODE_NIGHT_YES
-
-/**
- * Whether touch exploration (TalkBack and friends) is active. Observe the system setting instead
- * of sampling it during composition: the bar must reappear immediately if accessibility is turned
- * on while it is hidden (docs/UI_OVERHAUL_2025.md, "Accessibility").
- */
-@Composable
-private fun rememberTouchExplorationEnabled(): Boolean {
-    val context = LocalContext.current
-    val manager = remember(context) { context.getSystemService(AccessibilityManager::class.java) }
-    var enabled by remember(manager) { mutableStateOf(manager?.isTouchExplorationEnabled == true) }
-    DisposableEffect(manager) {
-        val listener = AccessibilityManager.TouchExplorationStateChangeListener { enabled = it }
-        manager?.addTouchExplorationStateChangeListener(listener)
-        onDispose { manager?.removeTouchExplorationStateChangeListener(listener) }
-    }
-    return enabled
-}

@@ -86,7 +86,7 @@ class NotificationDesignTests(unittest.TestCase):
                 content = list(content)[1]  # banner header, then the padded body
             self.assertEqual('12dp', content.get(ANDROID + 'paddingStart'), path.name)
             self.assertEqual('12dp', content.get(ANDROID + 'paddingEnd'), path.name)
-            self.assertEqual('20dp', content.get(ANDROID + 'paddingBottom'), path.name)
+            self.assertEqual('12dp', content.get(ANDROID + 'paddingBottom'), path.name)
 
     def test_the_card_paints_its_own_plate(self):
         """A custom row sits inside SystemUI's shade, so it has to own its background.

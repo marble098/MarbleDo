@@ -76,17 +76,17 @@ FONT = "@font/vazirmatn_variable"
 # the date is the poster and the task is the body. Nothing is set below 11 sp: Persian in
 # Vazirmatn has a low x-height and the old 10 sp labels were unreadable in the shade.
 TASK_TITLE = (14, 16)        # compact, expanded
-TASK_META = 11
+TASK_META = 12
 CHIP = 11
-SECTION_LABEL = 11
-SECOND_TASK = 13
-OCCASIONS = 12
+SECTION_LABEL = 12
+SECOND_TASK = 14
+OCCASIONS = 13
 
 # The due time is the only metadata a task row carries, and it sits in a column of its own at the
 # row's end: every time keeps the same width, so the times line up under each other and the titles
 # all start from the same edge. Bounded in dp rather than by weight for exactly that reason — a
 # weighted column would move with every title on the card.
-TASK_META_WIDTH = (46, 52)   # compact, expanded
+TASK_META_WIDTH = (62, 76)   # compact, expanded
 
 
 @dataclass(frozen=True)
@@ -98,7 +98,7 @@ class Look:
     band: bool
     header_divider: bool
     title_sp: tuple[int, int]
-    badge_dp: tuple[int, int] = (20, 36)
+    badge_dp: tuple[int, int] = (20, 30)
 
 
 LOOKS = {
@@ -118,7 +118,7 @@ LOOKS = {
         key="editorial",
         comment="Editorial: a large date masthead closed by a hairline; the tasks read as plain rows.",
         badge=False, chip_pill=False, band=False, header_divider=True,
-        title_sp=(13, 22),
+        title_sp=(13, 18),
     ),
     "banner": Look(
         key="banner",
@@ -345,7 +345,7 @@ def header(look: Look, expanded: bool) -> str:
     if not look.header_divider:
         return row
     divider = image("notification_header_divider", width="match_parent", height="1dp",
-                    margin_top=10 if expanded else 0, src=HAIRLINE_LIGHT)
+                    margin_top=6 if expanded else 0, src=HAIRLINE_LIGHT)
     return linear([row, divider], orientation="vertical", view_id="notification_header")
 
 
@@ -396,10 +396,10 @@ def task_rows(expanded: bool) -> str:
     if expanded:
         parts.append(paired_task_row(
             "notification_task_second_title", "notification_task_second_meta",
-            title_size=SECOND_TASK, title_lines=1, margin_top=10,
+            title_size=SECOND_TASK, title_lines=1, margin_top=6,
             meta_width=TASK_META_WIDTH[1], view_id="notification_task_second_row",
         ))
-        parts.append(text("notification_task_more", size=TASK_META, color=MUTED, margin_top=8))
+        parts.append(text("notification_task_more", size=TASK_META, color=MUTED, margin_top=4))
     return linear(parts, orientation="vertical", view_id="notification_tasks_container")
 
 
@@ -421,12 +421,12 @@ def occasion_section() -> str:
     heading's own box ("مناسبت‌های امروز") ate the width the value needed, so the value arrived cut
     to "بین‌الملل…" — a truncated word is worse than no word, and the pair is short enough to stack.
     """
-    divider = image("notification_occasions_divider", width="match_parent", height="1dp", margin_top=14, src=HAIRLINE_LIGHT)
+    divider = image("notification_occasions_divider", width="match_parent", height="1dp", margin_top=8, src=HAIRLINE_LIGHT)
     icon = image("notification_occasions_icon", size=13, src="@drawable/ic_notification_occasion_star", margin_end=6,
                  tint=OCCASION)
     label = text("notification_occasions_label", size=SECTION_LABEL, color=OCCASION, bold=True,
                  width="0dp", weight=1)
-    heading = linear([icon, label], orientation="horizontal", gravity="start|center_vertical", margin_top=10)
+    heading = linear([icon, label], orientation="horizontal", gravity="start|center_vertical", margin_top=6)
     body = text("notification_occasions_text", size=OCCASIONS, color=MUTED, max_lines=2, margin_top=4)
     return linear([divider, heading, body], orientation="vertical", view_id="notification_occasions_container")
 
@@ -465,18 +465,18 @@ def compact(look: Look) -> str:
 def expanded(look: Look) -> str:
     """The opened card: header, the tasks, then the occasions when the day has any.
 
-    The expanded card uses the available width deliberately — 12 dp side insets and 20 dp vertical
+    The expanded card uses the available width deliberately — 12 dp side insets and 12 dp vertical
     breathing room — with a larger gap above the task block than below it, so the sections read as
     two groups rather than as one wall of lines.
     """
     if look.band:
         # The band is the header row; everything else reads on the plate below it.
         body = linear([task_block(look, True), occasion_section()], orientation="vertical",
-                      padding=(12, 0, 20))
+                      padding=(12, 0, 12))
         content = linear([header(look, True), body], orientation="vertical", padding=(0, 6, 0))
     else:
         body = linear([task_block(look, True), occasion_section()], orientation="vertical")
-        content = linear([header(look, True), body], orientation="vertical", padding=(12, 20))
+        content = linear([header(look, True), body], orientation="vertical", padding=(12, 12))
     return file_header(look, "expanded") + card_root(content) + "\n"
 
 

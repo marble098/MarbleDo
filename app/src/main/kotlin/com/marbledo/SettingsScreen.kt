@@ -1171,7 +1171,7 @@ private fun NotificationLivePreviewCard(
                 Image(
                     bitmap = badgeBitmap.asImageBitmap(),
                     contentDescription = null,
-                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)),
+                    modifier = Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)),
                 )
             }
             Text(
@@ -1221,7 +1221,7 @@ private fun NotificationLivePreviewCard(
                     color = cardMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(min = 46.dp),
+                    modifier = Modifier.width(76.dp),
                 )
             }
         }
@@ -1252,7 +1252,7 @@ private fun NotificationLivePreviewCard(
                     meta = content.secondTaskMetaLine,
                     titleStyle = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
-                    topPadding = 10.dp,
+                    topPadding = 6.dp,
                 )
             }
             content.moreTasksLine?.let { more ->
@@ -1262,7 +1262,7 @@ private fun NotificationLivePreviewCard(
                     color = cardMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 8.dp),
+                    modifier = Modifier.padding(top = 4.dp),
                 )
             }
         }
@@ -1271,11 +1271,11 @@ private fun NotificationLivePreviewCard(
     @Composable
     fun Occasions() {
         if (!content.hasOccasions) return
-        HorizontalDivider(color = cardHairline, modifier = Modifier.padding(top = 14.dp))
+        HorizontalDivider(color = cardHairline, modifier = Modifier.padding(top = 8.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
         ) {
             Icon(
                 painterResource(R.drawable.ic_notification_occasion_star),
@@ -1322,11 +1322,11 @@ private fun NotificationLivePreviewCard(
                             .padding(horizontal = 14.dp, vertical = 9.dp),
                     ) { HeaderRow() }
                 }
-                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)) {
                     if (!look.band) {
                         HeaderRow()
                         if (look.headerDivider) {
-                            HorizontalDivider(color = cardHairline, modifier = Modifier.padding(top = 10.dp))
+                            HorizontalDivider(color = cardHairline, modifier = Modifier.padding(top = 6.dp))
                         }
                     }
                     // One surface only. The classic look's tonal panel and the editorial look's
