@@ -91,7 +91,7 @@ class HorizontalNotificationTests(unittest.TestCase):
                     self.assertEqual('0dp', title.get(ANDROID + 'layout_width'))
                     self.assertEqual('1', title.get(ANDROID + 'layout_weight'))
                     # One column width for both rows of a card, and a single line for the time.
-                    self.assertEqual('52dp' if expanded else '46dp', meta.get(ANDROID + 'layout_width'))
+                    self.assertEqual('76dp' if expanded else '62dp', meta.get(ANDROID + 'layout_width'))
                     self.assertEqual('1', meta.get(ANDROID + 'maxLines'))
 
     def test_the_occasion_heading_gets_a_row_of_its_own(self):

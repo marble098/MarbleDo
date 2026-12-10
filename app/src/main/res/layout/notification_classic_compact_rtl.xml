@@ -134,7 +134,7 @@
                         android:textStyle="bold" />
                     <TextView
                         android:id="@+id/notification_task_meta"
-                        android:layout_width="46dp"
+                        android:layout_width="62dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="10dp"
                         android:ellipsize="end"
@@ -144,7 +144,7 @@
                         android:textAlignment="viewStart"
                         android:textColor="@color/notification_card_muted"
                         android:textDirection="rtl"
-                        android:textSize="11sp" />
+                        android:textSize="12sp" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>

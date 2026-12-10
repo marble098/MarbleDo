@@ -5,6 +5,7 @@ import java.io.File
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -134,11 +135,15 @@ class NotificationBehaviourTest {
     // ---- custom card sizing ----------------------------------------------------------------
 
     @Test
-    fun `the compact full-width card is used collapsed and expanded content stays user-controlled`() {
+    fun `native collapsed content and accessible expanded fallback keep the notification readable`() {
         val notification = read("PersistentCalendarNotification.kt")
-        assertTrue(notification.contains(".setCustomContentView(it)"), "the compact card should replace the title-only collapsed row")
-        assertTrue(notification.contains(".setCustomHeadsUpContentView(it)"), "heads-up should use the same compact card")
-        assertTrue(notification.contains(".setCustomBigContentView(expandedView)"), "the detailed card should be available when expanded")
+        assertFalse(notification.contains(".setCustomContentView("))
+        assertFalse(notification.contains(".setCustomHeadsUpContentView("))
+        assertTrue(notification.contains(".setCustomBigContentView(expandedView)"))
+        assertTrue(notification.contains("NotificationCompat.BigTextStyle().bigText(detailedText)"))
+        assertTrue(notification.contains("configuration.fontScale <= 1.15f"))
+        assertFalse(notification.contains(".setGroupSummary(true)"))
+        assertTrue(notification.contains("manager.cancel(SUMMARY_TAG, NOTIFICATION_ID)"))
     }
 
     // ---- actions and grouping -------------------------------------------------------------

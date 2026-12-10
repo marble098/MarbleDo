@@ -49,8 +49,7 @@ import java.util.Locale
  */
 object PersistentCalendarNotification {
     const val NOTIFICATION_ID = 8_412
-    private const val CALENDAR_GROUP = "marbledo.calendar"
-    // A tagged summary cannot replace an untagged task reminder with the same numeric ID.
+    // The pre-overhaul synthetic summary is removed on refresh and cancellation.
     private const val SUMMARY_TAG = "calendar.summary"
 
     enum class StatusIconState { ACTIVE, OFF, PERMISSION_MISSING, BLOCKED }
@@ -269,10 +268,15 @@ object PersistentCalendarNotification {
         val accent = shade.accent.toInt()
         val signature = listOf(content, settings.notificationDesign, settings.themeMode, shade, settings.languageTag, settings.statusBarIconStyle,
             notificationContext.resources.configuration.uiMode,
-            notificationContext.resources.displayMetrics.densityDpi, notificationContext.resources.configuration.fontScale).hashCode()
+            notificationContext.resources.displayMetrics.densityDpi, notificationContext.resources.configuration.fontScale,
+            notificationContext.resources.configuration.screenWidthDp).hashCode()
         val active = notificationContext.getSystemService(NotificationManager::class.java)?.activeNotifications.orEmpty()
-        val isVisible = active.any { it.tag == null && it.id == NOTIFICATION_ID && it.notification.group == CALENDAR_GROUP } &&
-            active.any { it.tag == SUMMARY_TAG && it.id == NOTIFICATION_ID }
+        val manager = NotificationManagerCompat.from(notificationContext)
+        // Remove the obsolete synthetic group summary from installations upgrading in place.
+        if (active.any { it.tag == SUMMARY_TAG && it.id == NOTIFICATION_ID }) {
+            manager.cancel(SUMMARY_TAG, NOTIFICATION_ID)
+        }
+        val isVisible = active.any { it.tag == null && it.id == NOTIFICATION_ID }
         // "Active" is not "rendered": if SystemUI failed to expand the custom view it keeps the
         // notification registered while drawing nothing, and a signature-only guard would then
         // never post it again. Re-posting after [REPOST_AFTER_MILLIS] makes the icon heal itself
@@ -292,29 +296,27 @@ object PersistentCalendarNotification {
         val publicVersion = NotificationCompat.Builder(notificationContext, NotificationChannels.PERSISTENT_DATE)
             .setSmallIcon(smallIcon).setContentTitle(content.title)
             .setContentText(notificationContext.getString(R.string.notification_private)).setShowWhen(false).build()
-        // A RemoteViews that SystemUI cannot inflate takes the whole row down with it, so the
-        // custom views are optional: if either one cannot even be built here, the notification is
-        // posted from its title/text/actions instead of not being posted at all. The status-bar
-        // icon is part of the notification, so "no custom view" still looks far better than
-        // "no notification".
-        //
-        // Use the compact, full-available-width card in the collapsed slot as well as heads-up;
-        // otherwise the notification initially looks like a title-only system row. Its layout stays
-        // inside Android's 48 dp collapsed-content budget (one task line), while the user-controlled
-        // expanded card carries the second task and occasions. SystemUI still owns the outer frame,
-        // app header and expansion affordance, so the app cannot force a notification to stay open.
-        val compactView = runCatching {
-            CalendarNotificationViews.create(
-                notificationContext, content, largeIcon, false, settings.notificationDesign,
-                settings.languageTag == "fa", accent, shade,
-            )
-        }.onFailure { Log.w(TAG, "compact ${settings.notificationDesign} view failed; falling back to text", it) }.getOrNull()
-        val expandedView = runCatching {
+        // A native collapsed row is reliably measured by SystemUI. Custom expanded layouts
+        // remain available for the four designs at ordinary sizes, with a native fallback for
+        // narrow screens and enlarged text. Building a RemoteViews is not proof of OEM rendering.
+        val configuration = notificationContext.resources.configuration
+        val useCustomExpanded = configuration.fontScale <= 1.15f && configuration.screenWidthDp >= 360
+        val expandedView = if (useCustomExpanded) runCatching {
             CalendarNotificationViews.create(
                 notificationContext, content, largeIcon, true, settings.notificationDesign,
                 settings.languageTag == "fa", accent, shade,
             )
-        }.onFailure { Log.w(TAG, "expanded ${settings.notificationDesign} view failed; falling back to text", it) }.getOrNull()
+        }.onFailure { Log.w(TAG, "expanded view failed; falling back to native text", it) }.getOrNull() else null
+        val bidi = BidiFormatter.getInstance(settings.languageTag == "fa")
+        fun line(vararg parts: String?): String = parts.filterNotNull().filter { it.isNotBlank() }
+            .joinToString(" · ") { bidi.unicodeWrap(it) ?: it }
+        val nextLine = line(content.taskTitle ?: content.emptyTaskText, content.taskMetaLine)
+        val collapsedText = line(content.stateLabel, nextLine)
+        val detailedText = listOf(
+            content.stateLabel, nextLine, line(content.secondTaskTitle, content.secondTaskMetaLine),
+            content.moreTasksLine.orEmpty(),
+            if (content.hasOccasions) line(content.occasionsLabel, content.occasionsLine) else "",
+        ).filter { it.isNotBlank() }.distinct().joinToString("\n")
         // The card itself opens the task it is about: a tap on the notification is the fastest
         // route to the thing, so it deep-links to that task and only falls back to the calendar
         // when no task is focused.
@@ -324,23 +326,16 @@ object PersistentCalendarNotification {
         } else {
             calendarIntent
         }
-        // The platform header states the date and the next task; the state is *not* repeated here.
-        // `setSubText(stateLabel)` used to print "۳ عقب‌افتاده" a second time, right above the chip
-        // that already says it — the duplicate the redesign was asked to remove.
         val builder = NotificationCompat.Builder(notificationContext, NotificationChannels.PERSISTENT_DATE)
             .setSmallIcon(smallIcon)
-            .setGroup(CALENDAR_GROUP)
-            .setLargeIcon(largeIcon)
             .setColor(accent)
             .setContentTitle(content.title)
-            .setContentText(content.taskTitle ?: content.stateLabel)
+            .setContentText(collapsedText)
         if (expandedView != null) {
             builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
                 .setCustomBigContentView(expandedView)
-            compactView?.let {
-                builder.setCustomContentView(it)
-                    .setCustomHeadsUpContentView(it)
-            }
+        } else {
+            builder.setStyle(NotificationCompat.BigTextStyle().bigText(detailedText))
         }
         builder.setContentIntent(cardIntent).setCategory(NotificationCompat.CATEGORY_STATUS)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -374,16 +369,7 @@ object PersistentCalendarNotification {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && ContextCompat.checkSelfPermission(notificationContext,
                 Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        val summary = NotificationCompat.Builder(notificationContext, NotificationChannels.PERSISTENT_DATE)
-            .setGroup(CALENDAR_GROUP).setGroupSummary(true)
-            .setSmallIcon(smallIcon).setColor(accent)
-            .setContentTitle(notificationContext.getString(R.string.app_name)).setContentText(content.title)
-            .setContentIntent(calendarIntent).setPublicVersion(publicVersion)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setShowWhen(false)
-            .setOnlyAlertOnce(true).setSilent(true).setOngoing(true).setLocalOnly(true)
-        val manager = NotificationManagerCompat.from(notificationContext)
         manager.notify(NOTIFICATION_ID, builder.build())
-        manager.notify(SUMMARY_TAG, NOTIFICATION_ID, summary.build())
         lastPostedSignature = signature
         lastPostedAtMillis = nowMillis
     }
