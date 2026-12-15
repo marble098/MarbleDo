@@ -1,0 +1,31 @@
+<resources>
+    <string name="horizon_title">Task timeline</string>
+    <string name="horizon_hint">%1$d scheduled tasks · swipe to explore</string>
+    <string name="horizon_include_overdue">Include overdue</string>
+    <string name="horizon_reverse">Latest first</string>
+    <string name="horizon_nearest">Nearest</string>
+    <string name="horizon_empty">No upcoming scheduled tasks.</string>
+    <string name="horizon_today">Today</string>
+    <string name="horizon_overdue">Overdue</string>
+    <string name="horizon_days">%1$d d</string>
+    <string name="horizon_hours">%1$d h</string>
+    <string name="horizon_minutes">%1$d min</string>
+    <string name="horizon_now">Now</string>
+    <string name="horizon_all_day">All day</string>
+    <string name="horizon_edit">Open task</string>
+    <string name="horizon_sticker">Choose a sticker</string>
+    <string name="horizon_reset">Default</string>
+    <string name="near_title">Coming occasions</string>
+    <string name="near_window">Today and the next %1$d days</string>
+    <string name="near_customize">Customize</string>
+    <string name="near_all">All regions</string>
+    <string name="near_iran">Iran</string>
+    <string name="near_global">Global</string>
+    <string name="near_important">Important only</string>
+    <string name="near_empty">No matching occasions in this window. Check calendar sources or filters.</string>
+    <string name="near_lunar_note">Lunar date · subject to official confirmation</string>
+    <string name="near_less">Show less</string>
+    <string name="near_more">Show all %1$d</string>
+    <string name="near_calendar">Open calendar</string>
+    <string name="horizon_days_hours">%1$d d %2$d h</string>
+</resources>

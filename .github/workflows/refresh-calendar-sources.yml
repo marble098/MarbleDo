@@ -58,10 +58,9 @@ jobs:
       - name: Open or update the refresh pull request
         id: pull-request
         if: steps.detect.outputs.changed == 'true'
-        continue-on-error: true
         uses: peter-evans/create-pull-request@v8
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.OCCASION_REFRESH_TOKEN || secrets.GITHUB_TOKEN }}
           branch: automation/occasion-refresh
           delete-branch: true
           add-paths: |

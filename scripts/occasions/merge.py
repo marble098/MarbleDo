@@ -33,6 +33,7 @@ class Vote:
     sources: set[str] = field(default_factory=set)
     holiday_sources: set[str] = field(default_factory=set)
     tiers: set[str] = field(default_factory=set)
+    official_holiday_sources: set[str] = field(default_factory=set)
     official_basis_holiday: set[str] = field(default_factory=set)
     titles: Counter = field(default_factory=Counter)
     holiday_titles: Counter = field(default_factory=Counter)
@@ -42,6 +43,8 @@ class Vote:
         self.sources.add(event.source_id)
         self.tiers.add(event.tier)
         if event.holiday:
+            if event.tier == OFFICIAL:
+                self.official_holiday_sources.add(event.source_id)
             self.holiday_sources.add(event.source_id)
             self.holiday_titles[event.title] += 1
         if event.holiday and event.source_id in OFFICIAL_BASIS:
@@ -54,7 +57,7 @@ class Vote:
         if self.official_basis_holiday:
             # pc-events carries the official calendar's own holiday flags.
             return True
-        if any(tier == OFFICIAL for tier in self.tiers) and self.holiday_sources:
+        if self.official_holiday_sources:
             return True
         return len(self.holiday_sources) >= 2
 

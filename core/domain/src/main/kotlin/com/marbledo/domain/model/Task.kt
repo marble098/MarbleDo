@@ -64,6 +64,7 @@ data class Task(
     val focusMinutes: Int = 0,
     val createdAtEpochMillis: Long = System.currentTimeMillis(),
     val updatedAtEpochMillis: Long = System.currentTimeMillis(),
+    val timelineEmoji: String = "",
 ) {
     init {
         require(title.isNotBlank()) { "Task title cannot be blank" }

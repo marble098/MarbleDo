@@ -8,6 +8,8 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.marbledo.core.data.settings.SettingsRepository
+import kotlinx.coroutines.flow.first
 import com.marbledo.feature.calendar.OccasionRefreshResult
 import com.marbledo.feature.calendar.OccasionRepository
 import java.util.concurrent.TimeUnit
@@ -23,7 +25,9 @@ class OccasionSyncWorker(
     workerParameters: WorkerParameters,
 ) : CoroutineWorker(appContext, workerParameters) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        val repository = OccasionRepository(applicationContext)
+        val koin = org.koin.java.KoinJavaComponent.getKoin()
+        if (!koin.get<SettingsRepository>().settings.first().occasionAutoUpdateEnabled) return@withContext Result.success()
+        val repository = koin.get<OccasionRepository>()
         when (repository.refreshIfStale()) {
             OccasionRefreshResult.FAILED -> if (runAttemptCount < 2) Result.retry() else Result.success()
             else -> Result.success()

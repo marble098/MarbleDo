@@ -265,7 +265,7 @@ fun FinanceMonitoringCard(
                     horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.xs),
                 ) {
                     Icon(Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(14.dp))
-                    Text(stringResource(R.string.finance_local_badge), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    Text(stringResource(R.string.finance_local_badge), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -759,7 +759,7 @@ private fun FinanceNextDueCard(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = colors.onSurface,
-                maxLines = 1,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -859,7 +859,7 @@ private fun FinanceRecordCard(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = statusContent,
-                            maxLines = 1,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         )
                     }
@@ -878,11 +878,11 @@ private fun FinanceRecordCard(
                         style = MaterialTheme.typography.titleSmall,
                         color = accent,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Text(currencyName(record.currency), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                     Text("·", color = colors.outline)
-                    Text(typeLabel, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 1)
+                    Text(typeLabel, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             IconButton(

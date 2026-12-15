@@ -132,7 +132,7 @@ internal fun DailyPlanCard(
                     Text(
                         stringResource(R.string.dash_plan_title),
                         style = MarbleTextStyles.itemTitle,
-                        maxLines = 1,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         stringResource(
@@ -214,10 +214,10 @@ private fun FocusPickRow(
             stringResource(R.string.dash_plan_minutes, digits(pick.minutes, numeralMode)),
             style = MarbleTextStyles.metaLabel,
             color = colors.onSurfaceVariant,
-            maxLines = 1,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         TextButton(onClick = onStart) {
-            Text(stringResource(R.string.dash_plan_start), maxLines = 1)
+            Text(stringResource(R.string.dash_plan_start), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -228,7 +228,7 @@ private fun PlanSectionLabel(text: String) {
         text,
         style = MarbleTextStyles.metaLabel,
         color = MaterialTheme.colorScheme.primary,
-        maxLines = 1,
+        maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
 }
 
@@ -337,7 +337,7 @@ private fun GapBlock(
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(onClick = { onStart(fitting) }) {
-                        Text(stringResource(R.string.dash_plan_start), maxLines = 1)
+                        Text(stringResource(R.string.dash_plan_start), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -379,7 +379,7 @@ private fun AgingBlock(aging: AgingSummary, numeralMode: NumeralMode, onEdit: (T
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(onClick = { onEdit(oldest) }) {
-                    Text(stringResource(R.string.dash_plan_open), maxLines = 1)
+                    Text(stringResource(R.string.dash_plan_open), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

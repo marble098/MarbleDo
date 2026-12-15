@@ -1,5 +1,6 @@
 package com.marbledo.feature.calendar
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -204,7 +205,7 @@ fun SchedulePickerDialog(
                                             )?.let { viewIso = it.toString() }
                                             showMonthPicker = false
                                         },
-                                        label = { Text(name, maxLines = 1) },
+                                        label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                         modifier = Modifier.weight(1f),
                                     )
                                 }

@@ -67,7 +67,7 @@ object OccasionFeeds {
             tier = OccasionSourceTier.OPEN_SOURCE,
             url = "https://api.github.com/repos/marble098/MarbleDo/contents/$FEED_PATH?ref=main",
             catalog = true,
-            accept = "application/vnd.github.raw",
+            accept = "application/vnd.github.raw+json",
         ),
     )
 
@@ -84,21 +84,21 @@ object OccasionFeeds {
             tier = OccasionSourceTier.OPEN_SOURCE,
             url = "https://api.github.com/repos/danial-riazati/avan-persian-date-picker/contents/packages/holidays/data/$jalaliYear.json?ref=main",
             catalog = false,
-            accept = "application/vnd.github.raw",
+            accept = "application/vnd.github.raw+json",
         ),
         RemoteOccasionFeed(
             id = "shamsi-holidays",
             tier = OccasionSourceTier.OPEN_SOURCE,
             url = "https://api.github.com/repos/hasan-ahani/shamsi-holidays/contents/holidays/$jalaliYear.json?ref=master",
             catalog = false,
-            accept = "application/vnd.github.raw",
+            accept = "application/vnd.github.raw+json",
         ),
         RemoteOccasionFeed(
             id = "jalali-calendar-year",
             tier = OccasionSourceTier.OPEN_SOURCE,
             url = "https://api.github.com/repos/alirezadesh/jalali_calendar/contents/${jalaliYear}_data.json?ref=main",
             catalog = false,
-            accept = "application/vnd.github.raw",
+            accept = "application/vnd.github.raw+json",
         ),
         // persian-calendar/events is the dataset the aggregation pipeline already trusts for Iran:
         // its Iran entries cite the official University of Tehran calendar and the file is pinned
@@ -106,9 +106,9 @@ object OccasionFeeds {
         RemoteOccasionFeed(
             id = "pc-events",
             tier = OccasionSourceTier.OPEN_SOURCE,
-            url = "https://api.github.com/repos/persian-calendar/events/contents/events.json?ref=3bfbcc5b667765691784b55b58d8a385217d96d9",
+            url = "https://api.github.com/repos/persian-calendar/events/contents/events.json?ref=main",
             catalog = false,
-            accept = "application/vnd.github.raw",
+            accept = "application/vnd.github.raw+json",
         ),
     )
 
@@ -125,12 +125,12 @@ object HolidayDayParser {
      * Five published shapes are supported; anything unrecognised yields an empty set instead of
      * a wrong day.
      */
-    fun parse(payload: String): Set<Int> = runCatching {
+    fun parse(payload: String, expectedYear: Int? = null): Set<Int> = runCatching {
         val trimmed = payload.trim()
-        if (trimmed.startsWith("[")) parseList(JSONArray(trimmed)) else parseObject(JSONObject(trimmed))
+        if (trimmed.startsWith("[")) parseList(JSONArray(trimmed), expectedYear) else parseObject(JSONObject(trimmed), expectedYear)
     }.getOrDefault(emptySet())
 
-    private fun parseList(array: JSONArray): Set<Int> {
+    private fun parseList(array: JSONArray, expectedYear: Int?): Set<Int> {
         val days = mutableSetOf<Int>()
         for (index in 0 until array.length()) {
             val row = array.optJSONObject(index) ?: continue
@@ -147,12 +147,12 @@ object HolidayDayParser {
                     }
                 }
             }
-            if (holiday) dayKey(row.optString("date"))?.let(days::add)
+            if (holiday) dayKey(row.optString("date"), expectedYear)?.let(days::add)
         }
         return days
     }
 
-    private fun parseObject(root: JSONObject): Set<Int> {
+    private fun parseObject(root: JSONObject, expectedYear: Int?): Set<Int> {
         val rows = root.optJSONArray("data") ?: return emptySet()
         val days = mutableSetOf<Int>()
         for (index in 0 until rows.length()) {
@@ -165,17 +165,17 @@ object HolidayDayParser {
             // and only its Persian-calendar rows are comparable with a Jalali day.
             val month = row.optInt("month", -1)
             val day = row.optInt("day", -1)
-            if (month in 1..12 && day in 1..31) {
+            if (month in 1..12 && day in 1..(if (month <= 6) 31 else 30)) {
                 if (row.optString("calendar", "Persian") == "Persian") days.add(month * 100 + day)
                 continue
             }
-            dayKey(row.optString("date"))?.let(days::add)
+            dayKey(row.optString("date"), expectedYear)?.let(days::add)
         }
         return days
     }
 
     /** Accepts `1405/01/01`, `1405-01-01` and Persian digits; returns month * 100 + day. */
-    fun dayKey(raw: String): Int? {
+    fun dayKey(raw: String, expectedYear: Int? = null): Int? {
         val parts = StringBuilder()
         raw.trim().forEach { character ->
             when (character) {
@@ -183,6 +183,7 @@ object HolidayDayParser {
                 in '\u0660'..'\u0669' -> parts.append('0' + (character - '\u0660'))
                 in '0'..'9' -> parts.append(character)
                 '/', '-' -> parts.append('/')
+                else -> return null
             }
         }
         val fields = parts.toString().trim('/').split('/')
@@ -190,7 +191,7 @@ object HolidayDayParser {
         val year = fields[0].toIntOrNull() ?: return null
         val month = fields[1].toIntOrNull() ?: return null
         val day = fields[2].toIntOrNull() ?: return null
-        if (year !in 1200..1700 || month !in 1..12 || day !in 1..31) return null
+        if (year !in 1200..1700 || (expectedYear != null && year != expectedYear) || month !in 1..12 || day !in 1..(if (month <= 6) 31 else 30)) return null
         return month * 100 + day
     }
 }

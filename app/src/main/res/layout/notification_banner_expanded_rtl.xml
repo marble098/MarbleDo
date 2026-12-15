@@ -169,7 +169,7 @@
                             android:maxLines="2"
                             android:textAlignment="viewStart"
                             android:textColor="@color/notification_card_text"
-                            android:textDirection="rtl"
+                            android:textDirection="firstStrong"
                             android:textSize="16sp"
                             android:textStyle="bold" />
                         <TextView
@@ -183,7 +183,7 @@
                             android:maxLines="1"
                             android:textAlignment="viewStart"
                             android:textColor="@color/notification_card_muted"
-                            android:textDirection="rtl"
+                            android:textDirection="firstStrong"
                             android:textSize="12sp" />
                     </LinearLayout>
                     <LinearLayout
@@ -205,7 +205,7 @@
                             android:maxLines="1"
                             android:textAlignment="viewStart"
                             android:textColor="@color/notification_card_text"
-                            android:textDirection="rtl"
+                            android:textDirection="firstStrong"
                             android:textSize="14sp"
                             android:textStyle="bold" />
                         <TextView
@@ -219,7 +219,7 @@
                             android:maxLines="1"
                             android:textAlignment="viewStart"
                             android:textColor="@color/notification_card_muted"
-                            android:textDirection="rtl"
+                            android:textDirection="firstStrong"
                             android:textSize="12sp" />
                     </LinearLayout>
                     <TextView
@@ -293,7 +293,7 @@
                     android:maxLines="2"
                     android:textAlignment="viewStart"
                     android:textColor="@color/notification_card_muted"
-                    android:textDirection="rtl"
+                    android:textDirection="firstStrong"
                     android:textSize="13sp" />
             </LinearLayout>
         </LinearLayout>

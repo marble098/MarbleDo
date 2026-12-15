@@ -58,6 +58,16 @@ class LunarAnchors internal constructor(
         return if (index < 0) null else startDate.plusDays(offsets[index].toLong())
     }
 
+    /** Resolve a civil day using the same official/estimated table as occasion placement. */
+    fun fieldsOn(date: LocalDate): Triple<Int, Int, Int>? {
+        val day = java.time.temporal.ChronoUnit.DAYS.between(startDate, date)
+        if (day < 0 || day >= offsets.last()) return null
+        val search = offsets.binarySearch(day.toInt())
+        val index = if (search >= 0) search else -search - 2
+        val absoluteMonth = startMonth - 1 + index
+        return Triple(startHijriYear + absoluteMonth / 12, absoluteMonth % 12 + 1, (day - offsets[index]).toInt() + 1)
+    }
+
     /** Length of a Hijri month in days, or null when the table does not cover it. */
     fun monthLength(hijriYear: Int, month: Int): Int? {
         val index = indexOf(hijriYear, month)

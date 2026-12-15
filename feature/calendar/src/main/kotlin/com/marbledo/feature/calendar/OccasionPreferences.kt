@@ -22,6 +22,9 @@ object CatalogUpdatePolicy {
         val newVersion = candidate.dataVersion?.toLongOrNull()
         if (oldVersion != null && (newVersion == null || newVersion < oldVersion)) return false
         if (candidate.schemaVersion < baseline.schemaVersion) return false
+        val oldDate = baseline.updatedAt?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+        val newDate = candidate.updatedAt?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+        if (oldDate != null && (newDate == null || newDate < oldDate)) return false
         if (candidate.occasions.size * 100 < baseline.occasions.size * 85) return false
         val requiredCategories = baseline.occasions.map { it.category }.toSet()
         if (!candidate.occasions.map { it.category }.toSet().containsAll(requiredCategories)) return false

@@ -111,7 +111,7 @@
                         android:maxLines="1"
                         android:textAlignment="viewStart"
                         android:textColor="@color/notification_card_text"
-                        android:textDirection="rtl"
+                        android:textDirection="firstStrong"
                         android:textSize="14sp"
                         android:textStyle="bold" />
                     <TextView
@@ -125,7 +125,7 @@
                         android:maxLines="1"
                         android:textAlignment="viewStart"
                         android:textColor="@color/notification_card_muted"
-                        android:textDirection="rtl"
+                        android:textDirection="firstStrong"
                         android:textSize="12sp" />
                 </LinearLayout>
             </LinearLayout>

@@ -32,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from occasions import adapters  # noqa: E402
 from occasions.feed import build  # noqa: E402
-from occasions.jalali import LunarAnchorTable  # noqa: E402
+from occasions.jalali import LunarAnchorTable, jalali_today  # noqa: E402
 from occasions.model import RawEvent  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -60,10 +60,11 @@ FIXTURE_FILES = {
     "bahesab": "bahesab-1405.txt",
     "pasoon": "pasoon-1405.txt",
     "chetor-calendar": "chetor-1405.txt",
+    "un-observances": "un-observances-sample.html",
 }
 
 
-def load_registry() -> dict:
+def load_registry(live_year: int | None = None) -> dict:
     registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
     seen: set[str] = set()
     for source in registry["sources"]:
@@ -72,17 +73,25 @@ def load_registry() -> dict:
         seen.add(source["id"])
         if not source["url"].startswith("https://"):
             raise SystemExit(f"Source {source['id']} must use https")
+        if live_year is not None and source["id"] in {"avan-persian-holidays", "shamsi-holidays", "jalali-calendar-year", "bahesab", "pasoon"}:
+            source["url"] = source["url"].replace("1405", str(live_year))
         if source["tier"] not in ("official", "unofficial", "open-source"):
             raise SystemExit(f"Source {source['id']} has an unknown tier")
     return registry
 
 
 def _fetch(url: str) -> bytes:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
+    accept = "application/vnd.github.raw+json" if url.startswith("https://api.github.com/repos/") else "*/*"
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})
     with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310 - https only
         if response.status != 200:
             raise OSError(f"HTTP {response.status}")
-        return response.read()
+        if not response.geturl().startswith("https://"):
+            raise OSError("Insecure source redirect")
+        payload = response.read(12_000_001)
+        if len(payload) > 12_000_000:
+            raise OSError("Source payload too large")
+        return payload
 
 
 def probe_health(url: str) -> tuple[bool, str]:
@@ -111,8 +120,6 @@ def read_payload(source: dict, offline: bool) -> tuple[bytes | None, str]:
     try:
         return _fetch(source["url"]), "live"
     except (urllib.error.URLError, OSError, ValueError) as error:
-        if fixture.is_file():
-            return fixture.read_bytes(), f"live fetch failed ({error}); fixture used"
         return None, f"live fetch failed ({error})"
 
 
@@ -146,13 +153,16 @@ def collect_events(registry: dict, offline: bool) -> tuple[list[RawEvent], dict[
                 detail["ok"] = True
             else:
                 adapter = adapters.ADAPTERS[source["adapter"]]
-                records = adapter(payload.decode("utf-8", "replace"), source["id"], source["tier"])
+                text = payload.decode("utf-8", "replace")
+                if source["adapter"] == "persian-calendar-text" and "<html" in text[:2048].lower():
+                    text = adapters.html_block_text(text)
+                records = adapter(text, source["id"], source["tier"])
                 detail["events"] = len(records)
                 detail["status"] = mode
                 # A source that answered but parsed nothing is a real failure, not a success.
                 detail["ok"] = bool(records)
                 events.extend(records)
-        except (KeyError, ValueError, TypeError) as error:
+        except (KeyError, ValueError, TypeError, AttributeError, OSError) as error:
             detail["status"] = f"{mode}: rejected ({error})"
         status[source["id"]] = detail
     if official_lengths is not None:
@@ -228,11 +238,17 @@ def main() -> int:
     parser.add_argument("--date", default=date.today().isoformat(), help="updatedAt stamp (ISO)")
     args = parser.parse_args()
 
-    registry = load_registry()
+    updated_at = date.fromisoformat(args.date)
+    registry = load_registry(None if args.offline else jalali_today(updated_at)[0])
     seed = json.loads(SEED_ASSET.read_text(encoding="utf-8"))
     anchors = LunarAnchorTable()
     events, status = collect_events(registry, args.offline)
-    updated_at = date.fromisoformat(args.date)
+    if not args.offline and args.write:
+        live = {k for k, v in status.items() if v["status"].startswith("live") and v["ok"] and v["events"] > 0}
+        if len(live - {"iran-holidays-npm", "un-observances"}) < 3 or "pc-events" not in live:
+            print("FAIL: insufficient independent live Iranian data; retaining last known good feed")
+            print(json.dumps(status, ensure_ascii=False, indent=2))
+            return 1
     result = build(
         seed,
         registry,
@@ -240,7 +256,7 @@ def main() -> int:
         anchors,
         data_version=DATA_VERSION,
         updated_at=updated_at,
-        years=list(LIVE_YEARS),
+        years=list(LIVE_YEARS if args.offline else sorted(set(LIVE_YEARS) | set(range(jalali_today(updated_at)[0] - 1, jalali_today(updated_at)[0] + 3)))),
         source_status=status,
     )
 
@@ -267,23 +283,52 @@ def main() -> int:
             print(f"FAIL: {OUTPUT.relative_to(ROOT)} is missing")
             return 1
         committed = json.loads(OUTPUT.read_text(encoding="utf-8"))
-        if _strip_volatile(committed) != _strip_volatile(result.catalog):
-            print("FAIL: the published feed is stale; rerun with --offline --write")
-            _report_drift(committed, result.catalog)
+        # Offline fixtures test algorithms; a genuinely live publication need not equal them.
+        from check_calendar import check, check_bootstrap
+        check(result.catalog)
+        check(committed)
+        bundle = json.loads(BOOTSTRAP.read_text(encoding="utf-8"))
+        check_bootstrap(bundle)
+        if _strip_volatile(bundle) != _strip_volatile(bootstrap_catalog(committed)):
+            print("FAIL: bootstrap does not match the published catalog")
             return 1
-        print(f"OK: published feed is current ({json.dumps(counts, ensure_ascii=False)})")
+        print(f"OK: fixture build and committed live feed independently validated ({json.dumps(counts, ensure_ascii=False)})")
         return 0
 
     if args.write:
+        from check_calendar import check, check_bootstrap
+        check(result.catalog)
+        bundle = bootstrap_catalog(result.catalog)
+        check_bootstrap(bundle)
+        previous = json.loads(OUTPUT.read_text(encoding="utf-8")) if OUTPUT.exists() else None
+        if previous is not None and not args.offline:
+            def rows_by_id(catalog):
+                return {row["id"]: (system, row) for system in ("jalali", "lunar", "gregorian") for row in catalog[system]}
+            old_rows, new_rows = rows_by_id(previous), rows_by_id(result.catalog)
+            if old_rows.keys() - new_rows.keys():
+                print("FAIL: candidate removes previously published events; review required")
+                return 1
+            for key, (system, old) in old_rows.items():
+                new_system, new = new_rows[key]
+                if (system, old["month"], old["day"], old.get("dateRule", "fixed")) != (new_system, new["month"], new["day"], new.get("dateRule", "fixed")):
+                    print(f"FAIL: candidate moves {key}; review required")
+                    return 1
+                if old["holiday"] != new["holiday"]:
+                    print(f"FAIL: candidate changes statutory status of {key}; review required")
+                    return 1
+            if date.fromisoformat(previous["updatedAt"]) > updated_at:
+                print("FAIL: candidate is older than published data")
+                return 1
+            # Avoid daily commits/releases caused solely by timestamps or source health.
+            if _strip_volatile(previous) == _strip_volatile(result.catalog):
+                print("No material catalog changes; leaving published data intact")
+                print(json.dumps(status, ensure_ascii=False, indent=2))
+                return 0
         OUTPUT.parent.mkdir(parents=True, exist_ok=True)
         OUTPUT.write_text(catalog_text, encoding="utf-8")
-        BOOTSTRAP.write_text(
-            json.dumps(bootstrap_catalog(result.catalog), ensure_ascii=False, indent=1, sort_keys=True) + "\n",
-            encoding="utf-8",
-        )
+        BOOTSTRAP.write_text(json.dumps(bundle, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
         HEALTH.write_text(health_text, encoding="utf-8")
-        if result.conflicts:
-            CONFLICTS.write_text(conflict_text, encoding="utf-8")
+        CONFLICTS.write_text(conflict_text, encoding="utf-8")
         print(f"Wrote {OUTPUT.relative_to(ROOT)}")
     print(json.dumps(counts, ensure_ascii=False, indent=2))
     return 0

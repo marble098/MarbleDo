@@ -129,6 +129,9 @@ LOOKS = {
 }
 
 DIRECTION = "rtl"
+# User content can contain Latin names, URLs or Arabic/Persian in either locale.
+MIXED_TEXT_IDS = {"notification_task_title", "notification_task_second_title", "notification_task_meta",
+                  "notification_task_second_meta", "notification_occasions_text"}
 
 
 def _indent(block: str, spaces: int) -> str:
@@ -172,7 +175,7 @@ def text(
         f'android:maxLines="{max_lines}"',
         'android:textAlignment="viewStart"',
         f'android:textColor="{color}"',
-        f'android:textDirection="{DIRECTION}"',
+        f'android:textDirection="{"firstStrong" if view_id in MIXED_TEXT_IDS else DIRECTION}"',
         f'android:textSize="{size}sp"',
     ]
     if bold:

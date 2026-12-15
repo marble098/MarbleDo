@@ -1,0 +1,31 @@
+<resources>
+    <string name="horizon_title">خط زمانی کارها</string>
+    <string name="horizon_hint">%1$d کار زمان‌دار؛ برای مرور بکشید</string>
+    <string name="horizon_include_overdue">نمایش عقب‌افتاده‌ها</string>
+    <string name="horizon_reverse">دورترین ابتدا</string>
+    <string name="horizon_nearest">نزدیک‌ترین</string>
+    <string name="horizon_empty">کار زمان‌دار پیش رو ندارید.</string>
+    <string name="horizon_today">امروز</string>
+    <string name="horizon_overdue">عقب‌افتاده</string>
+    <string name="horizon_days">%1$d روز</string>
+    <string name="horizon_hours">%1$d ساعت</string>
+    <string name="horizon_minutes">%1$d دقیقه</string>
+    <string name="horizon_now">اکنون</string>
+    <string name="horizon_all_day">تمام‌روز</string>
+    <string name="horizon_edit">باز کردن کار</string>
+    <string name="horizon_sticker">انتخاب استیکر</string>
+    <string name="horizon_reset">پیش‌فرض</string>
+    <string name="near_title">مناسبت‌های پیش رو</string>
+    <string name="near_window">امروز و %1$d روز آینده</string>
+    <string name="near_customize">شخصی‌سازی</string>
+    <string name="near_all">همه</string>
+    <string name="near_iran">ایران</string>
+    <string name="near_global">جهانی</string>
+    <string name="near_important">فقط مهم‌ها</string>
+    <string name="near_empty">در این بازه مناسبتی مطابق فیلتر نیست. منابع و فیلتر تقویم را بررسی کنید.</string>
+    <string name="near_lunar_note">تاریخ قمری؛ تابع تأیید رسمی</string>
+    <string name="near_less">نمایش کمتر</string>
+    <string name="near_more">نمایش هر %1$d مناسبت</string>
+    <string name="near_calendar">باز کردن تقویم</string>
+    <string name="horizon_days_hours">%1$d روز و %2$d ساعت</string>
+</resources>

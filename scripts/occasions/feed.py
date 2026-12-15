@@ -94,7 +94,8 @@ def build(
     years: list[int] | None = None,
     source_status: dict[str, dict] | None = None,
 ) -> FeedBuild:
-    merged = collect_votes(events, anchors)
+    un_events = [event for event in events if "un-fixed" in event.tags]
+    merged = collect_votes([event for event in events if "un-fixed" not in event.tags], anchors)
     votes = merged.votes
     status = Counter(event.source_id for event in events)
 
@@ -201,6 +202,24 @@ def build(
             }
         )
         added += 1
+
+    # Global UN observances cannot confer Iranian public holidays. Only corroborate existing
+    # fixed dates, and report a title/date disagreement rather than rewriting the date.
+    for event in un_events:
+        matches = [row for row in sections["gregorian"] if normalise(row["titleEn"]).casefold() == normalise(event.title).casefold()]
+        if matches:
+            for row in matches:
+                if row.get("dateRule", "fixed") != "fixed":
+                    continue
+                if (row["month"], row["day"]) == (event.month, event.day):
+                    row["sourceIds"] = list(dict.fromkeys(row["sourceIds"] + [event.source_id]))
+                else:
+                    merged.conflicts.append({"kind": "global-fixed-date", "title": event.title, "sourceId": event.source_id,
+                        "reported": f"{event.month:02}-{event.day:02}", "catalog": f"{row['month']:02}-{row['day']:02}"})
+            continue
+        # No guessing of a translation or alias: unknown names are left for curated review.
+        merged.conflicts.append({"kind": "global-unmatched", "title": event.title, "sourceId": event.source_id,
+            "reported": f"{event.month:02}-{event.day:02}"})
 
     for calendar in CATALOG_CALENDARS:
         sections[calendar].sort(key=lambda row: (row["month"], row["day"]))

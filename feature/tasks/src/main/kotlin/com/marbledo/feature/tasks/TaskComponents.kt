@@ -438,7 +438,7 @@ fun LabelChip(text: String, selected: Boolean = false, onClick: () -> Unit) {
     androidx.compose.material3.FilterChip(
         selected = selected,
         onClick = onClick,
-        label = { Text(text, maxLines = 1) },
+        label = { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
     )
 }
 

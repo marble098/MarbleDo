@@ -287,7 +287,7 @@ fun HabitsScreen(
                                 stringResource(R.string.habit_look_hint),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = cabinet.muted,
-                                maxLines = 2,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }

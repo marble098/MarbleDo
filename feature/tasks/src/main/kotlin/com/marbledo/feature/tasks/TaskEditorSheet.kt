@@ -366,7 +366,7 @@ fun TaskEditorSheet(
                         FilterChip(selected = category.isBlank(), onClick = { category = "" }, label = { Text(stringResource(R.string.tasks_category_none)) })
                     }
                     items(availableCategories) { name ->
-                        FilterChip(selected = category == name, onClick = { category = name }, label = { Text(name, maxLines = 1) })
+                        FilterChip(selected = category == name, onClick = { category = name }, label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) })
                     }
                 }
 
