@@ -72,6 +72,7 @@ class RoomTaskRepository(
         focusMinutes = focusMinutes,
         createdAtEpochMillis = createdAtEpochMillis,
         updatedAtEpochMillis = updatedAt,
+        timelineEmoji = timelineEmoji,
     )
 
     private fun toDomain(entity: TaskEntity): Task = Task(
@@ -99,6 +100,7 @@ class RoomTaskRepository(
         focusMinutes = entity.focusMinutes,
         createdAtEpochMillis = entity.createdAtEpochMillis,
         updatedAtEpochMillis = entity.updatedAtEpochMillis,
+        timelineEmoji = entity.timelineEmoji,
     )
 
     private fun <T> decodeList(raw: String, serializer: kotlinx.serialization.KSerializer<T>): List<T> =

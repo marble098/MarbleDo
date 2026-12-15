@@ -1,5 +1,6 @@
 package com.marble098.marbledo
 
+import androidx.compose.ui.text.style.TextOverflow
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
@@ -237,8 +238,8 @@ fun MarbleDoApp(
     )
 
     LaunchedEffect(Unit) { occasionRepository.load() }
-    LaunchedEffect(occasionState.isLoaded) {
-        if (occasionState.isLoaded) occasionRepository.refreshIfStale()
+    LaunchedEffect(occasionState.isLoaded, persistedSettings?.occasionAutoUpdateEnabled) {
+        if (occasionState.isLoaded && persistedSettings?.occasionAutoUpdateEnabled == true) occasionRepository.refreshIfStale()
     }
 
     val createBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
@@ -648,7 +649,7 @@ fun MarbleDoApp(
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.onSurfaceVariant,
-                                    maxLines = 1,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                             }
                             destinations.forEach { destination ->

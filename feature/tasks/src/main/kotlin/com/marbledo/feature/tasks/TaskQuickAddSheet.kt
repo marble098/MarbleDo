@@ -370,7 +370,7 @@ fun TaskQuickAddSheet(
                 value = input,
                 onValueChange = { input = it },
                 modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-                placeholder = { Text(stringResource(R.string.tasks_quick_add_hint), maxLines = 2) },
+                placeholder = { Text(stringResource(R.string.tasks_quick_add_hint), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null) },
                 trailingIcon = {
                     if (input.isNotBlank()) {
@@ -446,7 +446,7 @@ fun TaskQuickAddSheet(
                     )
                 }
                 items(availableCategories) { name ->
-                    FilterChip(selected = category == name, onClick = { category = name }, label = { Text(name, maxLines = 1) })
+                    FilterChip(selected = category == name, onClick = { category = name }, label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) })
                 }
             }
 

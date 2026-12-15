@@ -367,6 +367,7 @@ fun CalendarScreen(
             languageTag = languageTag,
             numeralMode = numeralMode,
             lunarOffsetDays = lunarOffsetDays,
+            lunarAnchors = catalog.lunarAnchors,
             monthLabel = if (yearScope) {
                 TextNormalizer.formatDigits(monthData.year.toString(), numeralMode)
             } else {
@@ -453,6 +454,7 @@ fun CalendarScreen(
                             languageTag = languageTag,
                             numeralMode = numeralMode,
                             lunarOffsetDays = lunarOffsetDays,
+                            lunarAnchors = catalog.lunarAnchors,
                             favoriteOccasionIds = favoriteOccasionIds,
                             onToggleFavorite = onToggleFavorite,
                             onPlanOccasion = { occasion, epoch -> plannedOccasion = PlannedOccasion(occasion, epoch) },
@@ -687,7 +689,7 @@ fun CalendarScreen(
                                                 "${PersianDateUtils.monthName(month, languageTag)} ${monthCounts[month] ?: 0}",
                                                 numeralMode,
                                             ),
-                                            maxLines = 1,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         )
                                     },
                                 )
@@ -866,7 +868,7 @@ fun CalendarScreen(
                                         TextNormalizer.formatDigits("$holidayCount ${stringResource(R.string.calendar_weekend_marker)}", numeralMode),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = colors.error,
-                                        maxLines = 1,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                                 Spacer(Modifier.height(2.dp))
@@ -904,7 +906,7 @@ private fun AgendaSummaryChip(text: String, color: Color) {
             fontWeight = FontWeight.SemiBold,
             color = color,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            maxLines = 1,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -920,6 +922,7 @@ private fun CalendarCommandCard(
     languageTag: String,
     numeralMode: NumeralMode,
     lunarOffsetDays: Int,
+    lunarAnchors: LunarAnchors?,
     monthLabel: String,
     yearScope: Boolean,
     isAwayFromToday: Boolean,
@@ -995,11 +998,11 @@ private fun CalendarCommandCard(
                             )
                         }
                         Text(
-                            PersianDateUtils.tripleDate(todayEpoch, languageTag, numeralMode, lunarOffsetDays),
+                            PersianDateUtils.tripleDate(todayEpoch, languageTag, numeralMode, lunarOffsetDays, lunarAnchors = lunarAnchors),
                             style = MarbleTextStyles.microLabel,
                             color = colors.onSurfaceVariant,
                             textAlign = TextAlign.Center,
-                            maxLines = 2,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
                     }
                     CalendarStepButton(
@@ -1032,7 +1035,7 @@ private fun CalendarCommandCard(
                             Text(
                                 stringResource(R.string.calendar_today),
                                 style = MarbleTextStyles.metaLabel,
-                                maxLines = 1,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -1358,6 +1361,7 @@ private fun SelectedDayCard(
     languageTag: String,
     numeralMode: NumeralMode,
     lunarOffsetDays: Int,
+    lunarAnchors: LunarAnchors?,
     favoriteOccasionIds: Set<String>,
     onToggleFavorite: (String) -> Unit,
     onPlanOccasion: (Occasion, Long) -> Unit,
@@ -1371,9 +1375,9 @@ private fun SelectedDayCard(
     val epoch = remember(date, persian.year, persian.month, persian.day) {
         PersianDateUtils.startOfJalaliDay(persian.year, persian.month, persian.day) ?: System.currentTimeMillis()
     }
-    val secondaryDates = remember(epoch, languageTag, numeralMode, lunarOffsetDays, zone) {
+    val secondaryDates = remember(epoch, languageTag, numeralMode, lunarOffsetDays, zone, lunarAnchors) {
         val gregorian = PersianDateUtils.gregorianDate(epoch, Locale.forLanguageTag(languageTag), zone)
-        val lunar = PersianDateUtils.lunarDate(epoch, languageTag, NumeralMode.LATIN, lunarOffsetDays, zone)
+        val lunar = PersianDateUtils.lunarDate(epoch, languageTag, NumeralMode.LATIN, lunarOffsetDays, zone, lunarAnchors)
         TextNormalizer.formatDigits("$gregorian  ·  $lunar", numeralMode)
     }
     val daysDelta = remember(date, todayDate) { ChronoUnit.DAYS.between(todayDate, date) }
@@ -1413,7 +1417,7 @@ private fun SelectedDayCard(
                         TextNormalizer.formatDigits(persian.day.toString(), numeralMode),
                         style = MarbleTextStyles.sectionTitle,
                         color = colors.onPrimary,
-                        maxLines = 1,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         PersianDateUtils.monthName(persian.month, languageTag),
@@ -1427,13 +1431,13 @@ private fun SelectedDayCard(
                     Text(
                         PersianDateUtils.fullDateWithWeekday(epoch, languageTag, numeralMode),
                         style = MarbleTextStyles.itemTitle,
-                        maxLines = 2,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         secondaryDates,
                         style = MarbleTextStyles.metaLabel,
                         color = colors.onSurfaceVariant,
-                        maxLines = 2,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (daysDelta >= 0L) {
@@ -1486,7 +1490,7 @@ private fun SelectedDayCard(
                         Text(
                             stringResource(R.string.calendar_quick_add),
                             style = MarbleTextStyles.metaLabel,
-                            maxLines = 1,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -1644,7 +1648,7 @@ private fun SelectedDayCard(
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = colors.primary,
-                                    maxLines = 1,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
@@ -1816,7 +1820,7 @@ private fun AgendaRow(
                     PersianDateUtils.fullDate(epoch, languageTag, numeralMode),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurfaceVariant,
-                    maxLines = 2,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.End,
                 )
             }
@@ -1910,7 +1914,7 @@ private fun OccasionRow(
                         PersianDateUtils.weekdayShort(weekdayIndex, languageTag),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

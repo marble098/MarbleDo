@@ -1,5 +1,6 @@
 package com.marbledo.feature.calendar
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -184,13 +185,13 @@ private fun BloomPetal(
                 // numeral picks whichever of the two inks actually reads on the disc.
                 color = Color(MarbleContrast.bestInk(disc.toArgb())),
                 textAlign = TextAlign.Center,
-                maxLines = 1,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
         Text(
             occasion.title(languageTag),
             style = MarbleTextStyles.metaLabel,
-            maxLines = 2,
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
             color = colors.onSurface,
             modifier = Modifier.widthIn(max = 152.dp),
         )

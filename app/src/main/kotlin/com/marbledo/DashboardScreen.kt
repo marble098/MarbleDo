@@ -443,6 +443,7 @@ fun DashboardScreen(
                     openCount = activeTasks.size,
                     todayEpoch = todayEpoch,
                     currentHour = now.hour,
+                    lunarAnchors = occasionCatalog.lunarAnchors,
                     settings = settings,
                     numeralMode = numeralMode,
                     onOpenCalendar = onOpenCalendar,
@@ -478,6 +479,9 @@ fun DashboardScreen(
 
             when (selectedTab) {
                 DashboardTab.TODAY -> {
+                    item(key = "near-occasions") {
+                        ComingEventsCard(occasionIndex, todayPersian.year, todayEpoch, favoriteIds, settings, zone, onOpenCalendar)
+                    }
                     // Tasks are the reason the screen exists, so they come first and they keep the space.
                     item {
                         MarbleBox(padding = MarbleSpacing.md, gap = MarbleSpacing.sm) {
@@ -538,7 +542,7 @@ fun DashboardScreen(
                                         FilterChip(
                                             selected = state.selectedCategory == name,
                                             onClick = { viewModel.setCategory(name) },
-                                            label = { Text(name, maxLines = 1) },
+                                            label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                         )
                                     }
                                 }
@@ -920,6 +924,10 @@ fun DashboardScreen(
                 }
 
                 DashboardTab.WEEK -> {
+                    item(key = "schedule-timeline") {
+                        ScheduleTimeline(activeTasks, nowEpoch, settings, zone, onEdit = { editingTask = it },
+                            onEmoji = { task, emoji -> viewModel.editTask(task.copy(timelineEmoji = emoji)) })
+                    }
                     // The week is the second stop: how the coming days are loaded, plus the two
                     // entry points that used to sit above the task list as loose pill buttons.
                     // The balance line answers the first question the workload card raises — "is one
@@ -979,7 +987,7 @@ fun DashboardScreen(
                                     Text(
                                         stringResource(R.string.agenda_title),
                                         style = MarbleTextStyles.itemTitle,
-                                        maxLines = 1,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
                                         PersianDateUtils.fullDateWithWeekday(todayEpoch, settings.languageTag, numeralMode),
@@ -1222,10 +1230,10 @@ private fun DashboardTabRow(
                 color = pill,
                 shadowElevation = if (isSelected) 2.dp else 0.dp,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Icon(
                         icon,
@@ -1233,13 +1241,12 @@ private fun DashboardTabRow(
                         tint = labelColor,
                         modifier = Modifier.size(16.dp),
                     )
-                    Spacer(Modifier.width(6.dp))
                     Text(
                         text = label,
                         style = MarbleTextStyles.metaLabel,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         color = labelColor,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
                     )
@@ -1276,7 +1283,7 @@ private fun ToolChip(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(label, style = MarbleTextStyles.metaLabel, maxLines = 1)
+            Text(label, style = MarbleTextStyles.metaLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -1346,7 +1353,7 @@ private fun TaskListHeader(
                 TextNormalizer.formatDigits(stringResource(R.string.dash_progress_done_total, doneCount, totalCount), numeralMode),
                 style = MarbleTextStyles.microLabel,
                 color = colors.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Surface(
                 onClick = onAdd,
@@ -1360,7 +1367,7 @@ private fun TaskListHeader(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.dash_new_task), style = MarbleTextStyles.metaLabel, maxLines = 1)
+                    Text(stringResource(R.string.dash_new_task), style = MarbleTextStyles.metaLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -1379,6 +1386,7 @@ private fun DailyHeaderCard(
     openCount: Int,
     todayEpoch: Long,
     currentHour: Int,
+    lunarAnchors: com.marbledo.feature.calendar.LunarAnchors?,
     settings: AppSettings,
     numeralMode: NumeralMode,
     onOpenCalendar: () -> Unit,
@@ -1434,13 +1442,13 @@ private fun DailyHeaderCard(
                             PersianDateUtils.fullDateWithWeekday(todayEpoch, settings.languageTag, numeralMode),
                             style = MarbleTextStyles.dateCaption,
                             color = colors.onSurface,
-                            maxLines = 2,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            PersianDateUtils.tripleDate(todayEpoch, settings.languageTag, numeralMode, settings.lunarOffsetDays),
+                            PersianDateUtils.tripleDate(todayEpoch, settings.languageTag, numeralMode, settings.lunarOffsetDays, lunarAnchors = lunarAnchors),
                             style = MarbleTextStyles.microLabel,
                             color = colors.onSurfaceVariant,
-                            maxLines = 2,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Surface(shape = CircleShape, color = colors.surface.copy(alpha = 0.78f)) {
@@ -1482,13 +1490,13 @@ private fun DailyHeaderCard(
                             stringResource(R.string.dash_hero_today_label),
                             style = MarbleTextStyles.metaLabel,
                             color = colors.primary,
-                            maxLines = 1,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             headline,
                             style = MarbleTextStyles.itemTitle,
                             color = colors.onSurface,
-                            maxLines = 2,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             HeaderMetric(
@@ -1542,13 +1550,13 @@ private fun HeaderMetric(
             TextNormalizer.formatDigits(animated.toString(), numeralMode),
             style = MarbleTextStyles.cardTitle,
             color = accent,
-            maxLines = 1,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         Text(
             label,
             style = MarbleTextStyles.metaLabel,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -1580,7 +1588,7 @@ private fun CountdownHero(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.dash_next_moment), style = MarbleTextStyles.metaLabel, color = MaterialTheme.colorScheme.primary)
-                Text(task.title, style = MarbleTextStyles.itemTitle, maxLines = 2)
+                Text(task.title, style = MarbleTextStyles.itemTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
                 Icon(Icons.Outlined.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(8.dp).size(20.dp))
@@ -1722,7 +1730,7 @@ private fun OccasionLine(
         Text(
             title,
             style = MarbleTextStyles.itemTitle,
-            maxLines = 2,
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         if (badge != null) {
@@ -1736,7 +1744,7 @@ private fun OccasionLine(
             }
         }
         if (trailing != null) {
-            Text(trailing, style = MarbleTextStyles.metaLabel, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+            Text(trailing, style = MarbleTextStyles.metaLabel, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -1783,7 +1791,7 @@ private fun SegmentedSwitch(
                     TextNormalizer.formatDigits("$label $count", numeralMode),
                     style = MarbleTextStyles.metaLabel,
                     color = contentColor,
-                    maxLines = 1,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
                 )
@@ -2137,7 +2145,7 @@ private fun RoadNode(
         Text(
             title,
             style = MarbleTextStyles.metaLabel,
-            maxLines = 2,
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.widthIn(max = 96.dp),
             textAlign = TextAlign.Center,
         )
@@ -2146,7 +2154,7 @@ private fun RoadNode(
                 detail,
                 style = MarbleTextStyles.metaLabel,
                 color = accent,
-                maxLines = 1,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
     }

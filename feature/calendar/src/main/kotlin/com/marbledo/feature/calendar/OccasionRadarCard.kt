@@ -1,5 +1,6 @@
 package com.marbledo.feature.calendar
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -203,13 +204,13 @@ private fun RadarRow(
             Text(
                 upcoming.occasion.title(languageTag),
                 style = MarbleTextStyles.itemTitle,
-                maxLines = 2,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             Text(
                 stringResource(reasonLabel(recommendation.reason)),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
-                maxLines = 2,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             Text(
                 if (recommendation.alreadyPlanned) stringResource(R.string.radar_planned)
@@ -219,7 +220,7 @@ private fun RadarRow(
                 ),
                 style = MarbleTextStyles.microLabel,
                 color = if (recommendation.alreadyPlanned) colors.tertiary else colors.primary,
-                maxLines = 1,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
         Column(
@@ -236,7 +237,7 @@ private fun RadarRow(
                     fontWeight = FontWeight.SemiBold,
                     color = colors.onPrimaryContainer,
                     textAlign = TextAlign.Center,
-                    maxLines = 1,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }

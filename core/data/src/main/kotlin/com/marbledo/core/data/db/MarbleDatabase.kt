@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [TaskEntity::class, HabitEntity::class, HabitEntryEntity::class, DebtEntity::class, CheckEntity::class],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class MarbleDatabase : RoomDatabase() {
@@ -142,6 +142,12 @@ abstract class MarbleDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_6_7: Migration = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `tasks` ADD COLUMN `timelineEmoji` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         @Volatile
         private var instance: MarbleDatabase? = null
 
@@ -153,7 +159,7 @@ abstract class MarbleDatabase : RoomDatabase() {
                     MarbleDatabase::class.java,
                     DATABASE_NAME,
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .fallbackToDestructiveMigrationOnDowngrade()
                     .build()
                     .also { instance = it }

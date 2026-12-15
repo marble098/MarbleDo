@@ -125,6 +125,7 @@ class OccasionRepository(private val context: Context) {
             )
 
             var result = OccasionRefreshResult.FAILED
+            _state.value = _state.value.copy(lastDeliveryUrl = null)
             // Mirrors that were contacted and did not answer. A mirror that was never contacted
             // is standby, not a failure, so the two are tracked separately.
             val unreachableMirrors = mutableSetOf<String>()
@@ -134,10 +135,17 @@ class OccasionRepository(private val context: Context) {
                     unreachableMirrors += source.id
                     continue
                 }
-                val parsed = withContext(Dispatchers.Default) { OccasionCatalog.parse(body) } ?: continue
+                val parsed = withContext(Dispatchers.Default) { OccasionCatalog.parse(body) }
+                if (parsed == null) {
+                    unreachableMirrors += source.id
+                    continue
+                }
                 // Reject short, partial, or accidentally returned error documents before they can
                 // replace the much richer offline catalog.
-                if (!CatalogUpdatePolicy.accepts(parsed, _state.value.catalog)) continue
+                if (!CatalogUpdatePolicy.accepts(parsed, _state.value.catalog)) {
+                    unreachableMirrors += source.id
+                    continue
+                }
 
                 val changed = parsed != _state.value.catalog
                 val downloadedAt = System.currentTimeMillis()
@@ -225,9 +233,9 @@ class OccasionRepository(private val context: Context) {
         val year = PersianDateUtils.today().year
         val parsed = mutableListOf<Set<Int>>()
         val statuses = mutableListOf<OccasionSourceStatus>()
-        for (source in OccasionFeeds.holidayDayFeeds(year) + OccasionFeeds.holidayDayFeeds(year + 1)) {
+        for (source in OccasionFeeds.holidayDayFeeds(year).distinctBy { it.id }) {
             val body = download(source.url, source.accept)
-            val days = body?.let { withContext(Dispatchers.Default) { HolidayDayParser.parse(it) } }.orEmpty()
+            val days = body?.let { withContext(Dispatchers.Default) { HolidayDayParser.parse(it, year) } }.orEmpty()
             if (days.isNotEmpty()) parsed.add(days)
             statuses.add(OccasionSourceStatus(source.id, source.tier.key, false, days.isNotEmpty()))
         }

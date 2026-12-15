@@ -311,7 +311,7 @@ fun HabitMilestoneRail(
                     style = MaterialTheme.typography.labelSmall,
                     fontSize = 9.sp,
                     color = palette.muted,
-                    maxLines = 1,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -502,7 +502,7 @@ fun HabitDrawer(
                         fontWeight = FontWeight.Bold,
                         color = palette.onCard,
                     )
-                    Text(hint, style = MaterialTheme.typography.labelSmall, color = palette.muted, maxLines = 2)
+                    Text(hint, style = MaterialTheme.typography.labelSmall, color = palette.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (caption != null) {
                         Text(
                             caption,

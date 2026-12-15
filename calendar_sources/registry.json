@@ -209,7 +209,7 @@
       "tier": "open-source",
       "nameFa": "مجموعه رویدادهای تقویم فارسی (CC0)",
       "nameEn": "persian-calendar/events (CC0)",
-      "url": "https://api.github.com/repos/persian-calendar/events/contents/events.json?ref=3bfbcc5b667765691784b55b58d8a385217d96d9",
+      "url": "https://api.github.com/repos/persian-calendar/events/contents/events.json?ref=main",
       "format": "json",
       "adapter": "pc-events-json",
       "authority": "calendar",
@@ -318,17 +318,17 @@
     },
     {
       "id": "un-observances",
-      "tier": "open-source",
+      "tier": "official",
       "nameFa": "روزهای جهانی سازمان ملل",
       "nameEn": "UN international days",
       "url": "https://www.un.org/en/observances/list-days-weeks",
       "format": "html",
-      "adapter": "review-only",
+      "adapter": "un-fixed-days-html",
       "authority": "observance",
       "license": "un-terms",
       "refreshHours": 168,
-      "noteFa": "فهرست روزها و هفته‌های جهانی؛ نشانی قدیمی (/observances/list) دیگر ۴۰۴ است.",
-      "noteEn": "Days and weeks list; the old /observances/list path now returns 404."
+      "noteFa": "فقط روزهای دارای تاریخ ثابت صریح؛ قواعد متغیر حدس زده نمی‌شوند.",
+      "noteEn": "Explicit fixed-day observances only; variable rules are not inferred."
     }
   ]
 }

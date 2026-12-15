@@ -369,7 +369,64 @@ def _solar(year: int, month: int, day: int) -> date | None:
     return None
 
 
+def html_block_text(payload: str) -> str:
+    """Keep block boundaries, ignore scripts/styles and decode HTML entities."""
+    from html.parser import HTMLParser
+    class Blocks(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.parts = []
+            self.skip = 0
+        def handle_starttag(self, tag, attrs):
+            if tag in ("script", "style", "nav", "footer", "header"):
+                self.skip += 1
+            if tag in ("div", "p", "li", "tr", "td", "h2", "h3", "h4", "br"):
+                self.parts.append("\n")
+        def handle_endtag(self, tag):
+            if tag in ("script", "style", "nav", "footer", "header") and self.skip:
+                self.skip -= 1
+            if tag in ("div", "p", "li", "tr", "td", "h2", "h3", "h4"):
+                self.parts.append("\n")
+        def handle_data(self, data):
+            if not self.skip:
+                self.parts.append(data)
+    parser = Blocks()
+    parser.feed(payload)
+    return "".join(parser.parts)
+
+
+def un_fixed_days_html(payload: str, source_id: str, tier: str) -> list[RawEvent]:
+    """Read explicit day/month + title pairs only; skip weeks and moving dates."""
+    from calendar import month_name, monthrange
+    months = {name.lower(): i for i, name in enumerate(month_name) if name}
+    month_pattern = "|".join(months)
+    stamp = re.compile(rf"^(\d{{1,2}})\s+({month_pattern})$", re.I)
+    title_pattern = re.compile(r"^(International|World|United Nations|Global|Day of|Day for)\b", re.I)
+    lines = [" ".join(line.split()) for line in html_block_text(payload).splitlines() if line.strip()]
+    result = []
+    seen = set()
+    for i, line in enumerate(lines):
+        match = stamp.fullmatch(line)
+        if not match or i + 1 >= len(lines):
+            continue
+        day, month = int(match.group(1)), months[match.group(2).lower()]
+        if not 1 <= day <= monthrange(2024, month)[1]:
+            continue
+        # Multiple linked observances can follow the same date, but never cross another heading.
+        for title in lines[i+1:]:
+            if not title_pattern.match(title) or re.search(r"\b(week|month|year|decade)\b", title, re.I):
+                break
+            title = re.sub(r"\s*\((?:A/RES|A/DEC|UNESCO)[^)]*\)\s*$", "", title).strip()
+            title = re.sub(r"\s*\[[^]]+\]\s*$", "", title).strip()
+            if len(title) > 180 or (month, day, title.casefold()) in seen:
+                continue
+            seen.add((month, day, title.casefold()))
+            result.append(RawEvent(source_id, tier, title, GREGORIAN, month, day, tags=("un-fixed",)))
+    return result
+
+
 ADAPTERS = {
+    "un-fixed-days-html": un_fixed_days_html,
     "pc-events-json": pc_events_json,
     "iran-holidays-json": iran_holidays_json,
     "avan-holidays-json": avan_holidays_json,

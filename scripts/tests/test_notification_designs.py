@@ -29,7 +29,9 @@ class NotificationDesignTests(unittest.TestCase):
                         tree = ET.parse(path)
                         self.assertEqual(direction, tree.getroot().get(ANDROID + 'layoutDirection'))
                         for text in tree.iter('TextView'):
-                            self.assertEqual(direction, text.get(ANDROID + 'textDirection'))
+                            view_id = text.get(ANDROID + 'id', '').split('/')[-1]
+                            mixed = {'notification_task_title', 'notification_task_second_title', 'notification_task_meta', 'notification_task_second_meta', 'notification_occasions_text'}
+                            self.assertEqual('firstStrong' if view_id in mixed else direction, text.get(ANDROID + 'textDirection'))
                             self.assertEqual('viewStart', text.get(ANDROID + 'textAlignment'))
                             self.assertIsNotNone(text.get(ANDROID + 'maxLines'))
 

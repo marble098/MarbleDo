@@ -86,10 +86,11 @@ object PersianDateUtils {
         lunarOffsetDays: Int = 0,
         locale: Locale = Locale.getDefault(),
         zone: ZoneId = ZoneId.systemDefault(),
+        lunarAnchors: LunarAnchors? = null,
     ): String {
         val persian = fullDate(epochMillis, languageTag, NumeralMode.LATIN, zone)
         val gregorian = gregorianDate(epochMillis, locale, zone)
-        val lunar = lunarDate(epochMillis, languageTag, NumeralMode.LATIN, lunarOffsetDays, zone)
+        val lunar = lunarDate(epochMillis, languageTag, NumeralMode.LATIN, lunarOffsetDays, zone, lunarAnchors)
         return TextNormalizer.formatDigits("$persian  ·  $gregorian  ·  $lunar", numeralMode)
     }
 
@@ -99,12 +100,20 @@ object PersianDateUtils {
         numeralMode: NumeralMode = NumeralMode.LATIN,
         lunarOffsetDays: Int = 0,
         zone: ZoneId = ZoneId.systemDefault(),
+        lunarAnchors: LunarAnchors? = null,
     ): String {
+        val anchored = lunarAnchors?.fieldsOn(java.time.Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalDate().plusDays(lunarOffsetDays.toLong()))
+        if (anchored != null && lunarAnchors != null) {
+            val (year, month, day) = anchored
+            val name = (if (languageTag == "fa") islamicMonthsFa else islamicMonthsEn)[month - 1]
+            val prefix = if (lunarOffsetDays != 0 || lunarAnchors.isEstimated(year, month)) "≈ " else ""
+            return TextNormalizer.formatDigits("$prefix$day $name $year", numeralMode)
+        }
         val calendar = JalaliCalendarMath.islamicCalendar(zone).apply {
             timeInMillis = epochMillis
             add(Calendar.DAY_OF_MONTH, lunarOffsetDays)
         }
         val month = (if (languageTag == "fa") islamicMonthsFa else islamicMonthsEn).getOrElse(calendar.get(Calendar.MONTH)) { "" }
-        return TextNormalizer.formatDigits("${calendar.get(Calendar.DAY_OF_MONTH)} $month ${calendar.get(Calendar.YEAR)}", numeralMode)
+        return TextNormalizer.formatDigits("≈ ${calendar.get(Calendar.DAY_OF_MONTH)} $month ${calendar.get(Calendar.YEAR)}", numeralMode)
     }
 }

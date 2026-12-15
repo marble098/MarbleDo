@@ -34,4 +34,5 @@ data class TaskEntity(
     @ColumnInfo(defaultValue = "0") val focusMinutes: Int = 0,
     val createdAtEpochMillis: Long,
     @ColumnInfo(defaultValue = "0") val updatedAtEpochMillis: Long,
+    @ColumnInfo(defaultValue = "''") val timelineEmoji: String = "",
 )

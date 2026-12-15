@@ -329,7 +329,7 @@ private fun MarbleOrbFace(units: CountdownUnits, finish: String, modifier: Modif
                         shadow = Shadow(Color(0xFF8E7BFF), blurRadius = 26f, offset = Offset.Zero),
                     ),
                     color = Color.White,
-                    maxLines = 1,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 if (units.isFinished) {
                     Text(finish, style = MaterialTheme.typography.labelLarge, color = Color(0xFF9DF3D0), modifier = Modifier.padding(top = 6.dp))
@@ -384,7 +384,7 @@ private fun AuroraVeilFace(units: CountdownUnits, finish: String, modifier: Modi
                         shadow = Shadow(Color(0xFF2FB8A6), blurRadius = 24f, offset = Offset.Zero),
                     ),
                     color = Color.White,
-                    maxLines = 1,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 if (units.isFinished) {
                     Text(finish, style = MaterialTheme.typography.labelSmall, color = Color(0xFF9FE8DC))
@@ -453,7 +453,7 @@ private fun NeonGridFace(units: CountdownUnits, finish: String, modifier: Modifi
                         shadow = Shadow(Color(0xFF00F5D4).copy(alpha = glow), blurRadius = 22f, offset = Offset.Zero),
                     ),
                     color = Color(0xFFEAFFFF),
-                    maxLines = 1,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 if (units.isFinished) {
                     Text(finish, style = MaterialTheme.typography.labelSmall, color = Color(0xFFFF8AD8))
@@ -571,7 +571,7 @@ private fun GlassPanel(value: String, modifier: Modifier, compact: Boolean) {
             value,
             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
             color = Color.White,
-            maxLines = 1,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -650,17 +650,17 @@ private fun TerminalMatrixFace(units: CountdownUnits, finish: String, modifier: 
                     countdownValueLine(units),
                     style = MaterialTheme.typography.displaySmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
                     color = Color(0xFF7CFFAB),
-                    maxLines = 1,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 if (units.isFinished) {
-                    Text(finish, style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace), color = Color(0xFF37C46C), maxLines = 1)
+                    Text(finish, style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace), color = Color(0xFF37C46C), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 } else {
                     // The caret is this theme's own heartbeat, and now the only decoration it carries.
                     Text(
                         if (blink > 0.5f) "_" else " ",
                         style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
                         color = Color(0xFF37C46C),
-                        maxLines = 1,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -705,7 +705,7 @@ private fun LiquidTideFace(units: CountdownUnits, finish: String, modifier: Modi
                     countdownValueLine(units),
                     style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
                     color = Color(0xFF0B3B4D),
-                    maxLines = 1,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 if (units.isFinished) {
                     Text(finish, style = MaterialTheme.typography.labelSmall, color = Color(0xFF1E6C86))
@@ -734,7 +734,7 @@ private fun PaperTypeFace(units: CountdownUnits, finish: String, modifier: Modif
                     daysText(units),
                     style = MaterialTheme.typography.displayMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Normal),
                     color = Color(0xFF1F1B16),
-                    maxLines = 1,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     countdownValueLine(units),
@@ -782,7 +782,7 @@ private fun StellarNightFace(units: CountdownUnits, finish: String, modifier: Mo
                 countdownValueLine(units),
                 style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Light, letterSpacing = 2.sp),
                 color = Color.White,
-                maxLines = 1,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             if (units.isFinished) {
                 Text(finish, style = MaterialTheme.typography.labelSmall, color = Color(0xFF9BA7E8))
@@ -819,7 +819,7 @@ private fun MomentBlocksFace(units: CountdownUnits, finish: String, modifier: Mo
                                 .border(1.dp, accents[index].copy(alpha = 0.45f), RoundedCornerShape(16.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(value, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = accents[index], maxLines = 1)
+                            Text(value, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = accents[index], maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Spacer(Modifier.height(6.dp))
                         Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f))) {
@@ -891,7 +891,7 @@ private fun DialGaugeFace(units: CountdownUnits, finish: String, modifier: Modif
                     countdownValueLine(units),
                     style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
                     color = Color(0xFFECF0FA),
-                    maxLines = 1,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 if (units.isFinished) {
                     Text(finish, style = MaterialTheme.typography.labelSmall, color = Color(0xFFFFC46B))

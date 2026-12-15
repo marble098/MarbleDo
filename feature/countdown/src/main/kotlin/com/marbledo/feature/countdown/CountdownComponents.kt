@@ -343,7 +343,7 @@ fun CountdownCreateSheet(
                             selectedCalendar = mode
                             onCalendarDisplaySelected(mode)
                         },
-                        label = { Text(countdownCalendarLabel(mode), maxLines = 1) },
+                        label = { Text(countdownCalendarLabel(mode), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     )
                 }
             }
