@@ -6,6 +6,7 @@
     <string name="countdown_upcoming">Upcoming moments</string>
     <string name="countdown_remaining">%1$s remaining</string>
     <string name="countdown_focus">Focus</string>
+    <string name="countdown_done">Done</string>
     <string name="countdown_close">Close focus mode</string>
     <string name="countdown_quick_theme">Change the look in a tap</string>
     <string name="countdown_days">days</string>
@@ -40,7 +41,6 @@
     <string name="countdown_caption_dial_gauge">A gauge with fine marks</string>
     <string name="countdown_gallery_title">Theme gallery</string>
     <string name="countdown_gallery_hint">Each look has its own colours and layout. Your pick becomes the default for new countdowns.</string>
-    <string name="countdown_theme_active">Active</string>
     <string name="countdown_widget_name">MarbleDo daily planner</string>
     <string name="countdown_widget_description">Dates, occasions, your next task and a countdown at a glance</string>
     <string name="countdown_add">New countdown</string>

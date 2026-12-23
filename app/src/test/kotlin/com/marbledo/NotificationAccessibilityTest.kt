@@ -13,15 +13,19 @@ class NotificationAccessibilityTest {
         title = "Jalali date",
         state = NotificationState.TODAY,
         stateLabel = "Due today",
-        tasksLabel = "Tasks",
+        tasksLabel = "Tasks · 4",
+        tasksSummary = "1 of 4 done today",
         taskTitle = "First task",
         taskMetaLine = "09:00",
+        taskOverdue = false,
         secondTaskTitle = "Second task",
         secondTaskMetaLine = "10:00",
-        moreTasksLine = "Two more tasks",
+        secondTaskOverdue = false,
         emptyTaskText = "Nothing due",
         occasionsLine = "Occasion name",
-        occasionsLabel = "Occasions",
+        occasionsMeta = "Holiday",
+        paymentLine = "Rent · 900",
+        paymentMeta = "Tomorrow",
         focusTaskId = 1L,
         overdueCount = 0,
         overdueTasks = emptyList(),
@@ -40,10 +44,10 @@ class NotificationAccessibilityTest {
     }
 
     @Test
-    fun `expanded speech follows date tasks then occasions including both task metadata`() {
+    fun `expanded speech follows date, tasks and digest, each with its value`() {
         assertEquals(
-            "Jalali date. Due today. Tasks. First task. 09:00. " +
-                "Second task. 10:00. Two more tasks. Occasions. Occasion name",
+            "Jalali date. Due today. Tasks · 4. 1 of 4 done today. First task. 09:00. " +
+                "Second task. 10:00. Occasion name. Holiday. Rent · 900. Tomorrow",
             content().accessibilityText(expanded = true),
         )
     }
@@ -61,16 +65,17 @@ class NotificationAccessibilityTest {
     }
 
     @Test
-    fun `empty day does not announce invisible task or occasion headings`() {
+    fun `empty day does not announce invisible headings`() {
         val empty = content().copy(
             hasTask = false,
             taskTitle = null,
             taskMetaLine = null,
             secondTaskTitle = null,
             secondTaskMetaLine = null,
-            moreTasksLine = null,
             occasionsLine = "",
-            hasOccasions = false,
+            occasionsMeta = null,
+            paymentLine = "",
+            paymentMeta = null,
         )
         assertEquals("Jalali date. Due today. Nothing due", empty.accessibilityText(expanded = false))
         assertEquals(

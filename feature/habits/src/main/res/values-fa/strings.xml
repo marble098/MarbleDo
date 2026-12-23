@@ -13,14 +13,12 @@
     <string name="habit_drawer_build">می‌سازم</string>
     <string name="habit_drawer_build_hint">کارهای کوچکی که تکرار می‌شوند.</string>
     <string name="habit_drawer_quit">کنار می‌گذارم</string>
-    <string name="habit_drawer_quit_hint">روزهای پاک، یکی‌یکی.</string>
     <string name="habit_drawer_open">باز کردن</string>
     <string name="habit_drawer_close">بستن</string>
     <string name="habit_drawer_count">%1$d عادت</string>
     <string name="habit_drawer_done">امروز %1$d عادت انجام شد 🌱</string>
     <string name="habit_add_widget">افزودن ویجت عادت‌ها</string>
     <string name="habit_new">عادت تازه</string>
-    <string name="habit_add_in_drawer">افزودن</string>
     <string name="habit_empty_build">هنوز عادتی اینجا نیست. با یک قدم کوچک شروع کن.</string>
     <string name="habit_empty_quit">هنوز چیزی برای ترک‌کردن اینجا نیست.</string>
     <string name="habit_archived_hint">عادت‌های بایگانی‌شده برای دیدن سابقه می‌مانند.</string>
@@ -41,7 +39,8 @@
     <string name="habit_mark_done">زدن تیک امروز</string>
     <string name="habit_increase">یکی بیشتر</string>
     <string name="habit_decrease">یکی کمتر</string>
-    <string name="habit_target_progress">از %2$s، %1$s تا</string>
+    <string name="habit_target_progress">%1$s از %2$s</string>
+    <string name="habit_percent">%1$s٪</string>
     <string name="habit_target_reached">به هدف رسیدی 🎯</string>
     <string name="habit_quit_hint">فقط روزهایی را بزن که لغزش داشتی. بقیهٔ روزها خودشان پاک حساب می‌شوند.</string>
     <string name="habit_editor_new">عادت تازه</string>
@@ -76,7 +75,9 @@
     <string name="habit_field_reminder">یادآوری روزانه</string>
     <string name="habit_reminder_off">بدون یادآوری</string>
     <string name="habit_reminder_at">%1$s</string>
-    <string name="habit_save">ذخیرهٔ عادت</string>
+    <string name="habit_close">بستن</string>
+    <string name="habit_edit_short">ویرایش</string>
+    <string name="habit_save_short">ذخیره</string>
     <string name="habit_cancel">انصراف</string>
     <string name="habit_delete">حذف عادت</string>
     <string name="habit_archive">بایگانی</string>
@@ -110,7 +111,6 @@
     <string name="habit_stat_slips">لغزش‌ها</string>
     <string name="habit_stat_clean">روزهای پاک</string>
     <string name="habit_stat_score">امتیاز</string>
-    <string name="habit_stat_days">روز</string>
     <string name="habit_heatmap_title">روزهای تو</string>
     <string name="habit_heatmap_legend_less">کمتر</string>
     <string name="habit_heatmap_legend_more">بیشتر</string>
@@ -127,7 +127,7 @@
     <string name="habit_insight_start_small">یک نسخهٔ دو دقیقه‌ای از این عادت پیدا کن. روزهای اول فقط باید انجام شود.</string>
     <string name="habit_insight_relapse_kind">%1$s لغزش ثبت شده. لغزش داده است، نه شکست. فردا برگرد و ببین چه چیزی باعثش شد.</string>
     <string name="habit_insight_never_miss_twice">%1$s روز پشت سر هم پیش رفتی. اگر یک روز جا ماند، فردا دوباره شروع کن؛ دو دقیقه هم کافی است.</string>
-    <string name="habit_insight_milestone_close">تا نقطهٔ بعدی %1$s روز مانده. امروز همان روز است.</string>
+    <string name="habit_insight_milestone_close">تا نقطهٔ بعدی %1$s روز مانده. همین‌طور ادامه بده.</string>
     <string name="habit_insight_weekly_behind">از هدف این هفته %1$s روز مانده. امروز راحت‌ترین روز برای جبران است.</string>
     <string name="habit_insight_shrink_step">قدم بزرگ است و انجامش سخت. هدف را نصف کن؛ عادت‌های کوچک می‌مانند.</string>
     <string name="habit_insight_slip_free">%1$s روز پاک داری. حالا بنویس چه چیزهایی سختت می‌کند.</string>

@@ -1,11 +1,19 @@
 package com.marbledo.feature.tasks
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.TimerOff
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.foundation.selection.toggleable
+import com.marbledo.core.designsystem.IosSeparator
+import com.marbledo.core.designsystem.IosMenuItem
+import com.marbledo.core.designsystem.IosColors
+import com.marbledo.core.designsystem.iosCellShape
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -14,36 +22,25 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Unarchive
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.marbledo.core.designsystem.IosMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,7 +51,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -69,13 +65,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.marbledo.core.designsystem.LocalNumeralMode
-import com.marbledo.core.designsystem.MarbleBoxBorder
-import com.marbledo.core.designsystem.MarbleTextStyles
 import com.marbledo.domain.model.Task
 import com.marbledo.domain.model.TaskPriority
 import com.marbledo.domain.util.TextNormalizer
@@ -150,31 +143,11 @@ fun localizedTaskDate(epochMillis: Long): String {
     return remember(epochMillis, locale, numeralMode) { TaskDateLabels.tripleDate(epochMillis, locale, numeralMode) }
 }
 
-@Composable
-fun SectionHeader(title: String, count: Int? = null, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            title,
-            style = MarbleTextStyles.sectionTitle,
-            modifier = Modifier.semantics { heading() },
-        )
-        if (count != null) {
-            Spacer(Modifier.width(8.dp))
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
-                Text(
-                    TextNormalizer.formatDigits(count.toString(), LocalNumeralMode.current),
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
-                    style = MarbleTextStyles.metaLabel,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-            }
-        }
-    }
-}
-
 /**
- * Task row used by the dashboard: priority rail, inline completion, countdown switch and a menu
- * with pin/archive/delete. Long-press toggles multi-selection.
+ * One task as a cell of a grouped block: a round tick in the priority's colour, the title with its
+ * details under it, and a quiet menu with countdown, pin, archive and delete. [first] and [last]
+ * round the ends of the block, so a lazy list can draw it row by row. Swiping completes the task
+ * and a long press starts a multi-selection.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -190,13 +163,15 @@ fun TaskRowCard(
     onToggleCountdown: () -> Unit,
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
+    first: Boolean = true,
+    last: Boolean = true,
 ) {
     var menuExpanded by rememberSaveable(task.id) { mutableStateOf(false) }
-    val railColor = priorityColor(task.priority)
-    val accentColor = if (task.colorArgb == DEFAULT_TASK_COLOR_ARGB) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        Color(task.colorArgb.toInt())
+    // A task keeps its own colour when it has one; otherwise the ring says how urgent it is.
+    val tickColor = when {
+        task.colorArgb != DEFAULT_TASK_COLOR_ARGB -> Color(task.colorArgb.toInt())
+        task.priority == TaskPriority.NORMAL -> MaterialTheme.colorScheme.outline
+        else -> priorityColor(task.priority)
     }
     val hasCountdown = task.dueAtEpochMillis != null && task.countdownEnabled
     val numeralMode = LocalNumeralMode.current
@@ -204,7 +179,7 @@ fun TaskRowCard(
     val nowMillis = System.currentTimeMillis()
     val overdue = taskIsOverdue(task.isCompleted, task.isArchived, task.dueAtEpochMillis, task.isAllDay, nowMillis, zone)
     val dueLabel = task.dueAtEpochMillis?.let { localizedTaskDateTime(it, task.isAllDay) }
-    // Swipe the card across to complete it (or back to reopen): the check peeks in from behind.
+    // Swipe the row across to complete it (or back to reopen): the check peeks in from behind.
     val layoutDirection = LocalLayoutDirection.current
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
@@ -216,20 +191,19 @@ fun TaskRowCard(
     var toggledDuringDrag by remember { mutableStateOf(false) }
     val swipeOffset by animateFloatAsState(
         targetValue = if (dragging) swipeTarget else 0f,
-        // While the finger is down the card must track it exactly; springing here made it lag.
+        // While the finger is down the row must track it exactly; springing here made it lag.
         animationSpec = if (dragging) snap() else spring(dampingRatio = Spring.DampingRatioNoBouncy),
         label = "taskSwipeOffset",
     )
-    // Modifier.offset(x) mirrors x in RTL, so negate in RTL to keep card motion locked to finger direction.
+    // Modifier.offset(x) mirrors x in RTL, so negate in RTL to keep the row locked to finger direction.
     val visualOffsetPx = if (layoutDirection == LayoutDirection.Rtl) -swipeOffset else swipeOffset
     val swipeOffsetDp = with(density) { visualOffsetPx.toDp() }
-    Box(modifier = modifier.fillMaxWidth()) {
+    Box(modifier = modifier.fillMaxWidth().clip(iosCellShape(first, last))) {
         if (kotlin.math.abs(swipeOffset) > 0.5f) {
             Row(
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(MaterialTheme.shapes.large)
-                    .background(MaterialTheme.colorScheme.primaryContainer)
+                    .background(IosColors.Green)
                     .padding(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
@@ -237,19 +211,20 @@ fun TaskRowCard(
                 Icon(
                     Icons.Filled.CheckCircle,
                     contentDescription = stringResource(R.string.tasks_swipe_complete),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    tint = Color.White,
                 )
                 Icon(
                     Icons.Filled.CheckCircle,
                     contentDescription = stringResource(R.string.tasks_swipe_complete),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    tint = Color.White,
                 )
             }
         }
-        Card(
-            modifier = Modifier
+        Column(
+            Modifier
                 .fillMaxWidth()
                 .offset(x = swipeOffsetDp)
+                .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
                 .pointerInput(task.id, task.isCompleted) {
                     detectHorizontalDragGestures(
                         onDragStart = {
@@ -284,35 +259,31 @@ fun TaskRowCard(
                 // A role, not a bare clickable: TalkBack has to say "button" for the row, and the
                 // long-press has to stay discoverable (docs/UI_COUNCIL_REVIEW.md, D-4).
                 .combinedClickable(onClick = onEdit, onLongClick = onLongPress, role = Role.Button),
-            shape = MaterialTheme.shapes.large,
-            border = BorderStroke(1.dp, MarbleBoxBorder(MaterialTheme.colorScheme.surfaceContainerLow)),
-            colors = CardDefaults.cardColors(
-                containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         ) {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 4.dp)) {
             Box(
                 Modifier
-                    .padding(vertical = 10.dp)
-                    .width(4.dp)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(railColor),
-            )
-            Checkbox(
-                checked = task.isCompleted,
-                onCheckedChange = { onToggle() },
-                colors = CheckboxDefaults.colors(checkedColor = accentColor),
-                modifier = Modifier.align(Alignment.CenterVertically).semantics { contentDescription = task.title },
-            )
+                    .align(Alignment.CenterVertically)
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .toggleable(value = task.isCompleted, role = Role.Checkbox) { onToggle() }
+                    .semantics { contentDescription = task.title },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (task.isCompleted) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                    contentDescription = null,
+                    tint = if (task.isCompleted && task.colorArgb == DEFAULT_TASK_COLOR_ARGB) IosColors.Green else tickColor,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
             Column(
-                Modifier.weight(1f).align(Alignment.CenterVertically).padding(vertical = 12.dp, horizontal = 6.dp),
+                Modifier.weight(1f).align(Alignment.CenterVertically).padding(vertical = 10.dp, horizontal = 6.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         task.title,
-                        style = MarbleTextStyles.itemTitle,
+                        style = MaterialTheme.typography.bodyLarge,
                         textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
                         color = if (task.isCompleted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
@@ -337,7 +308,7 @@ fun TaskRowCard(
                     }
                 }
                 Row(
-                    modifier = Modifier.padding(top = 4.dp),
+                    modifier = Modifier.padding(top = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // A quiet mark instead of a second 48dp button: the row had three trailing
@@ -376,8 +347,8 @@ fun TaskRowCard(
                     )
                     Text(
                         labels.joinToString(" · "),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.tertiary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -385,72 +356,50 @@ fun TaskRowCard(
             }
             Box(Modifier.align(Alignment.CenterVertically)) {
                 IconButton(onClick = { menuExpanded = true }) {
-                    Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.tasks_more))
+                    Icon(
+                        Icons.Outlined.MoreHoriz,
+                        contentDescription = stringResource(R.string.tasks_more),
+                        tint = MaterialTheme.colorScheme.outline,
+                    )
                 }
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.tasks_edit_title)) },
-                        leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                IosMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    IosMenuItem(
+                        text = stringResource(R.string.tasks_edit_title),
+                        icon = Icons.Outlined.Edit,
                         onClick = { menuExpanded = false; onEdit() },
                     )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.tasks_open_countdown)) },
-                        leadingIcon = { Icon(Icons.Outlined.Timer, contentDescription = null) },
+                    IosMenuItem(
+                        text = stringResource(R.string.tasks_open_countdown),
+                        icon = Icons.Outlined.Timer,
                         enabled = task.dueAtEpochMillis != null,
                         onClick = { menuExpanded = false; onOpenCountdown() },
                     )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(if (hasCountdown) R.string.tasks_countdown_off else R.string.tasks_countdown_on)) },
-                        leadingIcon = { Icon(Icons.Outlined.Timer, contentDescription = null) },
+                    IosMenuItem(
+                        text = stringResource(if (hasCountdown) R.string.tasks_countdown_off else R.string.tasks_countdown_on),
+                        icon = if (hasCountdown) Icons.Outlined.TimerOff else Icons.Outlined.Timer,
                         enabled = task.dueAtEpochMillis != null,
                         onClick = { menuExpanded = false; onToggleCountdown() },
                     )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(if (task.isPinned) R.string.tasks_unpin else R.string.tasks_pin)) },
-                        leadingIcon = { Icon(Icons.Outlined.PushPin, contentDescription = null) },
+                    IosMenuItem(
+                        text = stringResource(if (task.isPinned) R.string.tasks_unpin else R.string.tasks_pin),
+                        icon = Icons.Outlined.PushPin,
                         onClick = { menuExpanded = false; onPin() },
                     )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(if (task.isArchived) R.string.tasks_unarchive else R.string.tasks_archive)) },
-                        leadingIcon = {
-                            Icon(
-                                if (task.isArchived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
-                                contentDescription = null,
-                            )
-                        },
+                    IosMenuItem(
+                        text = stringResource(if (task.isArchived) R.string.tasks_unarchive else R.string.tasks_archive),
+                        icon = if (task.isArchived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
                         onClick = { menuExpanded = false; onArchive() },
                     )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.tasks_delete)) },
-                        leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
+                    IosMenuItem(
+                        text = stringResource(R.string.tasks_delete),
+                        icon = Icons.Outlined.Delete,
+                        destructive = true,
                         onClick = { menuExpanded = false; onDelete() },
                     )
                 }
             }
         }
-    }
-    }
-}
-
-/** Compact chip used across the quick-add sheet and the editor. */
-@Composable
-fun LabelChip(text: String, selected: Boolean = false, onClick: () -> Unit) {
-    androidx.compose.material3.FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-    )
-}
-
-/** Row of nothing-state hints used when a list is empty. */
-@Composable
-fun EmptyState(title: String, body: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier.fillMaxWidth().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!last) IosSeparator(startInset = 58.dp)
+        }
     }
 }

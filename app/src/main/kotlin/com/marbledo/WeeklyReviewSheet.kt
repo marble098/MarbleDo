@@ -1,30 +1,34 @@
 package com.marble098.marbledo
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.TrendingDown
+import androidx.compose.material.icons.outlined.TrendingUp
+import com.marbledo.core.designsystem.MarbleSpacing
+import com.marbledo.core.designsystem.IosSheetBody
+import com.marbledo.core.designsystem.IosSheetHeader
+import com.marbledo.core.designsystem.IosProgressBar
+import com.marbledo.core.designsystem.IosTextButton
+import com.marbledo.core.designsystem.IosMetrics
+import com.marbledo.core.designsystem.IosSeparator
+import com.marbledo.core.designsystem.IosColors
+import com.marbledo.core.designsystem.IosRow
+import com.marbledo.core.designsystem.IosGroup
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
+import com.marbledo.core.designsystem.IosSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import com.marbledo.core.designsystem.MarbleTextStyles
 import com.marbledo.domain.model.AppSettings
 import com.marbledo.domain.model.Task
 import com.marbledo.domain.util.ReviewAdvice
@@ -53,41 +57,60 @@ internal fun WeeklyReviewSheet(
     val summary = digits(stringResource(R.string.review_summary, review.recent.completed, review.recent.scheduled))
     val advice = stringResource(adviceLabel(review.advice))
     val shareText = "$title\n$range\n$summary\n$advice"
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(title, style = MarbleTextStyles.sectionTitle)
-            Text(range, style = MaterialTheme.typography.labelMedium)
-            Text(stringResource(R.string.review_semantics), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(summary, style = MarbleTextStyles.cardTitle)
-                    val percent = review.recent.completionPercent
-                    if (percent == null) Text(stringResource(R.string.review_empty), style = MaterialTheme.typography.bodyMedium)
-                    else {
-                        LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
-                        Text(digits(stringResource(R.string.review_percent, percent)), style = MaterialTheme.typography.labelLarge)
+    val colors = MaterialTheme.colorScheme
+    IosSheet(onDismissRequest = onDismiss) {
+        IosSheetHeader(
+            title = title,
+            subtitle = range,
+            modifier = Modifier.padding(horizontal = MarbleSpacing.sm),
+            leading = { IosTextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_close)) } },
+        )
+        IosSheetBody {
+            IosGroup(footer = stringResource(R.string.review_semantics)) {
+                val percent = review.recent.completionPercent
+                Column(Modifier.fillMaxWidth().padding(IosMetrics.inset), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
+                    Text(summary, style = MaterialTheme.typography.titleMedium)
+                    if (percent == null) {
+                        Text(stringResource(R.string.review_empty), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    } else {
+                        IosProgressBar(percent / 100f, color = IosColors.Green)
+                        Text(digits(stringResource(R.string.review_percent, percent)), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                     }
-                    val changePoints = review.changePercentagePoints
-                    Text(if (changePoints != null) digits(stringResource(R.string.review_trend, changePoints))
-                        else stringResource(R.string.review_no_baseline), style = MaterialTheme.typography.bodySmall)
-                    Text(digits(stringResource(R.string.review_focus, review.recent.plannedFocusMinutes)), style = MaterialTheme.typography.bodySmall)
                 }
+                val changePoints = review.changePercentagePoints
+                IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+                IosRow(
+                    title = if (changePoints != null) digits(stringResource(R.string.review_trend, changePoints)) else stringResource(R.string.review_no_baseline),
+                    icon = if ((changePoints ?: 0) < 0) Icons.Outlined.TrendingDown else Icons.Outlined.TrendingUp,
+                    iconColor = when {
+                        changePoints == null -> IosColors.Gray
+                        changePoints < 0 -> IosColors.Orange
+                        else -> IosColors.Green
+                    },
+                )
+                IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+                IosRow(
+                    title = digits(stringResource(R.string.review_focus, review.recent.plannedFocusMinutes)),
+                    icon = Icons.Outlined.Timer,
+                    iconColor = IosColors.Indigo,
+                )
             }
-            review.days.forEach { day ->
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(dateLabel(day.date), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                        Text(digits("${day.completed} / ${day.completed + day.open}"), style = MaterialTheme.typography.labelMedium)
-                    }
+            IosGroup {
+                review.days.forEachIndexed { index, day ->
+                    if (index > 0) IosSeparator()
                     val total = day.completed + day.open
-                    LinearProgressIndicator(progress = { if (total == 0) 0f else day.completed.toFloat() / total }, modifier = Modifier.fillMaxWidth())
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = IosMetrics.inset, vertical = MarbleSpacing.md),
+                        verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xs),
+                    ) {
+                        Row(Modifier.fillMaxWidth()) {
+                            Text(dateLabel(day.date), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            Text(digits("${day.completed} / $total"), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+                        }
+                        IosProgressBar(if (total == 0) 0f else day.completed.toFloat() / total, color = IosColors.Green)
+                    }
                 }
             }
-            Text(digits(stringResource(R.string.review_next, review.nextWeekOpen, review.overdueTasks.size, review.unscheduledTasks.size)),
-                style = MaterialTheme.typography.bodyMedium)
-            Text(advice, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             val actionTask = review.overdueTasks.firstOrNull() ?: review.unscheduledTasks.firstOrNull()
                 ?: if (review.advice == ReviewAdvice.REDUCE_LOAD) {
                     val today = now.atZone(zone).toLocalDate()
@@ -95,14 +118,33 @@ internal fun WeeklyReviewSheet(
                         Instant.ofEpochMilli(it).atZone(zone).toLocalDate() in today..today.plusDays(6)
                     } == true }.minWithOrNull(compareBy<Task> { it.priority.ordinal }.thenBy { it.dueAtEpochMillis })
                 } else null
-            if (actionTask != null) Button(onClick = { onOpenTask(actionTask); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.review_take_action))
+            IosGroup(footer = advice) {
+                Text(
+                    digits(stringResource(R.string.review_next, review.nextWeekOpen, review.overdueTasks.size, review.unscheduledTasks.size)),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(IosMetrics.inset),
+                )
+                if (actionTask != null) {
+                    IosSeparator()
+                    IosRow(
+                        title = stringResource(R.string.review_take_action),
+                        subtitle = actionTask.title,
+                        titleColor = colors.primary,
+                        chevron = true,
+                        onClick = { onOpenTask(actionTask); onDismiss() },
+                    )
+                }
+                IosSeparator()
+                IosRow(
+                    title = stringResource(R.string.review_share),
+                    titleColor = colors.primary,
+                    onClick = {
+                        runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"; putExtra(Intent.EXTRA_TEXT, shareText)
+                        }, null)) }
+                    },
+                )
             }
-            TextButton(onClick = {
-                runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"; putExtra(Intent.EXTRA_TEXT, shareText)
-                }, null)) }
-            }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.review_share)) }
         }
     }
 }

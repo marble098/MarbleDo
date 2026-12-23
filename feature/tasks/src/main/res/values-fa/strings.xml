@@ -87,7 +87,6 @@
     <string name="tasks_checklist_item_hint">مورد</string>
     <string name="tasks_checklist_remove">حذف مورد</string>
     <string name="tasks_link_hint">پیوند (اختیاری)</string>
-    <string name="tasks_link_help">در مرورگر باز می‌شود.</string>
     <string name="tasks_link_invalid">نشانی کامل را با https:// بنویس.</string>
     <string name="tasks_link_open">باز کردن پیوند</string>
     <string name="tasks_attach_file">افزودن فایل</string>

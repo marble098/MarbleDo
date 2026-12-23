@@ -18,9 +18,9 @@ enum class FinanceDueState {
 }
 
 data class FinanceInsights(
-    /** Unpaid debts, grouped by currency. Different currencies are never added together. */
+    /** What is left to pay on the user's own debts, by currency. Different currencies are never added together. */
     val outstandingDebts: Map<String, BigDecimal>,
-    /** Uncleared cheques, grouped by currency. Different currencies are never added together. */
+    /** Uncleared cheques the user has written, by currency. Different currencies are never added together. */
     val pendingChecks: Map<String, BigDecimal>,
     val overdueCount: Int,
     val dueTodayCount: Int,
@@ -34,13 +34,30 @@ data class FinanceInsights(
     val settledThisMonthCount: Int,
     /** What was settled this month, grouped by currency, counted at the moment of settling. */
     val settledThisMonthAmounts: Map<String, BigDecimal>,
+    /** Everything open that the user has to pay: debts and written cheques together. */
+    val payable: Map<String, BigDecimal> = emptyMap(),
+    /** Everything open that the user will receive: money lent and cheques to cash. */
+    val receivable: Map<String, BigDecimal> = emptyMap(),
+    val openReceivableCount: Int = 0,
 ) {
+    /** What would be left in each currency if every open record were settled today; negative means owing. */
+    val net: Map<String, BigDecimal>
+        get() = (payable.keys + receivable.keys).toSortedSet().associateWith { currency ->
+            (receivable[currency] ?: BigDecimal.ZERO) - (payable[currency] ?: BigDecimal.ZERO)
+        }
+
     companion object {
+        /**
+         * [monthStart] and [nextMonthStart] bound "this month". They default to the Gregorian month;
+         * a Persian ledger passes the Jalali one, so that "settled this month" starts on the 1st of دی.
+         */
         fun build(
             debts: List<Debt>,
             checks: List<Check>,
             today: LocalDate = LocalDate.now(),
             zone: ZoneId = ZoneId.systemDefault(),
+            monthStart: LocalDate = today.withDayOfMonth(1),
+            nextMonthStart: LocalDate = monthStart.plusMonths(1),
         ): FinanceInsights {
             val openDebts = debts.filterNot { it.isPaid }
             val openChecks = checks.filterNot { it.isCleared }
@@ -48,23 +65,28 @@ data class FinanceInsights(
             val states = allOpen.map { dueAt -> dueState(dueAt, settled = false, today, zone) }
 
             val overduePairs = openDebts.filter { dueState(it.dueAtEpochMillis, false, today, zone) == FinanceDueState.OVERDUE }
-                .map { it.currency to it.amount } +
+                .map { it.currency to it.remainingAmount } +
                 openChecks.filter { dueState(it.dueAtEpochMillis, false, today, zone) == FinanceDueState.OVERDUE }
                     .map { it.currency to it.amount }
 
             // "This month" is the local calendar month of the user's today; an item counts where
             // it was settled (its last update), which is what the ledger's timestamp records.
-            val monthStart = today.withDayOfMonth(1).atStartOfDay(zone).toInstant().toEpochMilli()
-            val monthEnd = today.withDayOfMonth(1).plusMonths(1).atStartOfDay(zone).toInstant().toEpochMilli()
-            val settledDebtPairs = debts.filter { it.isPaid && it.updatedAtEpochMillis in monthStart until monthEnd }
+            val monthFrom = monthStart.atStartOfDay(zone).toInstant().toEpochMilli()
+            val monthUntil = nextMonthStart.atStartOfDay(zone).toInstant().toEpochMilli()
+            val settledDebtPairs = debts.filter { it.isPaid && it.updatedAtEpochMillis in monthFrom until monthUntil }
                 .map { it.currency to it.amount }
-            val settledCheckPairs = checks.filter { it.isCleared && it.updatedAtEpochMillis in monthStart until monthEnd }
+            val settledCheckPairs = checks.filter { it.isCleared && it.updatedAtEpochMillis in monthFrom until monthUntil }
                 .map { it.currency to it.amount }
             val settledPairs = settledDebtPairs + settledCheckPairs
 
+            val payableDebts = openDebts.filterNot { it.isReceivable }.map { it.currency to it.remainingAmount }
+            val payableChecks = openChecks.filterNot { it.isReceivable }.map { it.currency to it.amount }
+            val receivable = openDebts.filter { it.isReceivable }.map { it.currency to it.remainingAmount } +
+                openChecks.filter { it.isReceivable }.map { it.currency to it.amount }
+
             return FinanceInsights(
-                outstandingDebts = totalsByCurrency(openDebts.map { it.currency to it.amount }),
-                pendingChecks = totalsByCurrency(openChecks.map { it.currency to it.amount }),
+                outstandingDebts = totalsByCurrency(payableDebts),
+                pendingChecks = totalsByCurrency(payableChecks),
                 overdueCount = states.count { it == FinanceDueState.OVERDUE },
                 dueTodayCount = states.count { it == FinanceDueState.DUE_TODAY },
                 dueSoonCount = states.count { it == FinanceDueState.DUE_SOON },
@@ -74,6 +96,9 @@ data class FinanceInsights(
                 overdueAmounts = totalsByCurrency(overduePairs),
                 settledThisMonthCount = settledPairs.size,
                 settledThisMonthAmounts = totalsByCurrency(settledPairs),
+                payable = totalsByCurrency(payableDebts + payableChecks),
+                receivable = totalsByCurrency(receivable),
+                openReceivableCount = receivable.size,
             )
         }
 
@@ -94,7 +119,7 @@ data class FinanceInsights(
             }
         }
 
-        private fun totalsByCurrency(amounts: List<Pair<String, Double>>): Map<String, BigDecimal> =
+        internal fun totalsByCurrency(amounts: List<Pair<String, Double>>): Map<String, BigDecimal> =
             amounts
                 .groupBy({ it.first.ifBlank { "—" } }, { it.second })
                 .toSortedMap()

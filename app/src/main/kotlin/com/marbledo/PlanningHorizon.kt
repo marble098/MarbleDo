@@ -1,5 +1,25 @@
 package com.marble098.marbledo
 
+import com.marbledo.feature.calendar.occasionTile
+import com.marbledo.feature.calendar.occasionIcon
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Star
+import com.marbledo.core.designsystem.MarbleSpacing
+import com.marbledo.core.designsystem.IosSectionFooter
+import com.marbledo.core.designsystem.IosSectionHeader
+import com.marbledo.core.designsystem.iosFill
+import com.marbledo.core.designsystem.IosExpandChevron
+import com.marbledo.core.designsystem.IosTextButton
+import com.marbledo.core.designsystem.IosMetrics
+import com.marbledo.core.designsystem.IosSeparator
+import com.marbledo.core.designsystem.IosAlert
+import com.marbledo.core.designsystem.IosColors
+import com.marbledo.core.designsystem.IosRow
+import com.marbledo.core.designsystem.IosGroup
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -8,7 +28,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,13 +38,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import com.marbledo.core.designsystem.IosChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,12 +53,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.marbledo.core.designsystem.MarbleBox
 import com.marbledo.domain.model.AppSettings
 import com.marbledo.domain.model.OccasionCulture
 import com.marbledo.domain.model.Task
@@ -113,62 +126,142 @@ internal fun ScheduleTimeline(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
-    MarbleBox(padding = 12.dp, gap = 10.dp) {
-        Text(stringResource(R.string.horizon_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-        Text(TextNormalizer.formatDigits(stringResource(R.string.horizon_hint, ordered.size), settings.numeralMode), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { FilterChip(selected = includeOverdue, onClick = { includeOverdue = !includeOverdue; scope.launch { listState.scrollToItem(0) } }, label = { Text(stringResource(R.string.horizon_include_overdue)) }) }
-            item { FilterChip(selected = reverse, onClick = { reverse = !reverse; scope.launch { listState.scrollToItem(0) } }, label = { Text(stringResource(R.string.horizon_reverse)) }) }
-            if (ordered.isNotEmpty()) item { TextButton(onClick = { scope.launch { listState.scrollToItem(nearest) } }) { Text(stringResource(R.string.horizon_nearest)) } }
-        }
-        if (ordered.isEmpty()) {
-            Text(stringResource(R.string.horizon_empty), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
-        } else {
-            LazyRow(state = listState, contentPadding = PaddingValues(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(ordered, key = { it.id }) { task ->
-                    val due = requireNotNull(task.dueAtEpochMillis)
-                    val date = Instant.ofEpochMilli(due).atZone(zone)
-                    val remaining = remainingLabel(task, now, zone, settings)
-                    val stickerLabel = stringResource(R.string.horizon_sticker)
-                    Column(Modifier.width(216.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.Center) {
-                            Box(Modifier.fillMaxWidth().height(2.dp).background(colors.outlineVariant))
-                            Surface(shape = CircleShape, color = colors.primary, modifier = Modifier.size(12.dp)) {}
-                        }
-                        Surface(shape = MaterialTheme.shapes.large, color = colors.surfaceContainerHigh) {
-                            Column(Modifier.fillMaxWidth().heightIn(min = 190.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Surface(onClick = { stickerTaskId = task.id }, shape = MaterialTheme.shapes.medium, color = colors.primaryContainer, modifier = Modifier.size(56.dp).semantics { contentDescription = stickerLabel }) {
-                                        Box(contentAlignment = Alignment.Center) { Text(task.timelineEmoji.takeIf { it in timelineStickers } ?: defaultSticker(task), style = MaterialTheme.typography.headlineMedium) }
-                                    }
-                                    Text(remaining, color = colors.primary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                                }
-                                Text(task.title, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                                Text(PersianDateUtils.fullDateWithWeekday(due, settings.languageTag, settings.numeralMode, zone), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                                Text(if (task.isAllDay) stringResource(R.string.horizon_all_day) else TextNormalizer.formatDigits(date.format(DateTimeFormatter.ofPattern("HH:mm")), settings.numeralMode), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-                                TextButton(onClick = { onEdit(task) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.horizon_edit)) }
-                            }
-                        }
-                    }
+    fun digits(text: String) = TextNormalizer.formatDigits(text, settings.numeralMode)
+    Column(verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
+        IosSectionHeader(stringResource(R.string.horizon_title))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
+            item {
+                IosChip(
+                    selected = includeOverdue,
+                    onClick = { includeOverdue = !includeOverdue; scope.launch { listState.scrollToItem(0) } },
+                    label = { Text(stringResource(R.string.horizon_include_overdue)) },
+                )
+            }
+            item {
+                IosChip(
+                    selected = reverse,
+                    onClick = { reverse = !reverse; scope.launch { listState.scrollToItem(0) } },
+                    label = { Text(stringResource(R.string.horizon_reverse)) },
+                )
+            }
+            if (ordered.isNotEmpty()) {
+                item {
+                    IosChip(
+                        selected = false,
+                        onClick = { scope.launch { listState.scrollToItem(nearest) } },
+                        label = { Text(stringResource(R.string.horizon_nearest)) },
+                    )
                 }
             }
+        }
+        if (ordered.isEmpty()) {
+            IosGroup(contentPadding = PaddingValues(IosMetrics.inset)) {
+                Text(stringResource(R.string.horizon_empty), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            }
+        } else {
+            LazyRow(state = listState, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(ordered, key = { it.id }) { task ->
+                    TimelineCard(
+                        task = task,
+                        remaining = remainingLabel(task, now, zone, settings),
+                        overdue = timelineTasks(listOf(task), now, false, false, zone).isEmpty(),
+                        settings = settings,
+                        zone = zone,
+                        onSticker = { stickerTaskId = task.id },
+                        onEdit = { onEdit(task) },
+                    )
+                }
+            }
+            IosSectionFooter(digits(stringResource(R.string.horizon_hint, ordered.size)))
         }
     }
     val target = tasks.firstOrNull { it.id == stickerTaskId }
     if (target != null) {
-        AlertDialog(onDismissRequest = { stickerTaskId = null }, title = { Text(stringResource(R.string.horizon_sticker)) }, text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                timelineStickers.chunked(4).forEach { group ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        group.forEach { emoji ->
-                            Surface(onClick = { onEmoji(target, emoji); stickerTaskId = null }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium, color = if (target.timelineEmoji == emoji) colors.primaryContainer else colors.surfaceContainerHigh) {
-                                Box(contentAlignment = Alignment.Center) { Text(emoji, style = MaterialTheme.typography.titleLarge) }
+        IosAlert(
+            onDismissRequest = { stickerTaskId = null },
+            title = { Text(stringResource(R.string.horizon_sticker)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xs)) {
+                    timelineStickers.chunked(6).forEach { group ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.xs)) {
+                            group.forEach { emoji ->
+                                Box(
+                                    Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .clip(MaterialTheme.shapes.medium)
+                                        .background(if (target.timelineEmoji == emoji) colors.primaryContainer else iosFill())
+                                        .clickable(role = Role.Button) { onEmoji(target, emoji); stickerTaskId = null },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(emoji, style = MaterialTheme.typography.titleLarge)
+                                }
                             }
                         }
                     }
                 }
+            },
+            confirmButton = { IosTextButton(onClick = { onEmoji(target, ""); stickerTaskId = null }) { Text(stringResource(R.string.horizon_reset)) } },
+            dismissButton = { IosTextButton(onClick = { stickerTaskId = null }) { Text(stringResource(android.R.string.cancel)) } },
+        )
+    }
+}
+
+/** One stop on the task timeline: its sticker, how long is left, the title and the date. */
+@Composable
+private fun TimelineCard(
+    task: Task,
+    remaining: String,
+    overdue: Boolean,
+    settings: AppSettings,
+    zone: ZoneId,
+    onSticker: () -> Unit,
+    onEdit: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val due = requireNotNull(task.dueAtEpochMillis)
+    val stickerLabel = stringResource(R.string.horizon_sticker)
+    val clock = if (task.isAllDay) {
+        stringResource(R.string.horizon_all_day)
+    } else {
+        TextNormalizer.formatDigits(Instant.ofEpochMilli(due).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm")), settings.numeralMode)
+    }
+    Column(
+        Modifier
+            .width(212.dp)
+            .heightIn(min = 156.dp)
+            .clip(RoundedCornerShape(IosMetrics.groupRadius))
+            .background(colors.surface)
+            .clickable(onClickLabel = stringResource(R.string.horizon_edit), role = Role.Button, onClick = onEdit)
+            .padding(IosMetrics.inset),
+        verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(iosFill())
+                    .clickable(role = Role.Button, onClick = onSticker)
+                    .semantics { contentDescription = stickerLabel },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(task.timelineEmoji.takeIf { it in timelineStickers } ?: defaultSticker(task), style = MaterialTheme.typography.titleLarge)
             }
-        }, confirmButton = { TextButton(onClick = { onEmoji(target, ""); stickerTaskId = null }) { Text(stringResource(R.string.horizon_reset)) } }, dismissButton = { TextButton(onClick = { stickerTaskId = null }) { Text(stringResource(android.R.string.cancel)) } })
+            Text(
+                remaining,
+                color = if (overdue) colors.error else colors.primary,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Text(task.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(
+            "${PersianDateUtils.fullDateWithWeekday(due, settings.languageTag, settings.numeralMode, zone)} · $clock",
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant,
+        )
     }
 }
 
@@ -194,40 +287,87 @@ internal fun ComingEventsCard(index: OccasionIndex, year: Int, today: Long, favo
         nearOccasions(OccasionPlanner.upcoming(index, listOf(year, year + 1), today, favorites, false, Int.MAX_VALUE, zone), days, region, important)
     }
     val colors = MaterialTheme.colorScheme
-    MarbleBox(padding = 12.dp, gap = 8.dp) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.near_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-                Text(TextNormalizer.formatDigits(stringResource(R.string.near_window, days), settings.numeralMode), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-            }
-            TextButton(onClick = { configure = !configure }) { Text(stringResource(R.string.near_customize)) }
-        }
+    fun digits(text: String) = TextNormalizer.formatDigits(text, settings.numeralMode)
+    IosGroup(
+        header = stringResource(R.string.near_title),
+        footer = digits(stringResource(R.string.near_window, days)),
+        headerTrailing = {
+            Text(
+                stringResource(R.string.near_customize),
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.primary,
+                modifier = Modifier.clip(CircleShape).clickable(role = Role.Button) { configure = !configure }.padding(vertical = MarbleSpacing.sm),
+            )
+        },
+    ) {
         if (configure) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(listOf(7, 14, 21, 30)) { d -> FilterChip(selected = days == d, onClick = { days = d; prefs.edit().putInt("days", d).apply(); expanded = false }, label = { Text(TextNormalizer.formatDigits(stringResource(R.string.horizon_days, d.toLong()), settings.numeralMode)) }) }
-            }
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(listOf("all" to R.string.near_all, "iran" to R.string.near_iran, "global" to R.string.near_global)) { (key, label) -> FilterChip(selected = region == key, onClick = { region = key; prefs.edit().putString("scope", key).apply(); expanded = false }, label = { Text(stringResource(label)) }) }
-                item { FilterChip(selected = important, onClick = { important = !important; prefs.edit().putBoolean("important", important).apply(); expanded = false }, label = { Text(stringResource(R.string.near_important)) }) }
-            }
-        }
-        if (rows.isEmpty()) Text(stringResource(R.string.near_empty), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-        val displayed = if (expanded) rows else rows.take(3)
-        displayed.forEachIndexed { i, item ->
-            if (i > 0) HorizontalDivider(color = colors.outlineVariant)
-            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(shape = MaterialTheme.shapes.medium, color = if (item.occasion.isHoliday) colors.tertiaryContainer else colors.secondaryContainer) {
-                    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { Text(if (item.isFavorite) "⭐" else if (item.occasion.isHoliday) "🎉" else if (item.occasion.category == OccasionCategory.INTERNATIONAL) "🌍" else "📅") }
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
+                contentPadding = PaddingValues(start = IosMetrics.inset, end = IosMetrics.inset, top = MarbleSpacing.md),
+            ) {
+                items(listOf(7, 14, 21, 30)) { option ->
+                    IosChip(
+                        selected = days == option,
+                        onClick = { days = option; prefs.edit().putInt("days", option).apply(); expanded = false },
+                        label = { Text(digits(stringResource(R.string.horizon_days, option.toLong()))) },
+                    )
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(item.occasion.title(settings.languageTag), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                    Text(PersianDateUtils.fullDateWithWeekday(item.epochMillis, settings.languageTag, settings.numeralMode, zone), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                    if (item.occasion.calendar == OccasionCalendar.LUNAR) Text(stringResource(R.string.near_lunar_note), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-                }
-                Text(TextNormalizer.formatDigits(if (item.daysUntil == 0L) stringResource(R.string.horizon_today) else stringResource(R.string.horizon_days, item.daysUntil), settings.numeralMode), style = MaterialTheme.typography.labelMedium, color = colors.primary)
             }
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
+                contentPadding = PaddingValues(horizontal = IosMetrics.inset, vertical = MarbleSpacing.md),
+            ) {
+                items(listOf("all" to R.string.near_all, "iran" to R.string.near_iran, "global" to R.string.near_global)) { (key, label) ->
+                    IosChip(
+                        selected = region == key,
+                        onClick = { region = key; prefs.edit().putString("scope", key).apply(); expanded = false },
+                        label = { Text(stringResource(label)) },
+                    )
+                }
+                item {
+                    IosChip(
+                        selected = important,
+                        onClick = { important = !important; prefs.edit().putBoolean("important", important).apply(); expanded = false },
+                        label = { Text(stringResource(R.string.near_important)) },
+                    )
+                }
+            }
+            IosSeparator()
         }
-        if (rows.size > 3) TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) { Text(if (expanded) stringResource(R.string.near_less) else TextNormalizer.formatDigits(stringResource(R.string.near_more, rows.size), settings.numeralMode)) }
-        TextButton(onClick = onOpenCalendar, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.near_calendar)) }
+        if (rows.isEmpty()) {
+            Text(
+                stringResource(R.string.near_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(IosMetrics.inset),
+            )
+        }
+        val displayed = if (expanded) rows else rows.take(NEAR_PREVIEW)
+        displayed.forEachIndexed { index, item ->
+            if (index > 0) IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+            val date = PersianDateUtils.fullDateWithWeekday(item.epochMillis, settings.languageTag, settings.numeralMode, zone)
+            val note = stringResource(R.string.near_lunar_note)
+            IosRow(
+                title = item.occasion.title(settings.languageTag),
+                subtitle = if (item.occasion.calendar == OccasionCalendar.LUNAR) "$date\n$note" else date,
+                icon = if (item.isFavorite) Icons.Outlined.Star else occasionIcon(item.occasion.category),
+                iconColor = if (item.isFavorite) IosColors.Yellow else occasionTile(item.occasion.category, item.occasion.isHoliday),
+                value = digits(if (item.daysUntil == 0L) stringResource(R.string.horizon_today) else stringResource(R.string.horizon_days, item.daysUntil)),
+            )
+        }
+        IosSeparator()
+        if (rows.size > NEAR_PREVIEW) {
+            IosRow(
+                title = if (expanded) stringResource(R.string.near_less) else digits(stringResource(R.string.near_more, rows.size)),
+                titleColor = colors.primary,
+                onClick = { expanded = !expanded },
+                trailing = { IosExpandChevron(expanded) },
+            )
+            IosSeparator()
+        }
+        IosRow(title = stringResource(R.string.near_calendar), titleColor = colors.primary, onClick = onOpenCalendar)
     }
 }
+
+/** Occasions shown before the reader asks for the whole window. */
+private const val NEAR_PREVIEW = 3

@@ -16,9 +16,15 @@ import androidx.core.content.ContextCompat
 import androidx.core.text.BidiFormatter
 import com.marble098.marbledo.MainActivity
 import com.marble098.marbledo.R
+import com.marble098.marbledo.financeCurrencyRes
+import com.marble098.marbledo.formatFinanceAmount
 import com.marbledo.domain.model.AppSettings
+import com.marbledo.domain.model.Habit
+import com.marbledo.domain.model.HabitEntry
 import com.marbledo.domain.model.Task
 import com.marbledo.domain.model.enabledOccasionCultures
+import com.marbledo.domain.repository.FinanceSnapshot
+import com.marbledo.domain.util.NotificationDigest
 import com.marbledo.domain.util.NotificationPlanBuilder
 import com.marbledo.domain.util.TextNormalizer
 import com.marbledo.feature.calendar.Occasion
@@ -34,18 +40,21 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * The quiet daily planner that keeps the status-bar date and the one next step in the shade.
+ * The quiet daily card that keeps the status-bar date and the day's plan in the shade.
  *
- * The content model follows the redesign rule: **two sections, in priority order**. The card
- * carries the Jalali date and a state chip, then the *tasks* it wants the user to act on, then —
- * only when the day has any — the *occasions* that are merely interesting. Everything is derived
- * here so Settings can render the same model with Compose and the shade can render it with
- * `RemoteViews`; a string is formatted once and appears identically in both.
+ * It answers three questions in order, and nothing else:
  *
- * The card states **one calendar only** — the Jalali date. The Gregorian and lunar cross-check
- * line that used to sit under it was removed: it truncated ("قمری ۹ ج…") on every narrow phone,
- * cost a line the task needed, and duplicated what the calendar screen already shows. A
- * notification is a two-second summary, not a dashboard, so the second calendar lives in the app.
+ *  1. **What day is it?** The weekday and the Jalali date, with a chip for the day's state.
+ *  2. **What do I do next?** Up to two tasks, each with *when* it is due in words. A task from two
+ *     days ago used to be shown with its clock only ("۱۰:۰۰"), which reads as ten o'clock today.
+ *  3. **What else is there today?** At most two single lines out of: today's occasion, a payment that
+ *     is near or late, today's habits, the next public holiday.
+ *
+ * Everything is derived here so Settings can render the same model with Compose and the shade can
+ * render it with `RemoteViews`; a string is formatted once and appears identically in both.
+ *
+ * The words never count hours ("in 3 hours"): the card is redrawn when something changes and after
+ * midnight, so anything finer than a day would be wrong most of the time it is on screen.
  */
 object PersistentCalendarNotification {
     const val NOTIFICATION_ID = 8_412
@@ -54,34 +63,48 @@ object PersistentCalendarNotification {
 
     enum class StatusIconState { ACTIVE, OFF, PERMISSION_MISSING, BLOCKED }
 
+    /** The part of the day that does not come from the task list. */
+    data class DayExtras(
+        val finance: FinanceSnapshot = FinanceSnapshot(),
+        val habits: List<Habit> = emptyList(),
+        val habitEntries: List<HabitEntry> = emptyList(),
+    )
+
     data class NotificationBoxContent(
-        /** Day, month and year of the Jalali calendar: the card's only date. */
+        /** Weekday, day, month and year of the Jalali calendar: the card's only date. */
         val title: String,
         /** The state the chip states: overdue first, then today, then an occasion-only day. */
         val state: NotificationState,
         /** The chip's word: "۳ عقب‌افتاده" or "امروز". Stated once, in the header chip. */
         val stateLabel: String,
-        /** The heading of the priority-1 section. */
+        /** The heading of the tasks, with how many are open: "کارها · ۶". */
         val tasksLabel: String,
-        /** The task the card is about — the next overdue one, or the next one due today. */
+        /** How much of today is done, "۱ از ۴ امروز انجام شد"; null while nothing is. */
+        val tasksSummary: String?,
+        /** The task the card is about: the most urgent late one, or the next one due. */
         val taskTitle: String?,
-        /** Its due time only ("۱۳:۰۰", or "تمام‌روز" for an all-day task), beside the title. */
+        /** When it is due, in words that carry the day: "۱۳:۰۰", "دیروز", "فردا ۱۱:۰۰". */
         val taskMetaLine: String?,
-        /** A second task, expanded only, so two things can be acted on without opening the app. */
+        val taskOverdue: Boolean,
+        /** A second task, expanded only, so two things can be read without opening the app. */
         val secondTaskTitle: String?,
         val secondTaskMetaLine: String?,
-        /** "و ۲ کار دیگر" when the day has more open tasks than the card shows. */
-        val moreTasksLine: String?,
+        val secondTaskOverdue: Boolean,
         /** What the card says instead of a title when nothing is due. */
         val emptyTaskText: String,
         val hasTask: Boolean = taskTitle != null,
-        /** The day's occasions, in the value column beside the occasion label. */
-        val occasionsLine: String,
-        /** The heading of the priority-2 section ("مناسبت‌های امروز"). */
-        val occasionsLabel: String,
-        /** False when the task block should not be closed with a hairline (nothing below it). */
-        val occasionsDivider: Boolean = occasionsLine.isNotBlank(),
-        /** The task id the card and its actions target; 0 when there is nothing to act on. */
+        /** Today's occasions, or the next public holiday on a day without one. */
+        val occasionsLine: String = "",
+        /** "تعطیل" on a holiday, or how far away the next one is. */
+        val occasionsMeta: String? = null,
+        /** The nearest payment with its amount, and the day it is due. */
+        val paymentLine: String = "",
+        val paymentMeta: String? = null,
+        val paymentOverdue: Boolean = false,
+        /** "عادت‌های امروز" with "۱ از ۳" beside it. */
+        val habitsLine: String = "",
+        val habitsMeta: String? = null,
+        /** The task id the card and its actions target; null when there is nothing to act on. */
         val focusTaskId: Long?,
         val overdueCount: Int,
         /** The list behind the grouped overdue reminder, already in reading order. */
@@ -92,33 +115,28 @@ object PersistentCalendarNotification {
         /** The large badge belongs to the primary Persian date, not the status-bar calendar. */
         val badgeDayDigits: String,
         val monthLabel: String,
-        val hasOccasions: Boolean = occasionsLine.isNotBlank(),
     ) {
-        /**
-         * Everything a reader needs from the custom card, in the order it is drawn.
-         *
-         * The state is spoken once, in the header: the card no longer repeats "۳ عقب‌افتاده" over
-         * the task list, so neither does TalkBack.
-         */
+        val hasOccasions: Boolean get() = occasionsLine.isNotBlank()
+        val hasPayment: Boolean get() = paymentLine.isNotBlank()
+        val hasHabits: Boolean get() = habitsLine.isNotBlank()
+
+        /** False when the card ends with the tasks and needs no line under them. */
+        val hasDigest: Boolean get() = hasOccasions || hasPayment || hasHabits
+
+        /** Everything a reader needs from the custom card, in the order it is drawn. */
         fun accessibilityText(expanded: Boolean): String {
-            val lines = mutableListOf(title, stateLabel)
+            val lines = mutableListOf<String?>(title, stateLabel)
             if (hasTask) {
-                if (expanded) lines += tasksLabel
-                lines += taskTitle.orEmpty()
-                taskMetaLine?.let { lines += it }
-                if (expanded) {
-                    secondTaskTitle?.let { lines += it }
-                    secondTaskMetaLine?.let { lines += it }
-                    moreTasksLine?.let { lines += it }
-                }
+                if (expanded) lines += listOf(tasksLabel, tasksSummary)
+                lines += listOf(taskTitle, taskMetaLine)
+                if (expanded) lines += listOf(secondTaskTitle, secondTaskMetaLine)
             } else {
                 lines += emptyTaskText
             }
-            if (expanded && hasOccasions) {
-                lines += occasionsLabel
-                lines += occasionsLine
+            if (expanded) {
+                lines += listOf(occasionsLine, occasionsMeta, paymentLine, paymentMeta, habitsLine, habitsMeta)
             }
-            return lines.filter { it.isNotBlank() }.joinToString(". ")
+            return lines.filterNot { it.isNullOrBlank() }.joinToString(". ")
         }
     }
 
@@ -132,22 +150,23 @@ object PersistentCalendarNotification {
     @Volatile private var lastPostedAtMillis: Long = 0L
 
     fun update(context: Context, settings: AppSettings, tasks: List<Task>, catalog: OccasionCatalog,
-        nowMillis: Long = System.currentTimeMillis()) {
+        nowMillis: Long = System.currentTimeMillis(), extras: DayExtras = DayExtras()) {
         if (!settings.persistentDateNotificationEnabled || !canPostNotifications(context)) {
             cancel(context)
             return
         }
         // Notification rendering is a nicety; an OEM rendering failure must never crash the app.
-        runCatching { updateInternal(context, settings, tasks, catalog, nowMillis) }
+        runCatching { updateInternal(context, settings, tasks, catalog, nowMillis, extras) }
     }
 
     fun buildContent(context: Context, settings: AppSettings, tasks: List<Task>, catalog: OccasionCatalog,
-        nowMillis: Long = System.currentTimeMillis()): NotificationBoxContent {
+        nowMillis: Long = System.currentTimeMillis(), extras: DayExtras = DayExtras()): NotificationBoxContent {
         val notificationContext = context.applicationContext.forLanguage(settings.languageTag)
         val zone = ZoneId.systemDefault()
         val today = PersianDateUtils.today(zone, nowMillis)
         val now = Instant.ofEpochMilli(nowMillis)
-        val index = OccasionIndex.build(catalog, listOf(today.year), settings.lunarOffsetDays,
+        val todayDate = now.atZone(zone).toLocalDate()
+        val index = OccasionIndex.build(catalog, listOf(today.year, today.year + 1), settings.lunarOffsetDays,
             settings.enabledOccasionCategories(), zone, settings.enabledOccasionCultures())
         val events = index.on(today.year, today.month, today.day)
         val plan = NotificationPlanBuilder.build(tasks, now, zone)
@@ -155,95 +174,115 @@ object PersistentCalendarNotification {
         val mood = NotificationArtwork.mood(events.any(Occasion::isHoliday),
             events.any { it.category == OccasionCategory.RELIGIOUS }, events.isNotEmpty(), plan.todayOpen)
         fun digits(value: String) = TextNormalizer.formatDigits(value, settings.numeralMode)
+        fun words(id: Int, vararg values: Any): String =
+            notificationContext.getString(id, *values.map { digits(it.toString()) }.toTypedArray())
         val bidi = BidiFormatter.getInstance(settings.languageTag == "fa")
-        // The Jalali date, with its year, exactly as the collapsed card shows it: "۲۸ آبان ۱۴۰۵".
-        // A date without the year cannot be read at a glance — "۲۸ آبان" of which year? — and the
-        // old card hid the year in the secondary line nobody saw.
-        val title = digits(
-            "${today.day} ${PersianDateUtils.monthName(today.month, settings.languageTag)} ${today.year}",
-        )
+        fun wrap(text: String): String = bidi.unicodeWrap(NotificationPlanBuilder.previewTitle(text))
+
+        /** A day as a reader says it. Never the bare clock for another day than today. */
+        fun day(daysUntil: Int): String = when {
+            daysUntil == 0 -> words(R.string.notification_when_today)
+            daysUntil == 1 -> words(R.string.notification_when_tomorrow)
+            daysUntil == -1 -> words(R.string.notification_when_yesterday)
+            daysUntil > 1 -> words(R.string.notification_when_in_days, daysUntil)
+            else -> words(R.string.notification_when_days_ago, -daysUntil)
+        }
+
+        // ---- the tasks ------------------------------------------------------------------------
+        // The card is about the next *actionable* task, so the overdue list comes first: it is the
+        // one the user can no longer do on time.
+        val focus = plan.overdueTasks.firstOrNull() ?: plan.todayTasks.firstOrNull() ?: plan.nextTask
+        val second = (plan.overdueTasks + plan.todayTasks).firstOrNull { it.id != focus?.id }
+        fun taskMeta(task: Task?): String? {
+            val due = task?.dueAtEpochMillis ?: return null
+            val daysUntil = NotificationDigest.daysUntil(due, todayDate, zone)
+            val clock = if (task.isAllDay) null
+            else digits(Instant.ofEpochMilli(due).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)))
+            return when (daysUntil) {
+                0 -> clock ?: words(R.string.notification_all_day)
+                1 -> listOfNotNull(day(1), clock).joinToString(" ")
+                else -> day(daysUntil)
+            }
+        }
+        fun isLate(task: Task?) = task != null && plan.overdueTasks.any { it.id == task.id }
+        val openCount = plan.todayTasks.size + plan.overdueTasks.size
+        // The section names how much is open ("کارها · ۴"), so the card states the size of the day
+        // without a row for "and N more".
+        val tasksLabel = notificationContext.getString(R.string.notification_tasks_section)
+            .let { label -> if (openCount > 0) "$label · ${digits(openCount.toString())}" else label }
+        val tasksSummary = plan.takeIf { it.todayCompleted > 0 }
+            ?.let { words(R.string.notification_tasks_done_today, it.todayCompleted, it.todayTotal) }
+
+        // ---- the digest -----------------------------------------------------------------------
         val favorites = catalog.canonicalFavoriteIds(settings.favoriteOccasionIds)
         val sortedEvents = events.sortedWith(compareBy<Occasion> { if (it.id in favorites) 0 else 1 }
             .thenBy { if (it.isHoliday) 0 else 1 }.thenBy { it.id })
-        val visibleEvents = sortedEvents.take(MAX_VISIBLE_EVENTS)
-        val occasionTitles = visibleEvents.map { occasion ->
-            bidi.unicodeWrap(NotificationPlanBuilder.previewTitle(occasion.title(settings.languageTag)))
-        }
-        val hiddenEvents = (events.size - occasionTitles.size).coerceAtLeast(0)
-        // One value line. The overflow count rides at the end instead of owning a third row.
-        val occasionsLine = (occasionTitles + listOfNotNull(
-            hiddenEvents.takeIf { it > 0 }?.let {
-                notificationContext.getString(R.string.notification_occasions_overflow, digits(it.toString()))
-            },
+        val shownEvents = sortedEvents.take(MAX_VISIBLE_EVENTS).map { wrap(it.title(settings.languageTag)) }
+        val hiddenEvents = events.size - shownEvents.size
+        val todayOccasions = (shownEvents + listOfNotNull(
+            hiddenEvents.takeIf { it > 0 }?.let { words(R.string.notification_occasions_overflow, it) },
         )).joinToString(" · ")
-        val noTask = notificationContext.getString(R.string.persistent_date_notification_no_task)
-        // ---- priority 1: the tasks -----------------------------------------------------------
-        // The card is about the next *actionable* task, so the overdue list comes first: it is the
-        // one the user can no longer do on time, and hiding it behind a today task was problem #1.
-        val focus = plan.overdueTasks.firstOrNull() ?: plan.todayTasks.firstOrNull() ?: plan.nextTask
-        val second = (plan.overdueTasks + plan.todayTasks).firstOrNull { it.id != focus?.id }
-        val openToday = (plan.todayTasks.size + plan.overdueTasks.size)
-        /**
-         * The row's metadata is **the clock and nothing else**.
-         *
-         * It used to be "۲۷ آبان · ۱۳:۰۰ · فوری · بین‌الملل" — the date, the clock, the priority
-         * *and* the category — which needs a column wider than the title and still arrived cut to
-         * "بین‌الملل…". A clock is what a notification reader is looking for, and a short one always
-         * fits the fixed column the layout reserves for it, so nothing on the row is ever ellipsised
-         * for want of space. How late a task is lives in the header's chip ("۳ عقب‌افتاده") and the
-         * rest of the detail is one tap away on the task itself.
-         */
-        fun taskTime(task: Task?): String? = task?.dueAtEpochMillis?.let { due ->
-            val at = Instant.ofEpochMilli(due).atZone(zone)
-            if (task.isAllDay) notificationContext.getString(R.string.notification_all_day)
-            else digits(at.format(DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)))
-        }
-        fun taskMeta(task: Task?): String? = taskTime(task)?.takeIf { it.isNotBlank() }
-        val taskTitle = focus?.let { bidi.unicodeWrap(NotificationPlanBuilder.previewTitle(it.title)) }
-        val taskMetaLine = taskMeta(focus)
-        val secondTaskTitle = second?.let { bidi.unicodeWrap(NotificationPlanBuilder.previewTitle(it.title)) }
-        val secondTaskMetaLine = taskMeta(second)
-        // A count, not a progress bar: "و ۲ کار دیگر" under the two tasks the card already shows.
-        val hiddenTasks = (openToday - listOfNotNull(focus, second).size).coerceAtLeast(0)
-        val moreTasksLine = if (hiddenTasks > 0) {
-            digits(notificationContext.getString(R.string.notification_more_tasks, hiddenTasks.toString()))
+        val payment = NotificationDigest.nextPayment(extras.finance.debts, extras.finance.checks, todayDate, zone)
+        val habits = NotificationDigest.habits(extras.habits, extras.habitEntries, todayDate)
+        // Two lines at most. An occasion today and a payment are about today; the habits follow, and
+        // the next holiday only fills a line nobody else needs.
+        val taken = listOf(todayOccasions.isNotBlank(), payment != null).count { it }
+        val showHabits = habits != null && taken < MAX_DIGEST_LINES
+        val nextHoliday = if (todayOccasions.isBlank() && taken + (if (showHabits) 1 else 0) < MAX_DIGEST_LINES) {
+            (1..HOLIDAY_LOOKAHEAD_DAYS).firstNotNullOfOrNull { ahead ->
+                val date = PersianDateUtils.of(todayDate.plusDays(ahead.toLong()).atStartOfDay(zone).toInstant().toEpochMilli(), zone)
+                index.on(date.year, date.month, date.day).firstOrNull(Occasion::isHoliday)?.let { it to ahead }
+            }
         } else {
             null
         }
-        // The state chip: the day's most urgent fact, stated in one word and one colour.
+        val paymentLine = payment?.let { item ->
+            val currency = financeCurrencyRes(item.currency)?.let(notificationContext::getString) ?: item.currency
+            val amount = "${formatFinanceAmount(item.amount, item.currency, settings.languageTag, settings.numeralMode)} $currency"
+            val name = wrap(item.title).let { if (item.isReceivable) notificationContext.getString(R.string.notification_payment_in, it) else it }
+            val line = "$name · $amount"
+            if (item.more > 0) words(R.string.notification_payment_more, line, item.more) else line
+        }
+
+        // ---- the state ------------------------------------------------------------------------
         val state = when {
             plan.overdueCount > 0 -> NotificationState.OVERDUE
-            plan.todayOpen > 0 || plan.todayTotal > 0 -> NotificationState.TODAY
-            occasionsLine.isNotBlank() -> NotificationState.OCCASION
+            plan.todayTotal > 0 -> NotificationState.TODAY
+            todayOccasions.isNotBlank() -> NotificationState.OCCASION
             else -> NotificationState.QUIET
         }
-        val stateLabel = digits(when (state) {
-            NotificationState.OVERDUE -> notificationContext.getString(
-                R.string.notification_overdue_chip, plan.overdueCount.toString(),
-            )
-            NotificationState.TODAY -> notificationContext.getString(R.string.notification_today_chip)
-            NotificationState.OCCASION -> notificationContext.getString(R.string.notification_occasion_chip)
-            NotificationState.QUIET -> notificationContext.getString(R.string.notification_quiet_chip)
-        })
-        // The section names how much is open — "کارها · ۴" — so the expanded card states the size of
-        // the day without a second line for it.
-        val tasksLabel = notificationContext.getString(R.string.notification_tasks_section)
-            .let { label -> if (openToday > 0) "$label · ${digits(openToday.toString())}" else label }
-        val occasionsLabel = notificationContext.getString(R.string.notification_occasions_section)
+        val stateLabel = when (state) {
+            NotificationState.OVERDUE -> words(R.string.notification_overdue_chip, plan.overdueCount)
+            NotificationState.TODAY -> words(R.string.notification_today_chip)
+            NotificationState.OCCASION -> words(R.string.notification_occasion_chip)
+            NotificationState.QUIET -> words(R.string.notification_quiet_chip)
+        }
         return NotificationBoxContent(
-            title = title,
+            title = digits(
+                "${PersianDateUtils.weekdayName(today.weekdayIndex, settings.languageTag)} " +
+                    "${today.day} ${PersianDateUtils.monthName(today.month, settings.languageTag)} ${today.year}",
+            ),
             state = state,
             stateLabel = stateLabel,
             tasksLabel = tasksLabel,
-            taskTitle = taskTitle,
-            taskMetaLine = taskMetaLine?.takeIf { it.isNotBlank() },
-            secondTaskTitle = secondTaskTitle,
-            secondTaskMetaLine = secondTaskMetaLine?.takeIf { it.isNotBlank() },
-            moreTasksLine = moreTasksLine,
-            emptyTaskText = noTask,
-            occasionsLine = occasionsLine,
-            occasionsLabel = occasionsLabel,
-            occasionsDivider = occasionsLine.isNotBlank(),
+            tasksSummary = tasksSummary,
+            taskTitle = focus?.let { wrap(it.title) },
+            taskMetaLine = taskMeta(focus),
+            taskOverdue = isLate(focus),
+            secondTaskTitle = second?.let { wrap(it.title) },
+            secondTaskMetaLine = taskMeta(second),
+            secondTaskOverdue = isLate(second),
+            emptyTaskText = notificationContext.getString(R.string.persistent_date_notification_no_task),
+            occasionsLine = nextHoliday?.let { (holiday, _) ->
+                notificationContext.getString(R.string.notification_next_holiday, wrap(holiday.title(settings.languageTag)))
+            } ?: todayOccasions,
+            occasionsMeta = nextHoliday?.let { (_, ahead) -> day(ahead) }
+                ?: words(R.string.notification_holiday).takeIf { events.any(Occasion::isHoliday) },
+            paymentLine = paymentLine.orEmpty(),
+            paymentMeta = payment?.let { day(it.daysUntil) },
+            paymentOverdue = payment != null && payment.daysUntil < 0,
+            habitsLine = if (showHabits) notificationContext.getString(R.string.notification_habits_today) else "",
+            habitsMeta = habits?.takeIf { showHabits }?.let { words(R.string.notification_count_of, it.done, it.planned) },
             focusTaskId = focus?.id,
             overdueCount = plan.overdueCount,
             overdueTasks = plan.overdueTasks,
@@ -251,15 +290,14 @@ object PersistentCalendarNotification {
             dayDigits = digits(dayOfMonthIn(nowMillis, settings.statusBarCalendar, zone).toString()),
             badgeDayDigits = digits(today.day.toString()),
             monthLabel = PersianDateUtils.monthName(today.month, settings.languageTag),
-            // The weekday has no slot on the redesigned header: the Jalali date with its year is
-            // the one date the card states, and the chip carries the day's character.
         )
     }
 
-    private fun updateInternal(context: Context, settings: AppSettings, tasks: List<Task>, catalog: OccasionCatalog, nowMillis: Long) {
+    private fun updateInternal(context: Context, settings: AppSettings, tasks: List<Task>, catalog: OccasionCatalog, nowMillis: Long,
+        extras: DayExtras) {
         val notificationContext = context.applicationContext.forLanguage(settings.languageTag)
         NotificationChannels.create(notificationContext)
-        val content = buildContent(notificationContext, settings, tasks, catalog, nowMillis)
+        val content = buildContent(notificationContext, settings, tasks, catalog, nowMillis, extras)
         // The shade follows the app theme: the section labels, the mood rule, the task plate, the
         // state chip and the date badge are painted from the palette of the theme the user picked,
         // so Ocean/Forest/Sunset/Rose also repaint the notification. Only the semantic states keep
@@ -313,12 +351,15 @@ object PersistentCalendarNotification {
         val bidi = BidiFormatter.getInstance(settings.languageTag == "fa")
         fun line(vararg parts: String?): String = parts.filterNotNull().filter { it.isNotBlank() }
             .joinToString(" · ") { bidi.unicodeWrap(it) ?: it }
+        // Collapsed, the row is the platform's own: the date as its title, the next task and when it
+        // is due as its text, and the state beside the app's name.
         val nextLine = line(content.taskTitle ?: content.emptyTaskText, content.taskMetaLine)
-        val collapsedText = line(content.stateLabel, nextLine)
+        val collapsedText = if (content.hasTask) nextLine
+        else line(content.emptyTaskText, content.occasionsLine.takeIf { content.hasOccasions })
         val detailedText = listOf(
-            content.stateLabel, nextLine, line(content.secondTaskTitle, content.secondTaskMetaLine),
-            content.moreTasksLine.orEmpty(),
-            if (content.hasOccasions) line(content.occasionsLabel, content.occasionsLine) else "",
+            line(content.stateLabel, content.tasksSummary), nextLine, line(content.secondTaskTitle, content.secondTaskMetaLine),
+            line(content.occasionsLine, content.occasionsMeta), line(content.paymentLine, content.paymentMeta),
+            line(content.habitsLine, content.habitsMeta),
         ).filter { it.isNotBlank() }.distinct().joinToString("\n")
         // The card itself opens the task it is about: a tap on the notification is the fastest
         // route to the thing, so it deep-links to that task and only falls back to the calendar
@@ -334,6 +375,7 @@ object PersistentCalendarNotification {
             .setColor(accent)
             .setContentTitle(content.title)
             .setContentText(collapsedText)
+            .setSubText(content.stateLabel)
         if (expandedView != null) {
             builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
                 .setCustomBigContentView(expandedView)
@@ -344,9 +386,9 @@ object PersistentCalendarNotification {
             .setPriority(NotificationCompat.PRIORITY_DEFAULT).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(publicVersion).setShowWhen(false).setLocalOnly(true).setSilent(true)
             .setOnlyAlertOnce(true).setOngoing(true).setAutoCancel(false)
-        // At most three actions, each with an icon and a TalkBack label. The order is the order of
-        // use: finish it, postpone it, open it. The task-level verbs only exist when the card is
-        // about a task — on an occasion-only day there is nothing to complete.
+        // At most three actions, each with an icon and a TalkBack label: finish it, postpone it, write
+        // down the next one. "Open" is gone from this card because a tap anywhere on it already opens
+        // the task. Without a task the card opens the calendar and still offers a new one.
         if (focusTaskId != null) {
             builder.addAction(
                 R.drawable.ic_notification_done,
@@ -358,11 +400,6 @@ object PersistentCalendarNotification {
                 notificationContext.getString(R.string.notification_snooze),
                 NotificationActions.snoozePicker(notificationContext, focusTaskId, requestCode = NOTIFICATION_ID + 3),
             )
-            builder.addAction(
-                R.drawable.ic_notification_open,
-                notificationContext.getString(R.string.notification_open_task),
-                cardIntent,
-            )
         } else {
             builder.addAction(
                 R.drawable.ic_notification_open,
@@ -370,6 +407,11 @@ object PersistentCalendarNotification {
                 calendarIntent,
             )
         }
+        builder.addAction(
+            R.drawable.ic_notification_add,
+            notificationContext.getString(R.string.notification_new_task),
+            NotificationActions.newTask(notificationContext, requestCode = NOTIFICATION_ID + 4),
+        )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && ContextCompat.checkSelfPermission(notificationContext,
                 Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         manager.notify(NOTIFICATION_ID, builder.build())
@@ -422,6 +464,10 @@ object PersistentCalendarNotification {
     }
 
     private const val MAX_VISIBLE_EVENTS = 2
+
+    /** The digest is two rows at most: that is what keeps the card short on a full day. */
+    private const val MAX_DIGEST_LINES = 2
+    private const val HOLIDAY_LOOKAHEAD_DAYS = 45
 
     /** How long a posted notification is trusted as "already on screen" before it is re-sent. */
     internal const val REPOST_AFTER_MILLIS = 30 * 60 * 1000L

@@ -30,7 +30,7 @@ class NotificationDesignTests(unittest.TestCase):
                         self.assertEqual(direction, tree.getroot().get(ANDROID + 'layoutDirection'))
                         for text in tree.iter('TextView'):
                             view_id = text.get(ANDROID + 'id', '').split('/')[-1]
-                            mixed = {'notification_task_title', 'notification_task_second_title', 'notification_task_meta', 'notification_task_second_meta', 'notification_occasions_text'}
+                            mixed = {'notification_task_title', 'notification_task_second_title', 'notification_task_meta', 'notification_task_second_meta', 'notification_occasions_text', 'notification_payment_text'}
                             self.assertEqual('firstStrong' if view_id in mixed else direction, text.get(ANDROID + 'textDirection'))
                             self.assertEqual('viewStart', text.get(ANDROID + 'textAlignment'))
                             self.assertIsNotNone(text.get(ANDROID + 'maxLines'))
@@ -293,7 +293,7 @@ class NotificationDesignTests(unittest.TestCase):
         self.assertNotIn('takeIf { it.isOpen }', db)
 
     def test_expanded_notifications_have_two_sections_and_a_state(self):
-        """Priority 1 is the tasks, priority 2 the occasions, and the state is a word in a colour."""
+        """Priority 1 is the tasks, priority 2 the rest of the day, and the state is a word in a colour."""
         for design in LOOKS:
             for direction in ('rtl', 'ltr'):
                 compact = (ROOT / f'app/src/main/res/layout/notification_{design}_compact_{direction}.xml').read_text()
@@ -307,18 +307,17 @@ class NotificationDesignTests(unittest.TestCase):
                         self.assertIn('@+id/notification_task_title', markup)
                         self.assertNotIn('notification_progress', markup)
                         self.assertNotIn('notification_mood_pill', markup)
-                self.assertIn('@+id/notification_occasions_container', expanded)
-                self.assertIn('@+id/notification_occasions_label', expanded)
-                self.assertIn('@+id/notification_occasions_icon', expanded)
-                self.assertIn('@+id/notification_occasions_divider', expanded)
-                self.assertNotIn('@+id/notification_occasions_container', compact)
+                for part in ('container', 'divider'):
+                    self.assertIn(f'@+id/notification_digest_{part}', expanded)
+                    self.assertNotIn(f'@+id/notification_digest_{part}', compact)
+                for row in ('occasions', 'payment', 'habits'):
+                    self.assertIn(f'@+id/notification_{row}_row', expanded)
 
     def test_task_line_budgets_preserve_the_collapsed_card_and_expanded_reading(self):
         """One line collapsed (48dp host budget), two expanded; never below 11sp.
 
         Two lines is the budget the expanded card can afford next to the second task and the
-        occasion block — and the card is designed so a title never *needs* a third: whatever does
-        not fit is counted as "و ۲ کار دیگر" rather than ellipsised.
+        digest. How many more tasks there are is in the heading ("کارها · ۶"), not in a row.
         """
         for design in LOOKS:
             for direction in ('rtl', 'ltr'):
@@ -448,17 +447,41 @@ class NotificationDesignTests(unittest.TestCase):
                     layout = (ROOT / f'app/src/main/res/layout/notification_{design}_{size}_{direction}.xml').read_text()
                     self.assertNotIn('notification_secondary_dates', layout)
 
-    def test_a_task_row_carries_its_clock_and_nothing_else(self):
-        """A row is "title … ۱۳:۰۰". The date, the priority and the category are not in the card.
+    def test_a_task_row_says_when_and_nothing_else(self):
+        """A row is "title … ۱۳:۰۰". The priority and the category are not in the card.
 
         The old metadata was "۲۷ آبان · ۱۳:۰۰ · فوری · بین‌الملل", four facts in a column narrower
-        than the title: the reader got "۲۹ آبان …" and "بین‌الملل…" and had to open the app anyway.
+        than the title. A clock alone was wrong as well: a task from two days ago read "۱۰:۰۰", as
+        if it were due this morning, so another day than today is always said in words.
         """
         source = (ROOT / 'app/src/main/kotlin/com/marbledo/app/notifications/PersistentCalendarNotification.kt').read_text()
         self.assertNotIn('TaskPriority', source)
         self.assertNotIn('tasks_priority_', source)
         self.assertNotIn('task.category', source)
-        self.assertIn('fun taskMeta(task: Task?): String? = taskTime(task)', source)
+        for name in ('today', 'yesterday', 'days_ago', 'tomorrow', 'in_days'):
+            self.assertIn(f'R.string.notification_when_{name}', source)
+            for values in ('values', 'values-fa'):
+                strings = (ROOT / f'app/src/main/res/{values}/strings.xml').read_text()
+                self.assertIn(f'name="notification_when_{name}"', strings)
+
+    def test_the_state_pill_gets_a_size(self):
+        """A wrap_content FrameLayout re-measures match_parent children only when there are two or more.
+
+        With the plate as the only one it stayed 0x0, so the pill of the classic look was never drawn.
+        """
+        for direction in ('rtl', 'ltr'):
+            for size in ('compact', 'expanded'):
+                root = ET.parse(ROOT / f'app/src/main/res/layout/notification_classic_{size}_{direction}.xml').getroot()
+                chip = next(v for v in root.iter('FrameLayout') if (v.get(ANDROID + 'id') or '').endswith('/notification_state_container'))
+                stretched = [child for child in chip if child.get(ANDROID + 'layout_width') == 'match_parent']
+                self.assertGreaterEqual(len(stretched), 2, f'{size} {direction}')
+
+    def test_the_plate_outline_is_a_faint_line(self):
+        """Android reads eight digits as ARGB. Written the CSS way round, #EFECF61A was a solid yellow ring."""
+        for half in ('light', 'dark'):
+            drawable = (ROOT / f'app/src/main/res/drawable/notification_card_plate_{half}.xml').read_text()
+            stroke = re.search(r'<stroke[^>]*android:color="#([0-9A-Fa-f]{8})"', drawable).group(1)
+            self.assertLessEqual(int(stroke[:2], 16), 0x33, half)
 
     def test_calendar_screen_uses_unified_command_card_and_adaptive_month_rows(self):
         cal_kt = (ROOT / 'feature/calendar/src/main/kotlin/com/marbledo/feature/calendar/CalendarScreen.kt').read_text()

@@ -87,7 +87,6 @@
     <string name="tasks_checklist_item_hint">Item</string>
     <string name="tasks_checklist_remove">Remove item</string>
     <string name="tasks_link_hint">Link (optional)</string>
-    <string name="tasks_link_help">Opens in your browser.</string>
     <string name="tasks_link_invalid">Write the full address, starting with https://</string>
     <string name="tasks_link_open">Open link</string>
     <string name="tasks_attach_file">Attach a file</string>

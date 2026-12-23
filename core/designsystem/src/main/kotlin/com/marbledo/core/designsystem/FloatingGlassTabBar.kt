@@ -3,7 +3,6 @@ package com.marbledo.core.designsystem
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -39,10 +38,11 @@ data class GlassTabItem(
 )
 
 /** Shared by the shell and the bar: reserve space for two lines at enlarged font sizes. */
-fun floatingTabBarHeight(fontScale: Float): Dp = 84.dp + (36.dp * (fontScale - 1f).coerceAtLeast(0f))
+fun floatingTabBarHeight(fontScale: Float): Dp = 66.dp + (34.dp * (fontScale - 1f).coerceAtLeast(0f))
 
 /**
- * A stable floating navigation dock. The opaque tonal surface is intentional: it avoids capturing
+ * The floating iOS tab bar: one capsule over the page, a glyph and a small label per tab, and a
+ * second capsule under the tab that is open. The surface is opaque on purpose: it avoids capturing
  * and blurring the entire scrolling screen, keeps contrast independent of underlying content,
  * and allows the selection marker to stay within its own tab in both RTL and LTR.
  */
@@ -56,46 +56,43 @@ fun FloatingGlassTabBar(
 ) {
     if (items.isEmpty()) return
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(26.dp)
+    // A percentage would turn into a circle once the bar grows for large text; a fixed radius
+    // of half the default height keeps the ends round at every size.
+    val shape = RoundedCornerShape(33.dp)
     Surface(
         modifier = modifier.fillMaxWidth().height(barHeight),
         shape = shape,
         color = scheme.surfaceContainerHigh,
         contentColor = scheme.onSurface,
-        border = BorderStroke(1.dp, scheme.outlineVariant),
-        shadowElevation = 6.dp,
+        border = BorderStroke(0.75.dp, scheme.outlineVariant.copy(alpha = 0.5f)),
+        shadowElevation = 10.dp,
     ) {
-        Row(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 4.dp).selectableGroup()) {
+        Row(Modifier.fillMaxWidth().fillMaxHeight().padding(4.dp).selectableGroup()) {
             items.forEachIndexed { index, item ->
                 val selected = index == selectedIndex
+                val ink = if (selected) scheme.onPrimaryContainer else scheme.onSurface
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(29.dp))
+                        .background(if (selected) iosFill() else Color.Transparent)
                         .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) })
-                        .padding(horizontal = 2.dp, vertical = 6.dp),
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+                    verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
                 ) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth(0.82f).height(32.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (selected) scheme.primaryContainer else Color.Transparent),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                            contentDescription = null,
-                            tint = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
+                    Icon(
+                        imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                        contentDescription = null,
+                        tint = if (selected) scheme.primary else ink,
+                        modifier = Modifier.size(26.dp),
+                    )
                     Text(
                         text = item.label,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
+                        color = ink,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,

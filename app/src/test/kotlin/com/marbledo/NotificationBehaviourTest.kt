@@ -170,6 +170,18 @@ class NotificationBehaviourTest {
     }
 
     @Test
+    fun `the daily card can finish, postpone or add a task without opening a list`() {
+        val card = read("PersistentCalendarNotification.kt")
+        val withTask = card.substringAfter("// At most three actions").substringBefore("} else {")
+        assertEquals(2, Regex("\\.addAction\\(").findAll(withTask).count())
+        assertTrue(withTask.contains("NotificationActions.done("))
+        assertTrue(withTask.contains("NotificationActions.snoozePicker("))
+        // Opening the task is what a tap on the card does, so the third action is the new task.
+        assertTrue(card.contains("NotificationActions.newTask("))
+        assertTrue(read("NotificationActions.kt").contains("putExtra(MainActivity.EXTRA_OPEN_ADD, true)"))
+    }
+
+    @Test
     fun `an overdue task joins the group and a summary counts what it hides`() {
         val receiver = read("ReminderReceiver.kt")
         assertTrue(receiver.contains("builder.setGroup(GroupedNotification.GROUP_OVERDUE)"))

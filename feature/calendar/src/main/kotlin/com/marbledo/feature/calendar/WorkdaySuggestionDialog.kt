@@ -1,11 +1,11 @@
 package com.marbledo.feature.calendar
 
+import com.marbledo.core.designsystem.IosTextButton
+import com.marbledo.core.designsystem.IosAlert
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
@@ -44,7 +44,7 @@ internal fun WorkdaySuggestionDialog(
         }.toSet()
         WorkdayPlanner.nextWorkingDate(after, holidays, thursdayClosed)
     }
-    AlertDialog(
+    IosAlert(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.calendar_workday_title)) },
         text = {
@@ -62,10 +62,10 @@ internal fun WorkdaySuggestionDialog(
             }
         },
         confirmButton = {
-            if (suggested != null) TextButton(onClick = { onAdd(suggested) }) { Text(stringResource(R.string.calendar_add_task)) }
+            if (suggested != null) IosTextButton(onClick = { onAdd(suggested) }) { Text(stringResource(R.string.calendar_add_task)) }
         },
         dismissButton = {
-            TextButton(onClick = { if (suggested != null) onShow(suggested) else onDismiss() }) {
+            IosTextButton(onClick = { if (suggested != null) onShow(suggested) else onDismiss() }) {
                 Text(stringResource(if (suggested != null) R.string.calendar_workday_show else R.string.picker_cancel))
             }
         },

@@ -1,5 +1,8 @@
 package com.marble098.marbledo
 
+import com.marbledo.core.designsystem.iosFill
+import com.marbledo.core.designsystem.IosTextButton
+import com.marbledo.core.designsystem.IosAlert
 import androidx.compose.ui.text.style.TextOverflow
 import android.content.Context
 import android.content.pm.PackageManager
@@ -50,7 +53,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.OutlinedTextField
+import com.marbledo.core.designsystem.IosTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -113,9 +116,7 @@ import com.marbledo.domain.model.enabledOccasionCultures
 import com.marbledo.domain.util.TextNormalizer
 import com.marbledo.feature.calendar.CalendarScreen
 import com.marbledo.feature.calendar.enabledOccasionCategories
-import com.marbledo.feature.calendar.OccasionCategory
 import com.marbledo.feature.calendar.OccasionPlanRequest
-import com.marbledo.feature.calendar.OccasionRefreshResult
 import com.marbledo.feature.calendar.OccasionRepository
 import com.marbledo.feature.countdown.CountdownFocusDialog
 import com.marbledo.feature.habits.HabitsScreen
@@ -184,6 +185,8 @@ fun MarbleDoApp(
     val habitState by habitsViewModel.state.collectAsStateWithLifecycle()
     val habitRepository: HabitRepository = koinInject()
     val financeRepository: FinanceRepository = koinInject()
+    val financeSnapshot by remember(financeRepository) { financeRepository.observe() }
+        .collectAsStateWithLifecycle(initialValue = null)
     val settingsRepository: SettingsRepository = koinInject()
     val occasionRepository: OccasionRepository = koinInject()
     // Keep the not-yet-loaded state distinct from the default profile. Applying the default
@@ -361,6 +364,14 @@ fun MarbleDoApp(
         persistedSettings?.let { CalendarOccurrenceWorker.clearHiddenCultureNotifications(context.applicationContext, it.enabledOccasionCultures()) }
     }
 
+    // What the notification card and its preview say besides the tasks: payments and habits.
+    val dayExtras = remember(financeSnapshot, habitState.habits, habitState.entries) {
+        PersistentCalendarNotification.DayExtras(
+            finance = financeSnapshot ?: FinanceSnapshot(),
+            habits = habitState.habits,
+            habitEntries = habitState.entries,
+        )
+    }
     LaunchedEffect(
         persistedSettings,
         settings,
@@ -368,14 +379,17 @@ fun MarbleDoApp(
         occasionState.catalog,
         occasionState.isLoaded,
         notificationsGranted,
+        dayExtras,
     ) {
-        if (persistedSettings != null && occasionState.isLoaded) {
+        // Waiting for the first finance snapshot keeps a payment from blinking out of the shade.
+        if (persistedSettings != null && occasionState.isLoaded && financeSnapshot != null) {
             withContext(Dispatchers.Default) {
                 PersistentCalendarNotification.update(
                     context = context.applicationContext,
                     settings = settings,
                     tasks = taskState.allTasks,
                     catalog = occasionState.catalog,
+                    extras = dayExtras,
                 )
             }
         }
@@ -409,321 +423,463 @@ fun MarbleDoApp(
         updateMarbleCountdownWidgets(context)
     }
 
-    androidx.compose.runtime.CompositionLocalProvider(
-        LocalLayoutDirection provides if (settings.languageTag == "fa") LayoutDirection.Rtl else LayoutDirection.Ltr,
-    ) {
-        com.marbledo.core.designsystem.MarbleTheme(
-            mode = settings.themeMode.name,
-            reduceMotion = settings.reduceMotion,
-            fontScale = settings.fontScale,
-            numeralMode = settings.numeralMode,
-            languageTag = settings.languageTag,
-        ) {
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                val enabledOccasionCategories = settings.enabledOccasionCategories()
-                // Material 3 Expressive motion: the screen transition rides the theme's springs
-                // instead of a hard-coded tween, so it matches every component's timing.
-                val motion = MaterialTheme.motionScheme
-                val content: @Composable (Modifier) -> Unit = { contentModifier ->
-                    NavDisplay(
-                        backStack = backStack,
-                        onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
-                        modifier = contentModifier,
-                        transitionSpec = {
-                            if (settings.reduceMotion) EnterTransition.None togetherWith ExitTransition.None
-                            else (fadeIn(motion.defaultEffectsSpec()) + slideInHorizontally(animationSpec = motion.defaultSpatialSpec()) { if (settings.languageTag == "fa") -it / 14 else it / 14 }) togetherWith fadeOut(motion.fastEffectsSpec())
-                        },
-                        popTransitionSpec = {
-                            if (settings.reduceMotion) EnterTransition.None togetherWith ExitTransition.None
-                            else fadeIn(motion.fastEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())
-                        },
-                        predictivePopTransitionSpec = {
-                            if (settings.reduceMotion) EnterTransition.None togetherWith ExitTransition.None
-                            else fadeIn(motion.fastEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())
-                        },
-                        entryProvider = entryProvider {
-                            entry<HomeDestination> {
-                                DashboardScreen(
-                                    viewModel = taskViewModel,
-                                    financeRepository = financeRepository,
-                                    settings = settings,
-                                    occasionCatalog = occasionState.catalog,
-                                    enabledOccasionCategories = enabledOccasionCategories,
-                                    onOpenFocus = { task -> focusTask = task },
-                                    onOpenCalendar = { navigateTo(CalendarDestination) },
-                                    onViewModeChange = { mode ->
-                                        coroutineScope.launch {
-                                            settingsRepository.update { current -> current.copy(dashboardViewMode = mode) }
-                                        }
-                                    },
-                                    onAddCategory = { name ->
-                                        val key = TextNormalizer.searchKey(name)
-                                        coroutineScope.launch {
-                                            settingsRepository.update { current ->
-                                                if (current.taskCategories.any { TextNormalizer.searchKey(it) == key }) current
-                                                else current.copy(taskCategories = current.taskCategories + name.trim())
-                                            }
-                                        }
-                                    },
-                                    initialShareText = initialShareText,
-                                    initialOpenAdd = initialOpenAdd,
-                                    onInitialIntentConsumed = onIntentConsumed,
-                                    initialAddDateIso = pendingAddDateIso,
-                                    onInitialAddDateConsumed = { pendingAddDateIso = null },
-                                    pendingEditTaskId = pendingEditTaskId,
-                                    onPendingEditTaskConsumed = { pendingEditTaskId = null },
-                                    onCalendarDisplaySelected = updateCountdownCalendar,
-                                    favoriteOccasionIds = occasionState.catalog.canonicalFavoriteIds(settings.favoriteOccasionIds),
-                                    onToggleFavoriteOccasion = { occasionId ->
-                                        coroutineScope.launch {
-                                            settingsRepository.update { current ->
-                                                val ids = occasionState.catalog.canonicalFavoriteIds(current.favoriteOccasionIds)
-                                                current.copy(favoriteOccasionIds =
-                                                    (if (occasionId in ids) ids - occasionId else ids + occasionId).toList())
-                                            }
-                                        }
-                                    },
-                                    initialPlanRequest = pendingOccasionPlan,
-                                    onInitialPlanConsumed = { pendingOccasionPlan = null },
-                                )
-                            }
-                            entry<CalendarDestination> {
-                                CalendarScreen(
-                                    tasks = taskState.allTasks,
-                                    catalog = occasionState.catalog,
-                                    occasionState = occasionState,
-                                    enabledCategories = enabledOccasionCategories,
-                                    enabledCultures = settings.enabledOccasionCultures(),
-                                    onCreatePreparation = { tasks -> taskViewModel.addTasks(tasks); navigateTo(HomeDestination) },
-                                    languageTag = settings.languageTag,
-                                    weekStartsSaturday = settings.weekStartsSaturday,
-                                    lunarOffsetDays = settings.lunarOffsetDays,
-                                    pickerCalendar = settings.countdownCalendar,
-                                    onPickerCalendarChange = updateCountdownCalendar,
-                                    thursdayWeekendEnabled = settings.thursdayWeekendEnabled,
-                                    exportInProgress = calendarExporter.busy,
-                                    onExport = calendarExporter.export,
-                                    onAddTask = { date ->
-                                        pendingAddDateIso = date.toString()
-                                        navigateTo(HomeDestination)
-                                    },
-                                    onOpenTask = { task ->
-                                        pendingEditTaskId = task.id
-                                        navigateTo(HomeDestination)
-                                    },
-                                    favoriteOccasionIds = occasionState.catalog.canonicalFavoriteIds(settings.favoriteOccasionIds),
-                                    occasionReminderLeadDays = settings.occasionReminderLeadDays,
-                                    onToggleFavorite = { occasionId ->
-                                        coroutineScope.launch {
-                                            settingsRepository.update { current ->
-                                                val ids = occasionState.catalog.canonicalFavoriteIds(current.favoriteOccasionIds)
-                                                current.copy(favoriteOccasionIds =
-                                                    (if (occasionId in ids) ids - occasionId else ids + occasionId).toList())
-                                            }
-                                        }
-                                    },
-                                    onPlanOccasion = { request ->
-                                        pendingOccasionPlan = request
-                                        navigateTo(HomeDestination)
-                                    },
-                                )
-                            }
-                            entry<HabitsDestination> {
-                                HabitsScreen(
-                                    viewModel = habitsViewModel,
-                                    settings = settings,
-                                    onThemeChange = { theme ->
-                                        coroutineScope.launch {
-                                            settingsRepository.update { current -> current.copy(habitTheme = theme.id) }
-                                        }
-                                    },
-                                    onAddWidget = {
-                                        val message = when (requestHabitWidgetPin(context)) {
-                                            HabitWidgetPinResult.REQUESTED -> R.string.settings_widget_pin_requested
-                                            HabitWidgetPinResult.UNSUPPORTED -> R.string.settings_widget_pin_unsupported
-                                            HabitWidgetPinResult.FAILED -> R.string.settings_widget_pin_failed
-                                        }
-                                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-                                    },
-                                )
-                            }
-                            entry<SettingsDestination> {
-                                SettingsScreen(
-                                    settings = settings,
-                                    notificationsGranted = notificationsGranted,
-                                    exactAlarmGranted = exactAlarmGranted,
-                                    occasionState = occasionState,
-                                    onUpdate = { updated -> coroutineScope.launch { settingsRepository.update { updated } } },
-                                    onAddWidget = {
-                                        val message = when (requestCountdownWidgetPin(context)) {
-                                            CountdownWidgetPinResult.REQUESTED -> R.string.settings_widget_pin_requested
-                                            CountdownWidgetPinResult.UNSUPPORTED -> R.string.settings_widget_pin_unsupported
-                                            CountdownWidgetPinResult.FAILED -> R.string.settings_widget_pin_failed
-                                        }
-                                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-                                    },
-                                    onExport = { showExportPasswordDialog = true },
-                                    onImport = { openBackup.launch(arrayOf("application/octet-stream", "application/json", "*/*")) },
-                                    onRestoreAutomatic = {
-                                        coroutineScope.launch {
-                                            runCatching {
-                                                val latest = withContext(Dispatchers.IO) {
-                                                    File(context.filesDir, LocalBackupWorker.BACKUP_DIRECTORY)
-                                                        .listFiles { file -> file.name.endsWith(".mdo") }
-                                                        ?.maxByOrNull(File::lastModified)
-                                                        ?.inputStream()?.use { it.readBounded(MAX_BACKUP_FILE_BYTES) }
-                                                        ?: error(noAutomaticBackupMessage)
-                                                }
-                                                withContext(Dispatchers.Default) { BackupCodec.decode(latest) }
-                                            }.onSuccess { envelope ->
-                                                restoreEnvelope = envelope
-                                                showRestoreChoice = true
-                                            }.onFailure {
-                                                Toast.makeText(context, noAutomaticBackupMessage, Toast.LENGTH_LONG).show()
-                                            }
-                                        }
-                                    },
-                                    onRequestNotifications = {
-                                        if (Build.VERSION.SDK_INT >= 33) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                        else requestNotificationPermission(context)
-                                    },
-                                    onRequestExactAlarm = { requestExactAlarmSettings(context) },
-                                    onCheckUpdates = { openReleasePage(context) },
-                                    tasks = taskState.allTasks,
-                                )
-                            }
-                        },
-                    )
-                }
-
-                if (isLarge) {
-                    val colors = MaterialTheme.colorScheme
-                    val density = LocalDensity.current
-                    val navBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                    val imeBottom = with(density) { WindowInsets.ime.getBottom(this).toDp() }
-                    val contentInset = maxOf(navBarsBottom + MarbleSpacing.xl, imeBottom)
-                    // Large screens get a floating glass rail instead of an edge-anchored bar:
-                    // the same material language as the compact tab bar, composited over the flat
-                    // page since nothing scrolls under a side rail (docs/UI_OVERHAUL_2025.md).
-                    Row(
-                        Modifier
-                            .fillMaxSize()
-                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
-                    ) {
-                        Surface(
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(MarbleGlass.corner),
-                            color = colors.surfaceContainerHigh,
-                            modifier = Modifier.padding(
-                                start = MarbleSpacing.sm,
-                                top = MarbleSpacing.sm,
-                                bottom = MarbleSpacing.sm,
-                            ),
-                        ) {
-                            NavigationRail(
-                                containerColor = Color.Transparent,
-                                windowInsets = WindowInsets(0.dp),
-                            ) {
-                            // Give the rail a clear home and stronger hierarchy on tablets/foldables.
-                            // The compact mark stays separate from destination icons so it is never
-                            // mistaken for another selectable route.
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 12.dp, bottom = 16.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
-                            ) {
-                                Surface(
-                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-                                    color = colors.primaryContainer,
-                                    contentColor = colors.onPrimaryContainer,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.GridView,
-                                        contentDescription = null,
-                                        modifier = Modifier.padding(10.dp),
-                                    )
-                                }
-                                Text(
-                                    text = stringResource(R.string.app_name),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colors.onSurfaceVariant,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            destinations.forEach { destination ->
-                                val selected = selectedDestination.key == destination.key
-                                NavigationRailItem(
-                                    selected = selected,
-                                    onClick = { navigateTo(destination.key) },
-                                    icon = {
-                                        Icon(
-                                            if (selected) destination.selectedIcon else destination.unselectedIcon,
-                                            contentDescription = null,
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            stringResource(destination.label),
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        )
-                                    },
-                                    colors = NavigationRailItemDefaults.colors(
-                                        selectedIconColor = colors.onPrimaryContainer,
-                                        selectedTextColor = colors.onSurface,
-                                        indicatorColor = colors.primaryContainer,
-                                        unselectedIconColor = colors.onSurfaceVariant,
-                                        unselectedTextColor = colors.onSurfaceVariant,
-                                    ),
-                                )
-                            }
-                            }
-                        }
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                            CompositionLocalProvider(LocalGlassNavInset provides contentInset) {
-                                content(Modifier.widthIn(max = 880.dp).fillMaxSize())
-                            }
-                        }
-                    }
-                } else {
-                    // Reserve real layout space for navigation instead of placing an invisible
-                    // touch target over scrolling content. The keyboard alone hides the dock.
-                    val density = LocalDensity.current
-                    val barHeight = floatingTabBarHeight(density.fontScale)
-                    val navBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                    val imeBottom = with(density) { WindowInsets.ime.getBottom(this).toDp() }
-                    val showDock = imeBottom <= 0.dp
-                    Column(
-                        Modifier.fillMaxSize()
-                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
-                    ) {
-                        val contentInset = if (showDock) MarbleGlass.clearanceGap else maxOf(navBarsBottom, imeBottom)
-                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                            CompositionLocalProvider(LocalGlassNavInset provides contentInset) {
-                                content(Modifier.widthIn(max = 880.dp).fillMaxSize())
-                            }
-                        }
-                        if (showDock) {
-                            FloatingGlassTabBar(
-                                items = destinations.map { destination ->
-                                    GlassTabItem(
-                                        label = stringResource(destination.label),
-                                        selectedIcon = destination.selectedIcon,
-                                        unselectedIcon = destination.unselectedIcon,
-                                    )
+    AppTheme(settings) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            val enabledOccasionCategories = settings.enabledOccasionCategories()
+            // Material 3 Expressive motion: the screen transition rides the theme's springs
+            // instead of a hard-coded tween, so it matches every component's timing.
+            val motion = MaterialTheme.motionScheme
+            val content: @Composable (Modifier) -> Unit = { contentModifier ->
+                NavDisplay(
+                    backStack = backStack,
+                    onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                    modifier = contentModifier,
+                    transitionSpec = {
+                        if (settings.reduceMotion) EnterTransition.None togetherWith ExitTransition.None
+                        else (fadeIn(motion.defaultEffectsSpec()) + slideInHorizontally(animationSpec = motion.defaultSpatialSpec()) { if (settings.languageTag == "fa") -it / 14 else it / 14 }) togetherWith fadeOut(motion.fastEffectsSpec())
+                    },
+                    popTransitionSpec = {
+                        if (settings.reduceMotion) EnterTransition.None togetherWith ExitTransition.None
+                        else fadeIn(motion.fastEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())
+                    },
+                    predictivePopTransitionSpec = {
+                        if (settings.reduceMotion) EnterTransition.None togetherWith ExitTransition.None
+                        else fadeIn(motion.fastEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())
+                    },
+                    entryProvider = entryProvider {
+                        entry<HomeDestination> {
+                            DashboardScreen(
+                                viewModel = taskViewModel,
+                                financeRepository = financeRepository,
+                                settings = settings,
+                                occasionCatalog = occasionState.catalog,
+                                enabledOccasionCategories = enabledOccasionCategories,
+                                onOpenFocus = { task -> focusTask = task },
+                                onOpenCalendar = { navigateTo(CalendarDestination) },
+                                onViewModeChange = { mode ->
+                                    coroutineScope.launch {
+                                        settingsRepository.update { current -> current.copy(dashboardViewMode = mode) }
+                                    }
                                 },
-                                selectedIndex = destinations.indexOfFirst { it.key == selectedDestination.key },
-                                onSelect = { index -> navigateTo(destinations[index].key) },
-                                barHeight = barHeight,
-                                modifier = Modifier
-                                    .navigationBarsPadding()
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                onAddCategory = { name ->
+                                    val key = TextNormalizer.searchKey(name)
+                                    coroutineScope.launch {
+                                        settingsRepository.update { current ->
+                                            if (current.taskCategories.any { TextNormalizer.searchKey(it) == key }) current
+                                            else current.copy(taskCategories = current.taskCategories + name.trim())
+                                        }
+                                    }
+                                },
+                                initialShareText = initialShareText,
+                                initialOpenAdd = initialOpenAdd,
+                                onInitialIntentConsumed = onIntentConsumed,
+                                initialAddDateIso = pendingAddDateIso,
+                                onInitialAddDateConsumed = { pendingAddDateIso = null },
+                                pendingEditTaskId = pendingEditTaskId,
+                                onPendingEditTaskConsumed = { pendingEditTaskId = null },
+                                onCalendarDisplaySelected = updateCountdownCalendar,
+                                favoriteOccasionIds = occasionState.catalog.canonicalFavoriteIds(settings.favoriteOccasionIds),
+                                onToggleFavoriteOccasion = { occasionId ->
+                                    coroutineScope.launch {
+                                        settingsRepository.update { current ->
+                                            val ids = occasionState.catalog.canonicalFavoriteIds(current.favoriteOccasionIds)
+                                            current.copy(favoriteOccasionIds =
+                                                (if (occasionId in ids) ids - occasionId else ids + occasionId).toList())
+                                        }
+                                    }
+                                },
+                                initialPlanRequest = pendingOccasionPlan,
+                                onInitialPlanConsumed = { pendingOccasionPlan = null },
                             )
                         }
+                        entry<CalendarDestination> {
+                            CalendarScreen(
+                                tasks = taskState.allTasks,
+                                catalog = occasionState.catalog,
+                                occasionState = occasionState,
+                                enabledCategories = enabledOccasionCategories,
+                                enabledCultures = settings.enabledOccasionCultures(),
+                                onCreatePreparation = { tasks -> taskViewModel.addTasks(tasks); navigateTo(HomeDestination) },
+                                languageTag = settings.languageTag,
+                                weekStartsSaturday = settings.weekStartsSaturday,
+                                lunarOffsetDays = settings.lunarOffsetDays,
+                                pickerCalendar = settings.countdownCalendar,
+                                onPickerCalendarChange = updateCountdownCalendar,
+                                thursdayWeekendEnabled = settings.thursdayWeekendEnabled,
+                                exportInProgress = calendarExporter.busy,
+                                onExport = calendarExporter.export,
+                                onAddTask = { date ->
+                                    pendingAddDateIso = date.toString()
+                                    navigateTo(HomeDestination)
+                                },
+                                onOpenTask = { task ->
+                                    pendingEditTaskId = task.id
+                                    navigateTo(HomeDestination)
+                                },
+                                favoriteOccasionIds = occasionState.catalog.canonicalFavoriteIds(settings.favoriteOccasionIds),
+                                occasionReminderLeadDays = settings.occasionReminderLeadDays,
+                                onToggleFavorite = { occasionId ->
+                                    coroutineScope.launch {
+                                        settingsRepository.update { current ->
+                                            val ids = occasionState.catalog.canonicalFavoriteIds(current.favoriteOccasionIds)
+                                            current.copy(favoriteOccasionIds =
+                                                (if (occasionId in ids) ids - occasionId else ids + occasionId).toList())
+                                        }
+                                    }
+                                },
+                                onPlanOccasion = { request ->
+                                    pendingOccasionPlan = request
+                                    navigateTo(HomeDestination)
+                                },
+                            )
+                        }
+                        entry<HabitsDestination> {
+                            HabitsScreen(
+                                viewModel = habitsViewModel,
+                                settings = settings,
+                                onThemeChange = { theme ->
+                                    coroutineScope.launch {
+                                        settingsRepository.update { current -> current.copy(habitTheme = theme.id) }
+                                    }
+                                },
+                                onAddWidget = {
+                                    val message = when (requestHabitWidgetPin(context)) {
+                                        HabitWidgetPinResult.REQUESTED -> R.string.settings_widget_pin_requested
+                                        HabitWidgetPinResult.UNSUPPORTED -> R.string.settings_widget_pin_unsupported
+                                        HabitWidgetPinResult.FAILED -> R.string.settings_widget_pin_failed
+                                    }
+                                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                                },
+                            )
+                        }
+                        entry<SettingsDestination> {
+                            SettingsScreen(
+                                settings = settings,
+                                notificationsGranted = notificationsGranted,
+                                exactAlarmGranted = exactAlarmGranted,
+                                occasionState = occasionState,
+                                onUpdate = { updated -> coroutineScope.launch { settingsRepository.update { updated } } },
+                                onAddWidget = {
+                                    val message = when (requestCountdownWidgetPin(context)) {
+                                        CountdownWidgetPinResult.REQUESTED -> R.string.settings_widget_pin_requested
+                                        CountdownWidgetPinResult.UNSUPPORTED -> R.string.settings_widget_pin_unsupported
+                                        CountdownWidgetPinResult.FAILED -> R.string.settings_widget_pin_failed
+                                    }
+                                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                                },
+                                onExport = { showExportPasswordDialog = true },
+                                onImport = { openBackup.launch(arrayOf("application/octet-stream", "application/json", "*/*")) },
+                                onRestoreAutomatic = {
+                                    coroutineScope.launch {
+                                        runCatching {
+                                            val latest = withContext(Dispatchers.IO) {
+                                                File(context.filesDir, LocalBackupWorker.BACKUP_DIRECTORY)
+                                                    .listFiles { file -> file.name.endsWith(".mdo") }
+                                                    ?.maxByOrNull(File::lastModified)
+                                                    ?.inputStream()?.use { it.readBounded(MAX_BACKUP_FILE_BYTES) }
+                                                    ?: error(noAutomaticBackupMessage)
+                                            }
+                                            withContext(Dispatchers.Default) { BackupCodec.decode(latest) }
+                                        }.onSuccess { envelope ->
+                                            restoreEnvelope = envelope
+                                            showRestoreChoice = true
+                                        }.onFailure {
+                                            Toast.makeText(context, noAutomaticBackupMessage, Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                },
+                                onRequestNotifications = {
+                                    if (Build.VERSION.SDK_INT >= 33) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    else requestNotificationPermission(context)
+                                },
+                                onRequestExactAlarm = { requestExactAlarmSettings(context) },
+                                onCheckUpdates = { openReleasePage(context) },
+                                tasks = taskState.allTasks,
+                                dayExtras = dayExtras,
+                            )
+                        }
+                    },
+                )
+            }
+
+            if (isLarge) {
+                val colors = MaterialTheme.colorScheme
+                val density = LocalDensity.current
+                val navBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                val imeBottom = with(density) { WindowInsets.ime.getBottom(this).toDp() }
+                val contentInset = maxOf(navBarsBottom + MarbleSpacing.xl, imeBottom)
+                // Large screens get a floating glass rail instead of an edge-anchored bar:
+                // the same material language as the compact tab bar, composited over the flat
+                // page since nothing scrolls under a side rail (docs/UI_OVERHAUL_2025.md).
+                Row(
+                    Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+                ) {
+                    Surface(
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(MarbleGlass.corner),
+                        color = colors.surface,
+                        modifier = Modifier.padding(
+                            start = MarbleSpacing.sm,
+                            top = MarbleSpacing.sm,
+                            bottom = MarbleSpacing.sm,
+                        ),
+                    ) {
+                        NavigationRail(
+                            containerColor = Color.Transparent,
+                            windowInsets = WindowInsets(0.dp),
+                        ) {
+                        // Give the rail a clear home and stronger hierarchy on tablets/foldables.
+                        // The compact mark stays separate from destination icons so it is never
+                        // mistaken for another selectable route.
+                        // No fillMaxWidth here: the rail has only a minimum width, so a child asking for
+                        // all of it stretched the rail over the whole screen and hid the page.
+                        Column(
+                            modifier = Modifier.padding(top = 12.dp, bottom = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+                        ) {
+                            Surface(
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                                color = colors.primaryContainer,
+                                contentColor = colors.onPrimaryContainer,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.GridView,
+                                    contentDescription = null,
+                                    modifier = Modifier.padding(10.dp),
+                                )
+                            }
+                            Text(
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.onSurfaceVariant,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        destinations.forEach { destination ->
+                            val selected = selectedDestination.key == destination.key
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = { navigateTo(destination.key) },
+                                icon = {
+                                    Icon(
+                                        if (selected) destination.selectedIcon else destination.unselectedIcon,
+                                        contentDescription = null,
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        stringResource(destination.label),
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    )
+                                },
+                                colors = NavigationRailItemDefaults.colors(
+                                    selectedIconColor = colors.primary,
+                                    selectedTextColor = colors.primary,
+                                    indicatorColor = iosFill(),
+                                    unselectedIconColor = colors.onSurfaceVariant,
+                                    unselectedTextColor = colors.onSurfaceVariant,
+                                ),
+                            )
+                        }
+                        }
+                    }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+                        CompositionLocalProvider(LocalGlassNavInset provides contentInset) {
+                            content(Modifier.widthIn(max = 880.dp).fillMaxSize())
+                        }
+                    }
+                }
+            } else {
+                // Reserve real layout space for navigation instead of placing an invisible
+                // touch target over scrolling content. The keyboard alone hides the dock.
+                val density = LocalDensity.current
+                val barHeight = floatingTabBarHeight(density.fontScale)
+                val navBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                val imeBottom = with(density) { WindowInsets.ime.getBottom(this).toDp() }
+                val showDock = imeBottom <= 0.dp
+                Column(
+                    Modifier.fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+                ) {
+                    val contentInset = if (showDock) MarbleGlass.clearanceGap else maxOf(navBarsBottom, imeBottom)
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                        CompositionLocalProvider(LocalGlassNavInset provides contentInset) {
+                            content(Modifier.widthIn(max = 880.dp).fillMaxSize())
+                        }
+                    }
+                    if (showDock) {
+                        FloatingGlassTabBar(
+                            items = destinations.map { destination ->
+                                GlassTabItem(
+                                    label = stringResource(destination.label),
+                                    selectedIcon = destination.selectedIcon,
+                                    unselectedIcon = destination.unselectedIcon,
+                                )
+                            },
+                            selectedIndex = destinations.indexOfFirst { it.key == selectedDestination.key },
+                            onSelect = { index -> navigateTo(destinations[index].key) },
+                            barHeight = barHeight,
+                            modifier = Modifier
+                                .navigationBarsPadding()
+                                .padding(horizontal = 20.dp, vertical = 8.dp),
+                        )
                     }
                 }
             }
+        }
+
+        // The dialogs belong inside the theme. They used to be siblings of it, so they fell back to
+        // the stock Material palette, ignored the app's font and lost the Persian direction.
+        focusTask?.let { task ->
+            CountdownFocusDialog(
+                task = task,
+                themeId = task.countdownTheme.takeIf { com.marbledo.domain.model.CountdownTheme.isKnown(it) } ?: settings.countdownTheme,
+                calendarDisplay = settings.countdownCalendar,
+                onDismiss = { focusTask = null },
+            )
+        }
+
+        val pendingRestore = if (showRestoreChoice) restoreEnvelope else null
+        if (pendingRestore != null) {
+            IosAlert(
+                onDismissRequest = { showRestoreChoice = false },
+                title = { Text(stringResource(R.string.settings_import)) },
+                text = { Text(TextNormalizer.formatDigits(stringResource(R.string.settings_import_confirmation, pendingRestore.tasks.size), settings.numeralMode)) },
+                confirmButton = {
+                    IosTextButton(onClick = {
+                        val backup = restoreEnvelope
+                        if (backup != null) {
+                            taskViewModel.restoreTasks(backup.tasks, merge = true)
+                            coroutineScope.launch {
+                                // Persist data before settings: applying a restored locale can recreate
+                                // the Activity and cancel this composition's scope.
+                                val saved = runCatching {
+                                    habitRepository.replaceAll(backup.habits, backup.habitEntries)
+                                    financeRepository.replaceAll(FinanceSnapshot(backup.debts, backup.checks))
+                                }.isSuccess
+                                // Said once the data is in, and said honestly when it is not.
+                                Toast.makeText(
+                                    context,
+                                    if (saved) R.string.settings_backup_imported else R.string.settings_backup_failed,
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                                if (saved) settingsRepository.update { backup.settings }
+                            }
+                        }
+                        restoreEnvelope = null
+                        showRestoreChoice = false
+                        onIntentConsumed()
+                    }) { Text(stringResource(R.string.settings_import)) }
+                },
+                dismissButton = {
+                    IosTextButton(onClick = { restoreEnvelope = null; showRestoreChoice = false }) {
+                        Text(stringResource(R.string.settings_close))
+                    }
+                },
+            )
+        }
+
+        if (showExportPasswordDialog) {
+            IosAlert(
+                onDismissRequest = { showExportPasswordDialog = false; exportPassphrase = "" },
+                title = { Text(stringResource(R.string.settings_backup_passphrase_title)) },
+                text = {
+                    Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(MarbleSpacing.md)) {
+                        Text(stringResource(R.string.settings_backup_passphrase_info))
+                        IosTextField(
+                            value = exportPassphrase,
+                            onValueChange = { exportPassphrase = it },
+                            label = { Text(stringResource(R.string.settings_backup_passphrase_hint)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            visualTransformation = PasswordVisualTransformation(),
+                        )
+                    }
+                },
+                // Two buttons, not one: the alert stacks them under each other on its own.
+                confirmButton = {
+                    IosTextButton(onClick = {
+                        if (exportPassphrase.length < 8) {
+                            Toast.makeText(context, R.string.settings_backup_password_too_short, Toast.LENGTH_SHORT).show()
+                        } else {
+                            pendingExportPassphrase = exportPassphrase.toCharArray()
+                            exportPassphrase = ""
+                            showExportPasswordDialog = false
+                            createBackup.launch("MarbleDo-encrypted-backup.mdo")
+                        }
+                    }) { Text(stringResource(R.string.settings_backup_export_encrypted), fontWeight = FontWeight.SemiBold) }
+                    IosTextButton(onClick = {
+                        pendingExportPassphrase = null
+                        exportPassphrase = ""
+                        showExportPasswordDialog = false
+                        createBackup.launch("MarbleDo-backup.mdo")
+                    }) { Text(stringResource(R.string.settings_backup_export_plain)) }
+                },
+                dismissButton = {
+                    IosTextButton(onClick = { showExportPasswordDialog = false; exportPassphrase = "" }) {
+                        Text(stringResource(R.string.settings_close))
+                    }
+                },
+            )
+        }
+
+        if (showRestorePasswordDialog) {
+            IosAlert(
+                onDismissRequest = {
+                    showRestorePasswordDialog = false
+                    pendingRestoreBytes = null
+                    restorePassphrase = ""
+                },
+                title = { Text(stringResource(R.string.settings_backup_passphrase_title)) },
+                text = {
+                    Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(MarbleSpacing.md)) {
+                        Text(stringResource(R.string.settings_backup_enter_passphrase))
+                        IosTextField(
+                            value = restorePassphrase,
+                            onValueChange = { restorePassphrase = it },
+                            label = { Text(stringResource(R.string.settings_backup_passphrase_hint)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            visualTransformation = PasswordVisualTransformation(),
+                        )
+                    }
+                },
+                confirmButton = {
+                    IosTextButton(onClick = {
+                        val bytes = pendingRestoreBytes
+                        val passphrase = restorePassphrase.toCharArray()
+                        showRestorePasswordDialog = false
+                        restorePassphrase = ""
+                        if (bytes != null) {
+                            coroutineScope.launch {
+                                runCatching {
+                                    withContext(Dispatchers.Default) {
+                                        try { BackupCodec.decode(bytes, passphrase) }
+                                        finally { passphrase.fill(0.toChar()) }
+                                    }
+                                }.onSuccess { envelope ->
+                                    restoreEnvelope = envelope
+                                    showRestoreChoice = true
+                                    pendingRestoreBytes = null
+                                }.onFailure {
+                                    showRestorePasswordDialog = true
+                                    Toast.makeText(context, R.string.settings_backup_decryption_failed, Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
+                    }) { Text(stringResource(R.string.settings_import)) }
+                },
+                dismissButton = {
+                    IosTextButton(onClick = {
+                        showRestorePasswordDialog = false
+                        pendingRestoreBytes = null
+                        restorePassphrase = ""
+                    }) { Text(stringResource(R.string.settings_close)) }
+                },
+            )
         }
     }
 
@@ -747,145 +903,21 @@ fun MarbleDoApp(
             }
         }
     }
+}
 
-    focusTask?.let { task ->
-        CountdownFocusDialog(
-            task = task,
-            themeId = task.countdownTheme.takeIf { com.marbledo.domain.model.CountdownTheme.isKnown(it) } ?: settings.countdownTheme,
-            calendarDisplay = settings.countdownCalendar,
-            onDismiss = { focusTask = null },
-        )
-    }
-
-    val pendingRestore = if (showRestoreChoice) restoreEnvelope else null
-    if (pendingRestore != null) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showRestoreChoice = false },
-            title = { Text(stringResource(R.string.settings_import)) },
-            text = { Text(TextNormalizer.formatDigits(stringResource(R.string.settings_import_confirmation, pendingRestore.tasks.size), settings.numeralMode)) },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    val backup = restoreEnvelope
-                    if (backup != null) {
-                        taskViewModel.restoreTasks(backup.tasks, merge = true)
-                        coroutineScope.launch {
-                            // Persist data before settings: applying a restored locale can recreate
-                            // the Activity and cancel this composition's scope.
-                            habitRepository.replaceAll(backup.habits, backup.habitEntries)
-                            financeRepository.replaceAll(FinanceSnapshot(backup.debts, backup.checks))
-                            settingsRepository.update { backup.settings }
-                        }
-                    }
-                    restoreEnvelope = null
-                    showRestoreChoice = false
-                    onIntentConsumed()
-                    Toast.makeText(context, R.string.settings_backup_imported, Toast.LENGTH_SHORT).show()
-                }) { Text(stringResource(R.string.settings_import)) }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { restoreEnvelope = null; showRestoreChoice = false }) {
-                    Text(stringResource(R.string.settings_close))
-                }
-            },
-        )
-    }
-
-    if (showExportPasswordDialog) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showExportPasswordDialog = false; exportPassphrase = "" },
-            title = { Text(stringResource(R.string.settings_backup_passphrase_title)) },
-            text = {
-                Column {
-                    Text(stringResource(R.string.settings_backup_passphrase_info))
-                    OutlinedTextField(
-                        value = exportPassphrase,
-                        onValueChange = { exportPassphrase = it },
-                        label = { Text(stringResource(R.string.settings_backup_passphrase_hint)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                    )
-                }
-            },
-            confirmButton = {
-                Column {
-                    androidx.compose.material3.TextButton(onClick = {
-                        pendingExportPassphrase = null
-                        exportPassphrase = ""
-                        showExportPasswordDialog = false
-                        createBackup.launch("MarbleDo-backup.mdo")
-                    }) { Text(stringResource(R.string.settings_backup_export_plain)) }
-                    androidx.compose.material3.TextButton(onClick = {
-                        if (exportPassphrase.length < 8) {
-                            Toast.makeText(context, R.string.settings_backup_password_too_short, Toast.LENGTH_SHORT).show()
-                        } else {
-                            pendingExportPassphrase = exportPassphrase.toCharArray()
-                            exportPassphrase = ""
-                            showExportPasswordDialog = false
-                            createBackup.launch("MarbleDo-encrypted-backup.mdo")
-                        }
-                    }) { Text(stringResource(R.string.settings_backup_export_encrypted)) }
-                }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showExportPasswordDialog = false; exportPassphrase = "" }) {
-                    Text(stringResource(R.string.settings_close))
-                }
-            },
-        )
-    }
-
-    if (showRestorePasswordDialog) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = {
-                showRestorePasswordDialog = false
-                pendingRestoreBytes = null
-                restorePassphrase = ""
-            },
-            title = { Text(stringResource(R.string.settings_backup_passphrase_title)) },
-            text = {
-                Column {
-                    Text(stringResource(R.string.settings_backup_enter_passphrase))
-                    OutlinedTextField(
-                        value = restorePassphrase,
-                        onValueChange = { restorePassphrase = it },
-                        label = { Text(stringResource(R.string.settings_backup_passphrase_hint)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                    )
-                }
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    val bytes = pendingRestoreBytes
-                    val passphrase = restorePassphrase.toCharArray()
-                    showRestorePasswordDialog = false
-                    restorePassphrase = ""
-                    if (bytes != null) {
-                        coroutineScope.launch {
-                            runCatching {
-                                withContext(Dispatchers.Default) {
-                                    try { BackupCodec.decode(bytes, passphrase) }
-                                    finally { passphrase.fill(0.toChar()) }
-                                }
-                            }.onSuccess { envelope ->
-                                restoreEnvelope = envelope
-                                showRestoreChoice = true
-                                pendingRestoreBytes = null
-                            }.onFailure {
-                                showRestorePasswordDialog = true
-                                Toast.makeText(context, R.string.settings_backup_decryption_failed, Toast.LENGTH_LONG).show()
-                            }
-                        }
-                    }
-                }) { Text(stringResource(R.string.settings_import)) }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    showRestorePasswordDialog = false
-                    pendingRestoreBytes = null
-                    restorePassphrase = ""
-                }) { Text(stringResource(R.string.settings_close)) }
-            },
+/** The app's direction, palette and type around [content], shared by the pages and every dialog. */
+@Composable
+private fun AppTheme(settings: AppSettings, content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalLayoutDirection provides if (settings.languageTag == "fa") LayoutDirection.Rtl else LayoutDirection.Ltr,
+    ) {
+        com.marbledo.core.designsystem.MarbleTheme(
+            mode = settings.themeMode.name,
+            reduceMotion = settings.reduceMotion,
+            fontScale = settings.fontScale,
+            numeralMode = settings.numeralMode,
+            languageTag = settings.languageTag,
+            content = content,
         )
     }
 }

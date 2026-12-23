@@ -1,13 +1,19 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+)
 
 package com.marbledo.core.designsystem
 
 import android.content.Context
 import android.os.Build
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -67,186 +73,157 @@ val LocalReduceMotion = staticCompositionLocalOf { false }
 val LocalAppFontScale = staticCompositionLocalOf { 1f }
 val LocalNumeralMode = staticCompositionLocalOf { NumeralMode.PERSIAN }
 
-// The AUTO palette is the app's minimal, modern base: a soft neutral page, crisp white cards,
-// flat ink and a single expressive indigo. Everything else in the app reads these slots, so one
-// repaint flattens the whole product onto the same language.
-internal val LightColors: ColorScheme = lightColorScheme(
-    primary = Color(0xFF3B4CD0),
+// The palettes speak iOS: a grouped page, plain cells on it, one tint for everything that can be
+// tapped, and neutral greys for the rest. A theme only ever changes the tint, so Ocean, Forest,
+// Sunset and Rose are the same Settings-style screens with a different accent, exactly as an iOS app
+// with its own tint colour would look.
+//
+// Two values differ from the system table on purpose. The light tint is `#006EE6` instead of
+// `#007AFF`, and secondary text is `#6D6D72` (the colour iOS uses for group headers) instead of the
+// 60% label: both originals fall under the 4.5:1 text bar on a white cell.
+
+private fun iosLight(
+    tint: Color,
+    tintContainer: Color,
+    onTintContainer: Color,
+): ColorScheme = lightColorScheme(
+    primary = tint,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE2E6FF),
-    onPrimaryContainer = Color(0xFF101C4E),
-    secondary = Color(0xFF525B7C),
+    primaryContainer = tintContainer,
+    onPrimaryContainer = onTintContainer,
+    inversePrimary = Color(0xFF409CFF),
+    secondary = Color(0xFF6D6D72),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE4E7F4),
-    onSecondaryContainer = Color(0xFF1A1E2F),
-    tertiary = Color(0xFF7E5A92),
+    secondaryContainer = Color(0xFFE9E9EC),
+    onSecondaryContainer = Color(0xFF1C1C1E),
+    tertiary = Color(0xFF5856D6),
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFF1DCEF),
-    onTertiaryContainer = Color(0xFF2C0F2F),
-    background = Color(0xFFEEF0F6),
+    tertiaryContainer = Color(0xFFE6E5FA),
+    onTertiaryContainer = Color(0xFF2B2A7A),
+    background = Color(0xFFF2F2F7),
+    onBackground = Color(0xFF000000),
     surface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFFE4E7F1),
-    surfaceContainerLow = Color(0xFFF5F6FC),
-    surfaceContainer = Color(0xFFEAEDF6),
-    surfaceContainerHigh = Color(0xFFDFE3EF),
-    outline = Color(0xFF5F6478),
-    outlineVariant = Color(0xFFC7CBD8),
-    scrim = Color(0xFF1B1B1F).copy(alpha = 0.45f),
-    error = Color(0xFFBA1A1A),
+    onSurface = Color(0xFF000000),
+    surfaceVariant = Color(0xFFEFEFF0),
+    onSurfaceVariant = Color(0xFF6D6D72),
+    surfaceTint = Color.Transparent,
+    surfaceBright = Color(0xFFFFFFFF),
+    surfaceDim = Color(0xFFE5E5EA),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF2F2F7),
+    surfaceContainer = Color(0xFFF7F7FA),
+    surfaceContainerHigh = Color(0xFFF9F9FB),
+    surfaceContainerHighest = Color(0xFFE9E9EC),
+    inverseSurface = Color(0xFF2C2C2E),
+    inverseOnSurface = Color(0xFFFFFFFF),
+    outline = Color(0xFF8E8E93),
+    outlineVariant = Color(0xFFC6C6C8),
+    scrim = Color.Black,
+    error = Color(0xFFD70015),
+    onError = Color.White,
+    errorContainer = Color(0xFFFFE3E1),
+    onErrorContainer = Color(0xFF8A0010),
 )
 
-internal val GlassColors = LightColors.copy(
-    background = Color(0xFFF2F3FA),
-    surface = Color(0xF7FFFFFF),
-    surfaceVariant = Color(0xDDE8E8F4),
-    surfaceContainerLow = Color(0xFFF6F4FC),
-    surfaceContainer = Color(0xFFF0EDF8),
-    surfaceContainerHigh = Color(0xFFEDE8F5),
-    primaryContainer = Color(0xFFE2DEFF),
+private fun iosDark(
+    tint: Color,
+    onTint: Color,
+    tintContainer: Color,
+    onTintContainer: Color,
+): ColorScheme = darkColorScheme(
+    primary = tint,
+    onPrimary = onTint,
+    primaryContainer = tintContainer,
+    onPrimaryContainer = onTintContainer,
+    inversePrimary = Color(0xFF006EE6),
+    secondary = Color(0xFF98989F),
+    onSecondary = Color(0xFF1C1C1E),
+    secondaryContainer = Color(0xFF3A3A3C),
+    onSecondaryContainer = Color(0xFFFFFFFF),
+    tertiary = Color(0xFF9E9CFF),
+    onTertiary = Color(0xFF17164A),
+    tertiaryContainer = Color(0xFF34336B),
+    onTertiaryContainer = Color(0xFFE3E2FF),
+    background = Color(0xFF000000),
+    onBackground = Color(0xFFFFFFFF),
+    surface = Color(0xFF1C1C1E),
+    onSurface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFF2C2C2E),
+    onSurfaceVariant = Color(0xFF98989F),
+    surfaceTint = Color.Transparent,
+    surfaceBright = Color(0xFF3A3A3C),
+    surfaceDim = Color(0xFF000000),
+    surfaceContainerLowest = Color(0xFF000000),
+    surfaceContainerLow = Color(0xFF1C1C1E),
+    surfaceContainer = Color(0xFF242426),
+    surfaceContainerHigh = Color(0xFF2C2C2E),
+    surfaceContainerHighest = Color(0xFF3A3A3C),
+    inverseSurface = Color(0xFFF2F2F7),
+    inverseOnSurface = Color(0xFF1C1C1E),
+    outline = Color(0xFF8E8E93),
+    outlineVariant = Color(0xFF48484A),
+    scrim = Color.Black,
+    error = Color(0xFFFF6961),
+    onError = Color(0xFF3A0306),
+    errorContainer = Color(0xFF4A1C1D),
+    onErrorContainer = Color(0xFFFFD7D5),
 )
 
-// The dark twin of the AUTO palette: a flat near-black page, light ink, and a soft periwinkle
-// accent with desaturated indigo containers. Calm, so screens stay readable long into the night.
-internal val DarkColors = darkColorScheme(
-    primary = Color(0xFFAAB3FF),
-    onPrimary = Color(0xFF1F2A66),
-    primaryContainer = Color(0xFF2E3370),
-    onPrimaryContainer = Color(0xFFE3E8FF),
-    secondary = Color(0xFFC2C8E0),
-    onSecondary = Color(0xFF22273A),
-    secondaryContainer = Color(0xFF3B3F5C),
-    onSecondaryContainer = Color(0xFFE6E9FA),
-    tertiary = Color(0xFFEAB5D0),
-    onTertiary = Color(0xFF3D1A31),
-    tertiaryContainer = Color(0xFF4A2E43),
-    onTertiaryContainer = Color(0xFFFFD8EA),
-    background = Color(0xFF0F1016),
-    surface = Color(0xFF1A1C26),
-    surfaceVariant = Color(0xFF33364A),
-    surfaceContainerLow = Color(0xFF14151D),
-    surfaceContainer = Color(0xFF21232F),
-    surfaceContainerHigh = Color(0xFF2A2C3B),
-    outline = Color(0xFF9DA1B2),
-    outlineVariant = Color(0xFF474B61),
-    scrim = Color.Black.copy(alpha = 0.55f),
+internal val LightColors: ColorScheme = iosLight(
+    tint = Color(0xFF006EE6),
+    tintContainer = Color(0xFFDCEBFF),
+    onTintContainer = Color(0xFF0A4FA8),
 )
 
-// True black is the point of AMOLED, but nothing on it may *also* be black: the app draws every
-// block as a MarbleBox on a pure-black page, so a black card on a black page with a near-black
-// outline is a card nobody can see. The container greys stay within a few steps of black (so the
-// panel still reads as "off" pixels on an OLED panel) while giving each box an edge, and the
-// outline pair is lifted until the 1dp hairline is actually visible against the plate it borders.
-internal val AmoledColors = DarkColors.copy(
-    background = Color.Black,
-    surface = Color(0xFF0A0A0E),
-    surfaceVariant = Color(0xFF17171D),
-    surfaceContainer = Color(0xFF0F0F14),
-    surfaceContainerLow = Color(0xFF101015),
-    surfaceContainerHigh = Color(0xFF1B1B22),
-    // 5.6:1 and 3.5:1 on the plate: `outline` is the icon/field ring, `outlineVariant` the box
-    // hairline. Both are lifted from the near-black they used to be, where nothing was visible.
-    outline = Color(0xFF8A8796),
-    outlineVariant = Color(0xFF67646F),
+/** Always light, with the slightly brighter page iOS uses for elevated sheets. */
+internal val GlassColors: ColorScheme = LightColors.copy(
+    background = Color(0xFFF6F6FA),
+    surfaceContainerLow = Color(0xFFF6F6FA),
 )
 
-// Calm, low-glare palettes. Each named palette follows system light/dark mode while keeping
-// the user's chosen hue; unlike DYNAMIC, these do not depend on Android 12+ wallpaper colors.
-internal val OceanLight = lightColorScheme(
-    primary = Color(0xFF006874), onPrimary = Color.White,
-    primaryContainer = Color(0xFFA2EEFA), onPrimaryContainer = Color(0xFF001F24),
-    secondary = Color(0xFF4A6268), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFCDE7EC), onSecondaryContainer = Color(0xFF051F24),
-    tertiary = Color(0xFF52607D), onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFD9E2FF), onTertiaryContainer = Color(0xFF0E1B36),
-    background = Color(0xFFF3F8F9), surface = Color(0xFFFAFDFE),
-    surfaceVariant = Color(0xFFDCE4E6), surfaceContainerLow = Color(0xFFF0F6F7),
-    surfaceContainer = Color(0xFFEAF1F2), surfaceContainerHigh = Color(0xFFE4ECEE),
-    outline = Color(0xFF6F797B), outlineVariant = Color(0xFFBEC8CA),
+internal val DarkColors: ColorScheme = iosDark(
+    tint = Color(0xFF0A84FF),
+    onTint = Color.White,
+    tintContainer = Color(0xFF0F3A66),
+    onTintContainer = Color(0xFFCFE4FF),
 )
-internal val OceanDark = darkColorScheme(
-    primary = Color(0xFF6DD9E8), onPrimary = Color(0xFF00363D),
-    primaryContainer = Color(0xFF004F58), onPrimaryContainer = Color(0xFFA2EEFA),
-    secondary = Color(0xFFB1CBD0), onSecondary = Color(0xFF1C3439),
-    secondaryContainer = Color(0xFF334B50), onSecondaryContainer = Color(0xFFCDE7EC),
-    tertiary = Color(0xFFBAC6EA), onTertiary = Color(0xFF24304D),
-    tertiaryContainer = Color(0xFF3A4664), onTertiaryContainer = Color(0xFFD9E2FF),
-    background = Color(0xFF10191B), surface = Color(0xFF171F21),
-    surfaceVariant = Color(0xFF3F484A), surfaceContainerLow = Color(0xFF151D1F),
-    surfaceContainer = Color(0xFF20292B), surfaceContainerHigh = Color(0xFF2A3335),
-    outline = Color(0xFF899395), outlineVariant = Color(0xFF3F484A),
+
+// iOS dark mode already puts its cells on true black. AMOLED goes one step further and drops the
+// cells to a near-black too, so most of an OLED panel is off; the cell still has to be a plate on
+// the page, and the outline is lifted until a 1 dp line is visible against it.
+internal val AmoledColors: ColorScheme = DarkColors.copy(
+    surface = Color(0xFF0E0E10),
+    surfaceVariant = Color(0xFF1C1C1E),
+    surfaceContainerLow = Color(0xFF0E0E10),
+    surfaceContainer = Color(0xFF141416),
+    surfaceContainerHigh = Color(0xFF1C1C1E),
+    surfaceContainerHighest = Color(0xFF2C2C2E),
+    outlineVariant = Color(0xFF6E6E73),
 )
-internal val ForestLight = lightColorScheme(
-    primary = Color(0xFF35693D), onPrimary = Color.White,
-    primaryContainer = Color(0xFFB7F0B5), onPrimaryContainer = Color(0xFF002108),
-    secondary = Color(0xFF52634E), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD5E8CE), onSecondaryContainer = Color(0xFF101F0F),
-    tertiary = Color(0xFF756038), onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFF2E1B9), onTertiaryContainer = Color(0xFF261A00),
-    background = Color(0xFFF5F8F1), surface = Color(0xFFFCFDF7),
-    surfaceVariant = Color(0xFFE0E5D9), surfaceContainerLow = Color(0xFFF1F5EC),
-    surfaceContainer = Color(0xFFEBF0E5), surfaceContainerHigh = Color(0xFFE5EBDD),
-    outline = Color(0xFF73796D), outlineVariant = Color(0xFFC4C9BC),
-)
-internal val ForestDark = darkColorScheme(
-    primary = Color(0xFF9BD69A), onPrimary = Color(0xFF073911),
-    primaryContainer = Color(0xFF1E5128), onPrimaryContainer = Color(0xFFB7F0B5),
-    secondary = Color(0xFFB9CCB2), onSecondary = Color(0xFF253422),
-    secondaryContainer = Color(0xFF3B4B37), onSecondaryContainer = Color(0xFFD5E8CE),
-    tertiary = Color(0xFFD7C49A), onTertiary = Color(0xFF3F2E0B),
-    tertiaryContainer = Color(0xFF59451F), onTertiaryContainer = Color(0xFFF2E1B9),
-    background = Color(0xFF151A14), surface = Color(0xFF1C211A),
-    surfaceVariant = Color(0xFF41483E), surfaceContainerLow = Color(0xFF191E17),
-    surfaceContainer = Color(0xFF252B23), surfaceContainerHigh = Color(0xFF2F352D),
-    outline = Color(0xFF90968A), outlineVariant = Color(0xFF41483E),
-)
-internal val SunsetLight = lightColorScheme(
-    primary = Color(0xFF98440D), onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFDBC7), onPrimaryContainer = Color(0xFF321000),
-    secondary = Color(0xFF745944), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFFFDCC0), onSecondaryContainer = Color(0xFF291807),
-    tertiary = Color(0xFF6C5B7E), onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFF2DAFF), onTertiaryContainer = Color(0xFF251432),
-    background = Color(0xFFFFF7F2), surface = Color(0xFFFFFBF8),
-    surfaceVariant = Color(0xFFF0DED4), surfaceContainerLow = Color(0xFFFFF4EC),
-    surfaceContainer = Color(0xFFF8ECE4), surfaceContainerHigh = Color(0xFFF2E5DD),
-    outline = Color(0xFF81756E), outlineVariant = Color(0xFFD5C3B9),
-)
-internal val SunsetDark = darkColorScheme(
-    primary = Color(0xFFFFB68C), onPrimary = Color(0xFF542000),
-    primaryContainer = Color(0xFF76300A), onPrimaryContainer = Color(0xFFFFDBC7),
-    secondary = Color(0xFFE5C1A6), onSecondary = Color(0xFF422C1A),
-    secondaryContainer = Color(0xFF5B4230), onSecondaryContainer = Color(0xFFFFDCC0),
-    tertiary = Color(0xFFD6BFE7), onTertiary = Color(0xFF3B2949),
-    tertiaryContainer = Color(0xFF534060), onTertiaryContainer = Color(0xFFF2DAFF),
-    background = Color(0xFF1D1714), surface = Color(0xFF251E1A),
-    surfaceVariant = Color(0xFF51443D), surfaceContainerLow = Color(0xFF211A17),
-    surfaceContainer = Color(0xFF2D2520), surfaceContainerHigh = Color(0xFF372E29),
-    outline = Color(0xFF9A8D85), outlineVariant = Color(0xFF51443D),
-)
-internal val RoseLight = lightColorScheme(
-    primary = Color(0xFF9B3F63), onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFD9E3), onPrimaryContainer = Color(0xFF3E001D),
-    secondary = Color(0xFF75565D), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFFFD9E0), onSecondaryContainer = Color(0xFF2B151A),
-    tertiary = Color(0xFF795A35), onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFFDDB8), onTertiaryContainer = Color(0xFF291800),
-    background = Color(0xFFFFF7F8), surface = Color(0xFFFFFBFC),
-    surfaceVariant = Color(0xFFF1DEE2), surfaceContainerLow = Color(0xFFFFF1F4),
-    surfaceContainer = Color(0xFFF8E9ED), surfaceContainerHigh = Color(0xFFF2E2E6),
-    outline = Color(0xFF827277), outlineVariant = Color(0xFFD6C2C7),
-)
-internal val RoseDark = darkColorScheme(
-    primary = Color(0xFFFFB1C8), onPrimary = Color(0xFF5F1133),
-    primaryContainer = Color(0xFF7E294A), onPrimaryContainer = Color(0xFFFFD9E3),
-    secondary = Color(0xFFE5BDC5), onSecondary = Color(0xFF432930),
-    secondaryContainer = Color(0xFF5C3F46), onSecondaryContainer = Color(0xFFFFD9E0),
-    tertiary = Color(0xFFE9C08E), onTertiary = Color(0xFF452B08),
-    tertiaryContainer = Color(0xFF60411D), onTertiaryContainer = Color(0xFFFFDDB8),
-    background = Color(0xFF1E171A), surface = Color(0xFF261E21),
-    surfaceVariant = Color(0xFF514348), surfaceContainerLow = Color(0xFF221A1D),
-    surfaceContainer = Color(0xFF2E2528), surfaceContainerHigh = Color(0xFF382E32),
-    outline = Color(0xFF9A8B90), outlineVariant = Color(0xFF514348),
-)
+
+// The named tints are the iOS system colours in their readable ("increased contrast") variants.
+internal val OceanLight: ColorScheme = iosLight(Color(0xFF006B9E), Color(0xFFD6EEF9), Color(0xFF004A6E))
+internal val OceanDark: ColorScheme = iosDark(Color(0xFF40C8E0), Color(0xFF00242B), Color(0xFF0B4450), Color(0xFFCDF3FA))
+internal val ForestLight: ColorScheme = iosLight(Color(0xFF1F8038), Color(0xFFDDF3E2), Color(0xFF12561F))
+internal val ForestDark: ColorScheme = iosDark(Color(0xFF30D158), Color(0xFF00260C), Color(0xFF12441F), Color(0xFFD0F7DA))
+internal val SunsetLight: ColorScheme = iosLight(Color(0xFFC93400), Color(0xFFFFE6DB), Color(0xFF8A2400))
+internal val SunsetDark: ColorScheme = iosDark(Color(0xFFFF9F0A), Color(0xFF2B1A00), Color(0xFF553505), Color(0xFFFFE8C7))
+internal val RoseLight: ColorScheme = iosLight(Color(0xFFD30F45), Color(0xFFFFE0E7), Color(0xFF8E0A2E))
+internal val RoseDark: ColorScheme = iosDark(Color(0xFFFF6482), Color(0xFF35000D), Color(0xFF5C1C2B), Color(0xFFFFDBE2))
+
+/**
+ * Wallpaper colours on Android 12+, reduced to what an iOS app would take from them: the tint. The
+ * page, the cells and the greys stay the grouped ones, so DYNAMIC is a tint like every other theme.
+ */
+private fun ColorScheme.asIosTint(dark: Boolean): ColorScheme {
+    val base = if (dark) DarkColors else LightColors
+    return base.copy(
+        primary = primary,
+        onPrimary = onPrimary,
+        primaryContainer = primaryContainer,
+        onPrimaryContainer = onPrimaryContainer,
+    )
+}
 
 /**
  * Resolves a theme name to its Material colour scheme.
@@ -266,12 +243,10 @@ internal fun marbleColorScheme(mode: String, dark: Boolean, context: Context?): 
         "GLASS_LIGHT" -> GlassColors
         "AMOLED" -> AmoledColors
         "DARK" -> DarkColors
-        "DYNAMIC" -> if (dynamic && dark) dynamicDarkColorScheme(context!!)
-            else if (dynamic) dynamicLightColorScheme(context!!)
+        "DYNAMIC" -> if (dynamic && dark) dynamicDarkColorScheme(context!!).asIosTint(dark = true)
+            else if (dynamic) dynamicLightColorScheme(context!!).asIosTint(dark = false)
             else if (dark) DarkColors else LightColors
-        else -> if (dynamic && dark) dynamicDarkColorScheme(context!!)
-            else if (dynamic) dynamicLightColorScheme(context!!)
-            else if (dark) DarkColors else LightColors
+        else -> if (dark) DarkColors else LightColors
     }
 }
 
@@ -302,26 +277,30 @@ fun MarbleTheme(
         // Material 3 Expressive (material3 1.5.0-beta01): the same colour and type identity, but
         // every stock component now animates on the scheme's springs instead of fixed easing
         // curves — chips, switches, FAB, sheets, the navigation-bar indicator, ripples and state
-        // layers all pick it up without touching their call sites. Reduced-motion users get the
-        // utilitarian standard scheme so nothing bounces at them.
+        // layers all pick it up without touching their call sites. The standard scheme settles
+        // without an overshoot, which is how iOS moves its controls.
         MaterialExpressiveTheme(
             colorScheme = scheme,
-            motionScheme = if (reduceMotion) MotionScheme.standard() else MotionScheme.expressive(),
+            motionScheme = MotionScheme.standard(),
             typography = marbleTypography(languageTag),
-            // Council review (docs/UI_COUNCIL_REVIEW.md, DS-1): the old 12/16/22/30/36 scale was
-            // roughly double the Material 3 scale and made every card and field look inflated.
-            // The minimal modern ladder keeps the soft M3 Expressive identity with wider,
-            // gentler steps (12/18/26/34/42) so cards, chips, fields and sheets all read as one
-            // family of rounded surfaces.
+            // One radius family: 26 dp on a grouped cell block, a sheet or an alert, and smaller
+            // steps for what sits inside them. A single 52 dp row therefore reads as a capsule.
             shapes = Shapes(
-                extraSmall = RoundedCornerShape(12.dp),
-                small = RoundedCornerShape(18.dp),
-                medium = RoundedCornerShape(26.dp),
-                large = RoundedCornerShape(34.dp),
-                extraLarge = RoundedCornerShape(42.dp),
+                extraSmall = RoundedCornerShape(8.dp),
+                small = RoundedCornerShape(12.dp),
+                medium = RoundedCornerShape(16.dp),
+                large = RoundedCornerShape(20.dp),
+                extraLarge = RoundedCornerShape(IosMetrics.groupRadius),
             ),
-            content = content,
-        )
+        ) {
+            // Touch feedback is a flat grey flash over the whole row, not a spreading ripple. It has
+            // to be provided in here: MaterialTheme installs its own ripple on the way in.
+            CompositionLocalProvider(
+                LocalIndication provides IosPressIndication,
+                LocalRippleConfiguration provides RippleConfiguration(color = IosColors.Gray),
+                content = content,
+            )
+        }
     }
 }
 
@@ -520,26 +499,48 @@ private fun Typography.emphasized(): Typography = copy(
 /** Full M3 scale in which every one of the nine Vazirmatn weights has a dedicated slot. */
 val PersianTypography: Typography = defaultTypography.copy(
     // Oversized display numerals run lightest so big digits stay elegant instead of heavy.
-    displayLarge = defaultTypography.displayLarge.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.Thin),
-    displayMedium = defaultTypography.displayMedium.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.ExtraLight),
-    displaySmall = defaultTypography.displaySmall.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.Light),
+    displayLarge = defaultTypography.displayLarge.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.Thin, fontSize = 56.sp, lineHeight = 68.sp, letterSpacing = 0.sp),
+    displayMedium = defaultTypography.displayMedium.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.ExtraLight, fontSize = 45.sp, lineHeight = 56.sp, letterSpacing = 0.sp),
+    displaySmall = defaultTypography.displaySmall.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.Light, fontSize = 36.sp, lineHeight = 46.sp, letterSpacing = 0.sp),
     // Titles climb the weight ladder toward the screen hero role.
-    headlineLarge = defaultTypography.headlineLarge.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.Black),
-    headlineMedium = defaultTypography.headlineMedium.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.ExtraBold),
-    headlineSmall = defaultTypography.headlineSmall.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.Bold),
-    titleLarge = defaultTypography.titleLarge.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.Bold),
-    titleMedium = defaultTypography.titleMedium.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.SemiBold),
-    titleSmall = defaultTypography.titleSmall.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.Medium),
+    headlineLarge = defaultTypography.headlineLarge.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 33.sp, lineHeight = 44.sp, letterSpacing = 0.sp),
+    headlineMedium = defaultTypography.headlineMedium.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.Black, fontSize = 28.sp, lineHeight = 38.sp, letterSpacing = 0.sp),
+    headlineSmall = defaultTypography.headlineSmall.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 32.sp, letterSpacing = 0.sp),
+    titleLarge = defaultTypography.titleLarge.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 29.sp, letterSpacing = 0.sp),
+    titleMedium = defaultTypography.titleMedium.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 25.sp, letterSpacing = 0.sp),
+    titleSmall = defaultTypography.titleSmall.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 22.sp, letterSpacing = 0.sp),
     // Prose stays calm at Normal.
-    bodyLarge = defaultTypography.bodyLarge.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.Normal),
-    bodyMedium = defaultTypography.bodyMedium.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.Normal),
-    bodySmall = defaultTypography.bodySmall.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.Normal),
+    bodyLarge = defaultTypography.bodyLarge.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.Normal, fontSize = 16.5.sp, lineHeight = 25.sp, letterSpacing = 0.sp),
+    bodyMedium = defaultTypography.bodyMedium.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 22.sp, letterSpacing = 0.sp),
+    bodySmall = defaultTypography.bodySmall.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 19.sp, letterSpacing = 0.sp),
     // Chrome and labels carry Medium-to-SemiBold for small-size legibility.
-    labelLarge = defaultTypography.labelLarge.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.SemiBold),
-    labelMedium = defaultTypography.labelMedium.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.Medium),
-    labelSmall = defaultTypography.labelSmall.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.Medium),
+    labelLarge = defaultTypography.labelLarge.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 22.sp, letterSpacing = 0.sp),
+    labelMedium = defaultTypography.labelMedium.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp),
+    labelSmall = defaultTypography.labelSmall.copy(fontFamily = MarbleFontFamily, fontWeight = FontWeight.Medium, fontSize = 11.5.sp, lineHeight = 16.sp, letterSpacing = 0.sp),
 ).emphasized()
 
-/** Vazirmatn backs the whole Persian scale; English keeps the platform family at the same weights. */
+/**
+ * The same iOS text sizes for English, in the platform's own face: 34 for a large title, 17 for a
+ * row, 15 for its second line and 13 for a footnote.
+ */
+private val LatinTypography: Typography = defaultTypography.copy(
+    headlineLarge = defaultTypography.headlineLarge.ios(34, 41, FontWeight.Bold),
+    headlineMedium = defaultTypography.headlineMedium.ios(28, 34, FontWeight.Bold),
+    headlineSmall = defaultTypography.headlineSmall.ios(22, 28, FontWeight.Bold),
+    titleLarge = defaultTypography.titleLarge.ios(20, 25, FontWeight.SemiBold),
+    titleMedium = defaultTypography.titleMedium.ios(17, 22, FontWeight.SemiBold),
+    titleSmall = defaultTypography.titleSmall.ios(15, 20, FontWeight.SemiBold),
+    bodyLarge = defaultTypography.bodyLarge.ios(17, 22, FontWeight.Normal),
+    bodyMedium = defaultTypography.bodyMedium.ios(15, 20, FontWeight.Normal),
+    bodySmall = defaultTypography.bodySmall.ios(13, 18, FontWeight.Normal),
+    labelLarge = defaultTypography.labelLarge.ios(15, 20, FontWeight.SemiBold),
+    labelMedium = defaultTypography.labelMedium.ios(13, 18, FontWeight.Medium),
+    labelSmall = defaultTypography.labelSmall.ios(12, 16, FontWeight.Medium),
+).emphasized()
+
+private fun TextStyle.ios(size: Int, line: Int, weight: FontWeight): TextStyle =
+    copy(fontSize = size.sp, lineHeight = line.sp, fontWeight = weight, letterSpacing = 0.sp)
+
+/** Vazirmatn backs the whole Persian scale; English keeps the platform family at the same sizes. */
 fun marbleTypography(languageTag: String): Typography =
-    if (languageTag == "fa") PersianTypography else defaultTypography.emphasized()
+    if (languageTag == "fa") PersianTypography else LatinTypography

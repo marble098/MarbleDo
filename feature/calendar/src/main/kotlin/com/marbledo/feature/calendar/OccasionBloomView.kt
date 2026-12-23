@@ -1,13 +1,12 @@
 package com.marbledo.feature.calendar
 
+import com.marbledo.core.designsystem.IosSectionHeader
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,44 +59,20 @@ fun OccasionBloomStrip(
     val numeralMode = LocalNumeralMode.current
     val holidayCount = monthOccasions.count { it.second.isHoliday }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
+        IosSectionHeader(
+            TextNormalizer.formatDigits(stringResource(R.string.calendar_bloom_title, monthOccasions.size), numeralMode),
         ) {
-            Box(
-                Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
-            )
-            Text(
-                TextNormalizer.formatDigits(
-                    stringResource(R.string.calendar_bloom_title, monthOccasions.size),
-                    numeralMode,
-                ),
-                style = MarbleTextStyles.metaLabel,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
             if (holidayCount > 0) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
-                ) {
-                    Text(
-                        TextNormalizer.formatDigits("$holidayCount ${stringResource(R.string.calendar_weekend_marker)}", numeralMode),
-                        style = MarbleTextStyles.microLabel,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                    )
-                }
+                Text(
+                    TextNormalizer.formatDigits(stringResource(R.string.calendar_holidays_count, holidayCount), numeralMode),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
         }
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-            contentPadding = PaddingValues(start = MarbleSpacing.xxs, end = MarbleSpacing.sm),
         ) {
             items(monthOccasions.take(24), key = { "${it.first}-${it.second.id}" }) { (day, occasion) ->
                 BloomPetal(
@@ -111,9 +86,9 @@ fun OccasionBloomStrip(
             if (monthOccasions.size > 24) {
                 item(key = "bloom-more") {
                     Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.height(40.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.height(48.dp),
                     ) {
                         Box(
                             modifier = Modifier.padding(horizontal = 12.dp),
@@ -148,30 +123,21 @@ private fun BloomPetal(
     val colors = MaterialTheme.colorScheme
     val accent = categoryColor(occasion.category)
     val isHoliday = occasion.isHoliday
-    val shape = MaterialTheme.shapes.medium
     Row(
         modifier = Modifier
-            .heightIn(min = 40.dp)
-            .widthIn(min = 104.dp, max = 208.dp)
-            .clip(shape)
-            // The wash and its ring are a tint of the category accent, and 10% / 20% of it on a
-            // light page was a pill nobody could find. The ink and the stroke are the pair that
-            // carry the category now; the fill only has to prove the pill is a surface.
-            .background(accent.copy(alpha = if (isHoliday) 0.16f else 0.13f))
-            .border(
-                width = 1.dp,
-                color = if (isHoliday) colors.error.copy(alpha = 0.55f) else accent.copy(alpha = 0.42f),
-                shape = shape,
-            )
+            .heightIn(min = 48.dp)
+            .widthIn(min = 104.dp, max = 220.dp)
+            .clip(CircleShape)
+            .background(colors.surface)
             .clickable(onClick = onClick, role = Role.Button)
-            .padding(horizontal = MarbleSpacing.sm, vertical = MarbleSpacing.xs),
+            .padding(start = MarbleSpacing.sm, end = MarbleSpacing.lg).padding(vertical = MarbleSpacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
     ) {
         val disc = if (isHoliday) colors.error else accent
         Box(
             Modifier
-                .size(24.dp)
+                .size(30.dp)
                 .clip(CircleShape)
                 .background(disc),
             contentAlignment = Alignment.Center,
@@ -207,7 +173,6 @@ private fun BloomPetal(
 @Composable
 fun EnhancedDayBloomDot(
     occasions: List<Occasion>,
-    selected: Boolean,
     modifier: Modifier = Modifier,
     taskCount: Int = 0,
     maxDots: Int = 3,
@@ -231,7 +196,7 @@ fun EnhancedDayBloomDot(
                 Modifier
                     .size(4.dp)
                     .clip(CircleShape)
-                    .background(if (selected) colors.onPrimary else colors.primary),
+                    .background(colors.primary),
             )
         }
         accents.forEach { color ->
@@ -239,7 +204,7 @@ fun EnhancedDayBloomDot(
                 Modifier
                     .size(4.dp)
                     .clip(CircleShape)
-                    .background(if (selected) colors.onPrimary else color),
+                    .background(color),
             )
         }
     }

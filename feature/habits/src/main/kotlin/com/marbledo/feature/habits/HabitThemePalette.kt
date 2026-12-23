@@ -1,5 +1,6 @@
 package com.marbledo.feature.habits
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -48,6 +49,24 @@ data class HabitPalette(
             ),
         )
     }
+}
+
+/**
+ * A look as the app's own pages draw it: the cells, text and page are the ones every other screen
+ * uses, and the look only tints the rings, the heatmap and the icon tiles. The widget has no page
+ * around it, so it keeps the full palette from [habitPalette].
+ */
+@Composable
+fun habitPagePalette(theme: HabitTheme, dark: Boolean): HabitPalette {
+    val colors = MaterialTheme.colorScheme
+    return habitPalette(theme, dark).copy(
+        backgroundTop = colors.background,
+        backgroundBottom = colors.background,
+        card = colors.surface,
+        track = colors.surfaceVariant,
+        onCard = colors.onSurface,
+        muted = colors.onSurfaceVariant,
+    )
 }
 
 fun habitPalette(theme: HabitTheme, dark: Boolean): HabitPalette = when (theme) {

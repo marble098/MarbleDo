@@ -1,5 +1,18 @@
 package com.marbledo.feature.tasks
 
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.foundation.selection.toggleable
+import com.marbledo.core.designsystem.IosGrayButton
+import com.marbledo.core.designsystem.IosFilledButton
+import com.marbledo.core.designsystem.IosSwitchRow
+import com.marbledo.core.designsystem.IosSegmentedControl
+import com.marbledo.core.designsystem.IosSheetHeader
+import com.marbledo.core.designsystem.IosMetrics
+import com.marbledo.core.designsystem.IosSeparator
+import com.marbledo.core.designsystem.IosColors
+import com.marbledo.core.designsystem.IosRow
+import com.marbledo.core.designsystem.IosGroup
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -12,15 +25,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -31,31 +40,23 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Unarchive
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.marbledo.core.designsystem.IosChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.marbledo.core.designsystem.IosSheet
+import com.marbledo.core.designsystem.IosTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -77,9 +78,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.marbledo.core.designsystem.LocalNumeralMode
 import com.marbledo.core.designsystem.MarbleSpacing
@@ -201,7 +200,11 @@ fun TaskEditorSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, modifier = modifier.imePadding()) {
+    IosSheet(onDismissRequest = onDismiss, sheetState = sheetState, modifier = modifier.imePadding()) {
+        IosSheetHeader(
+            title = stringResource(R.string.tasks_edit_title),
+            modifier = Modifier.padding(horizontal = MarbleSpacing.sm),
+        )
         Column(Modifier.fillMaxWidth()) {
             // The form scrolls, but Save and Cancel remain reachable with a keyboard open.
             Column(
@@ -210,293 +213,278 @@ fun TaskEditorSheet(
                     .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = MarbleSpacing.lg)
-                    .padding(bottom = MarbleSpacing.lg),
-                verticalArrangement = Arrangement.spacedBy(MarbleSpacing.md),
+                    .padding(top = MarbleSpacing.sm, bottom = MarbleSpacing.lg),
+                verticalArrangement = Arrangement.spacedBy(IosMetrics.groupGap),
             ) {
-                Text(stringResource(R.string.tasks_edit_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                IosGroup {
+                    IosTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        label = { Text(stringResource(R.string.tasks_task_title_hint)) },
+                        singleLine = true,
+                        isError = title.isBlank(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    IosSeparator()
+                    IosTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text(stringResource(R.string.tasks_notes_hint)) },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
 
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text(stringResource(R.string.tasks_task_title_hint)) },
-                    singleLine = true,
-                    isError = title.isBlank(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                SheetSection(stringResource(R.string.tasks_when)) {
+                    SchedulePickerField(
+                        label = stringResource(R.string.tasks_schedule_field),
+                        value = scheduleText,
+                        onClick = { showPicker = true },
+                    )
+                    ScheduleQuickChips(
+                        schedule = schedule,
+                        zone = zone,
+                        numeralMode = numeralMode,
+                        onPickDate = { pickDate(it) },
+                        onPickTime = { pickTime(it) },
+                        onClear = { clearSchedule() },
+                        onPickTomorrowSameTime = {
+                            pickDate(LocalDate.now(zone).plusDays(1))
+                            pickTime(LocalTime.now(zone).withSecond(0).withNano(0))
+                        },
+                    )
+                }
 
-                Text(stringResource(R.string.tasks_when), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                SchedulePickerField(
-                    label = stringResource(R.string.tasks_schedule_field),
-                    value = scheduleText,
-                    onClick = { showPicker = true },
-                )
-                ScheduleQuickChips(
-                    schedule = schedule,
-                    zone = zone,
-                    numeralMode = numeralMode,
-                    onPickDate = { pickDate(it) },
-                    onPickTime = { pickTime(it) },
-                    onClear = { clearSchedule() },
-                    onPickTomorrowSameTime = {
-                        pickDate(LocalDate.now(zone).plusDays(1))
-                        pickTime(LocalTime.now(zone).withSecond(0).withNano(0))
-                    },
-                )
-
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text(stringResource(R.string.tasks_notes_hint)) },
-                    minLines = 2,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                Text(stringResource(R.string.tasks_checklist), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                checklist.forEachIndexed { index, item ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(
-                            checked = item.isDone,
-                            onCheckedChange = { checked -> checklist[index] = item.copy(isDone = checked) },
-                        )
-                        OutlinedTextField(
-                            value = item.text,
-                            onValueChange = { text -> checklist[index] = item.copy(text = text) },
-                            placeholder = { Text(stringResource(R.string.tasks_checklist_item_hint)) },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                        IconButton(onClick = { checklist.removeAt(index) }) {
-                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.tasks_checklist_remove))
+                SheetSection(stringResource(R.string.tasks_repeat)) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth().selectableGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
+                    ) {
+                        // A repeat with its own interval came from the text parser; it stays listed
+                        // while the task has it, so opening the editor does not look like a change.
+                        RepeatFrequency.entries.filter { it != RepeatFrequency.CUSTOM || frequency == it }.forEach { option ->
+                            IosChip(selected = frequency == option, onClick = { frequency = option }, label = { Text(repeatLabel(option)) })
                         }
                     }
-                }
-                TextButton(onClick = { checklist.add(ChecklistItem(id = UUID.randomUUID().toString(), text = "")) }) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.tasks_checklist_add))
-                }
-
-                OutlinedTextField(
-                    value = link,
-                    onValueChange = { link = it },
-                    label = { Text(stringResource(R.string.tasks_link_hint)) },
-                    placeholder = { Text("https://") },
-                    singleLine = true,
-                    isError = !linkValid,
-                    supportingText = {
-                        Text(
-                            stringResource(if (linkValid) R.string.tasks_link_help else R.string.tasks_link_invalid),
-                            color = if (linkValid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                        )
-                    },
-                    trailingIcon = {
-                        if (linkValid && link.isNotBlank()) {
-                            IconButton(onClick = { runCatching { uriHandler.openUri(link.trim()) } }) {
-                                Icon(Icons.Outlined.OpenInNew, contentDescription = stringResource(R.string.tasks_link_open))
-                            }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                attachment?.let { uriString ->
-                    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.AttachFile, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                            Text(
-                                attachmentName(uriString, stringResource(R.string.tasks_attachment_default)),
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                    if (frequency == RepeatFrequency.MONTHLY || frequency == RepeatFrequency.YEARLY) {
+                        IosGroup {
+                            IosSwitchRow(
+                                title = stringResource(R.string.tasks_repeat_persian_monthly),
+                                checked = persianRepeat,
+                                onCheckedChange = { persianRepeat = it },
                             )
-                            IconButton(onClick = { openAttachment(context, uriString) }) {
-                                Icon(Icons.Outlined.OpenInNew, contentDescription = stringResource(R.string.tasks_attachment_open))
-                            }
-                            IconButton(onClick = { attachment = null }) {
-                                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.tasks_attachment_remove))
-                            }
                         }
                     }
-                }
-                TextButton(onClick = { attachmentPicker.launch(arrayOf("*/*")) }) {
-                    Icon(Icons.Outlined.AttachFile, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(if (attachment == null) R.string.tasks_attach_file else R.string.tasks_attach_replace))
-                }
-
-                OutlinedTextField(
-                    value = focusText,
-                    onValueChange = { raw -> focusText = TextNormalizer.digitsToLatin(raw).filter(Char::isDigit).take(4) },
-                    label = { Text(stringResource(R.string.tasks_focus_minutes)) },
-                    supportingText = { Text(stringResource(R.string.tasks_focus_help)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                Text(stringResource(R.string.tasks_priority), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth().selectableGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-                ) {
-                    TaskPriority.entries.forEach { option ->
-                        FilterChip(selected = priority == option, onClick = { priority = option }, label = { Text(priorityLabel(option)) })
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(R.string.tasks_category),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = { categoryDraft = ""; showCategoryDialog = true }) {
-                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.tasks_create_category))
-                    }
-                }
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    contentPadding = PaddingValues(start = 1.dp, end = 12.dp),
-                ) {
-                    item {
-                        FilterChip(selected = category.isBlank(), onClick = { category = "" }, label = { Text(stringResource(R.string.tasks_category_none)) })
-                    }
-                    items(availableCategories) { name ->
-                        FilterChip(selected = category == name, onClick = { category = name }, label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) })
-                    }
-                }
-
-                Text(stringResource(R.string.tasks_repeat), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    contentPadding = PaddingValues(start = 1.dp, end = 12.dp),
-                ) {
-                    items(RepeatFrequency.entries.filter { it != RepeatFrequency.CUSTOM }) { option ->
-                        FilterChip(selected = frequency == option, onClick = { frequency = option }, label = { Text(repeatLabel(option)) })
-                    }
-                }
-                if (frequency == RepeatFrequency.MONTHLY || frequency == RepeatFrequency.YEARLY) {
-                    FilterChip(
-                        selected = persianRepeat,
-                        onClick = { persianRepeat = !persianRepeat },
-                        label = { Text(stringResource(R.string.tasks_repeat_persian_monthly)) },
-                    )
-                }
-                if (frequency != RepeatFrequency.NONE && schedule.isEmpty) {
-                    Text(stringResource(R.string.tasks_repeat_needs_date), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                }
-
-                Text(stringResource(R.string.tasks_color), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                LazyRow(
-                    modifier = Modifier.selectableGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(start = 1.dp, end = 12.dp),
-                ) {
-                    itemsIndexed(taskColorOptions) { index, option ->
-                        val selectedSwatch = colorArgb == option
-                        val colorLabel = stringResource(
-                            R.string.tasks_color_option,
-                            TextNormalizer.formatDigits((index + 1).toString(), numeralMode),
+                    if (frequency != RepeatFrequency.NONE && schedule.isEmpty) {
+                        Text(
+                            stringResource(R.string.tasks_repeat_needs_date),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(horizontal = IosMetrics.inset),
                         )
-                        // The 34dp dot is the visual; the tap area is a full 48dp, and the swatch is
-                        // one of a set so it is a radio option (docs/UI_COUNCIL_REVIEW.md, D-1 and S-5).
-                        Box(
-                            Modifier
-                                .size(MarbleSpacing.touchTarget)
-                                .selectable(selected = selectedSwatch, role = Role.RadioButton) { colorArgb = option }
-                                .semantics { contentDescription = colorLabel },
-                            contentAlignment = Alignment.Center,
-                        ) {
+                    }
+                }
+
+                SheetSection(stringResource(R.string.tasks_priority)) {
+                    IosSegmentedControl(
+                        options = TaskPriority.entries.map { priorityLabel(it) },
+                        selectedIndex = priority.ordinal,
+                        onSelect = { priority = TaskPriority.entries[it] },
+                    )
+                }
+
+                SheetSection(stringResource(R.string.tasks_category)) {
+                    CategoryChips(
+                        // The task keeps a category that has since been removed from Settings.
+                        categories = (availableCategories + category).filter { it.isNotBlank() }.distinct(),
+                        selected = category,
+                        onSelect = { category = it },
+                        onCreate = { categoryDraft = ""; showCategoryDialog = true },
+                    )
+                }
+
+                IosGroup(header = stringResource(R.string.tasks_checklist)) {
+                    checklist.forEachIndexed { index, item ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = MarbleSpacing.xs)) {
                             Box(
                                 Modifier
-                                    .size(34.dp)
+                                    .size(48.dp)
                                     .clip(CircleShape)
-                                    .background(Color(option.toInt()))
-                                    .border(
-                                        width = if (selectedSwatch) 3.dp else 0.dp,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        shape = CircleShape,
-                                    ),
+                                    .toggleable(value = item.isDone, role = Role.Checkbox) { checked -> checklist[index] = item.copy(isDone = checked) }
+                                    .semantics { contentDescription = item.text },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (selectedSwatch) {
+                                Icon(
+                                    if (item.isDone) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                                    contentDescription = null,
+                                    tint = if (item.isDone) IosColors.Green else MaterialTheme.colorScheme.outline,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                            IosTextField(
+                                value = item.text,
+                                onValueChange = { text -> checklist[index] = item.copy(text = text) },
+                                placeholder = { Text(stringResource(R.string.tasks_checklist_item_hint)) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(onClick = { checklist.removeAt(index) }) {
+                                Icon(
+                                    Icons.Outlined.Close,
+                                    contentDescription = stringResource(R.string.tasks_checklist_remove),
+                                    tint = MaterialTheme.colorScheme.outline,
+                                )
+                            }
+                        }
+                        IosSeparator(startInset = 56.dp)
+                    }
+                    IosRow(
+                        title = stringResource(R.string.tasks_checklist_add),
+                        titleColor = MaterialTheme.colorScheme.primary,
+                        onClick = { checklist.add(ChecklistItem(id = UUID.randomUUID().toString(), text = "")) },
+                    )
+                }
+
+                CountdownBlock(
+                    enabled = countdownEnabled,
+                    hasDate = dueMillis != null,
+                    onEnabledChange = { countdownEnabled = it },
+                    themeLabel = countdownThemeLabel(themeId),
+                    themePicker = { countdownThemePicker(themeId) { selected -> themeId = selected } },
+                )
+
+                IosGroup(footer = stringResource(R.string.tasks_focus_help)) {
+                    IosTextField(
+                        value = TextNormalizer.formatDigits(focusText, numeralMode),
+                        onValueChange = { raw -> focusText = TextNormalizer.digitsToLatin(raw).filter(Char::isDigit).take(4) },
+                        label = { Text(stringResource(R.string.tasks_focus_minutes)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                IosGroup {
+                    IosTextField(
+                        value = tags,
+                        onValueChange = { tags = it },
+                        label = { Text(stringResource(R.string.tasks_tag_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    IosSeparator()
+                    IosTextField(
+                        value = project,
+                        onValueChange = { project = it },
+                        label = { Text(stringResource(R.string.tasks_project_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    IosSeparator()
+                    IosTextField(
+                        value = link,
+                        onValueChange = { link = it },
+                        label = { Text(stringResource(R.string.tasks_link_hint)) },
+                        placeholder = { Text("https://") },
+                        singleLine = true,
+                        isError = !linkValid,
+                        supportingText = if (linkValid) null else ({ Text(stringResource(R.string.tasks_link_invalid)) }),
+                        trailingIcon = {
+                            if (linkValid && link.isNotBlank()) {
+                                IconButton(onClick = { runCatching { uriHandler.openUri(link.trim()) } }) {
                                     Icon(
-                                        Icons.Outlined.Check,
-                                        contentDescription = null,
-                                        tint = Color(MarbleContrast.bestInk(option)),
-                                        modifier = Modifier.size(18.dp),
+                                        Icons.Outlined.OpenInNew,
+                                        contentDescription = stringResource(R.string.tasks_link_open),
+                                        tint = MaterialTheme.colorScheme.primary,
                                     )
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    attachment?.let { uriString ->
+                        IosSeparator()
+                        IosRow(
+                            title = attachmentName(uriString, stringResource(R.string.tasks_attachment_default)),
+                            titleMaxLines = 1,
+                            icon = Icons.Outlined.AttachFile,
+                            iconColor = IosColors.Gray,
+                            onClickLabel = stringResource(R.string.tasks_attachment_open),
+                            onClick = { openAttachment(context, uriString) },
+                            trailing = {
+                                IconButton(onClick = { attachment = null }) {
+                                    Icon(
+                                        Icons.Outlined.Close,
+                                        contentDescription = stringResource(R.string.tasks_attachment_remove),
+                                        tint = MaterialTheme.colorScheme.outline,
+                                    )
+                                }
+                            },
+                        )
+                    }
+                    IosSeparator()
+                    IosRow(
+                        title = stringResource(if (attachment == null) R.string.tasks_attach_file else R.string.tasks_attach_replace),
+                        titleColor = MaterialTheme.colorScheme.primary,
+                        onClick = { attachmentPicker.launch(arrayOf("*/*")) },
+                    )
+                }
+
+                SheetSection(stringResource(R.string.tasks_color)) {
+                    LazyRow(modifier = Modifier.selectableGroup()) {
+                        itemsIndexed(taskColorOptions) { index, option ->
+                            val selectedSwatch = colorArgb == option
+                            val colorLabel = stringResource(
+                                R.string.tasks_color_option,
+                                TextNormalizer.formatDigits((index + 1).toString(), numeralMode),
+                            )
+                            // The 34dp dot is the visual; the tap area is a full 48dp, and the swatch is
+                            // one of a set so it is a radio option (docs/UI_COUNCIL_REVIEW.md, D-1 and S-5).
+                            Box(
+                                Modifier
+                                    .size(MarbleSpacing.touchTarget)
+                                    .selectable(selected = selectedSwatch, role = Role.RadioButton) { colorArgb = option }
+                                    .semantics { contentDescription = colorLabel },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(
+                                    Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(option.toInt()))
+                                        .then(if (selectedSwatch) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (selectedSwatch) {
+                                        Icon(
+                                            Icons.Outlined.Check,
+                                            contentDescription = null,
+                                            tint = Color(MarbleContrast.bestInk(option)),
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                OutlinedTextField(
-                    value = tags,
-                    onValueChange = { tags = it },
-                    label = { Text(stringResource(R.string.tasks_tag_hint)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = project,
-                    onValueChange = { project = it },
-                    label = { Text(stringResource(R.string.tasks_project_hint)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceVariant) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                                Text(stringResource(R.string.tasks_countdown_toggle_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    if (dueMillis == null) stringResource(R.string.tasks_countdown_needs_date) else stringResource(R.string.tasks_countdown_toggle_body),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Switch(
-                                checked = countdownEnabled && dueMillis != null,
-                                enabled = dueMillis != null,
-                                onCheckedChange = { countdownEnabled = it },
-                            )
-                        }
-                        if (countdownEnabled && dueMillis != null) {
-                            Text(
-                                stringResource(R.string.tasks_countdown_theme, countdownThemeLabel(themeId)),
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                            countdownThemePicker(themeId) { selected -> themeId = selected }
-                        }
-                    }
-                }
-
-                if (task.id != 0L) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    if (task.isArchived) {
-                        TextButton(onClick = onUnarchive) {
-                            Icon(Icons.Outlined.Unarchive, contentDescription = null, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text(stringResource(R.string.tasks_unarchive))
-                        }
-                    } else {
-                        TextButton(onClick = onArchive) {
-                            Icon(Icons.Outlined.Archive, contentDescription = null, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text(stringResource(R.string.tasks_archive))
-                        }
-                    }
-                    TextButton(onClick = onDelete) {
-                        Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(stringResource(R.string.tasks_delete))
+                if (task.id != 0L) {
+                    IosGroup {
+                        IosRow(
+                            title = stringResource(if (task.isArchived) R.string.tasks_unarchive else R.string.tasks_archive),
+                            icon = if (task.isArchived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
+                            iconColor = IosColors.Indigo,
+                            onClick = if (task.isArchived) onUnarchive else onArchive,
+                        )
+                        IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+                        IosRow(
+                            title = stringResource(R.string.tasks_delete),
+                            titleColor = MaterialTheme.colorScheme.error,
+                            icon = Icons.Outlined.Delete,
+                            iconColor = IosColors.Red,
+                            onClick = onDelete,
+                        )
                     }
                 }
             }
@@ -504,9 +492,10 @@ fun TaskEditorSheet(
             Row(
                 horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = MarbleSpacing.lg, vertical = MarbleSpacing.sm),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = MarbleSpacing.lg, vertical = MarbleSpacing.md),
             ) {
-                Button(
+                IosGrayButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.tasks_cancel)) }
+                IosFilledButton(
                     onClick = {
                         onSave(
                             buildEditedTask(
@@ -533,17 +522,8 @@ fun TaskEditorSheet(
                         )
                     },
                     enabled = canSave,
-                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                    shape = MaterialTheme.shapes.large,
-                    // A disabled save button must still read as a button (docs/UI_REFRESH.md, V-9).
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
+                    modifier = Modifier.weight(1f),
                 ) { Text(stringResource(R.string.tasks_save)) }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.tasks_cancel)) }
             }
         }
     }
@@ -573,28 +553,18 @@ fun TaskEditorSheet(
     }
 
     if (showCategoryDialog) {
-        AlertDialog(
-            onDismissRequest = { showCategoryDialog = false },
-            title = { Text(stringResource(R.string.tasks_create_category)) },
-            text = {
-                OutlinedTextField(
-                    value = categoryDraft,
-                    onValueChange = { categoryDraft = it },
-                    label = { Text(stringResource(R.string.tasks_category_name)) },
-                    singleLine = true,
-                )
+        CategoryNameAlert(
+            draft = categoryDraft,
+            onDraftChange = { categoryDraft = it },
+            onSave = {
+                val name = categoryDraft.trim()
+                if (name.isNotBlank()) {
+                    category = name
+                    if (availableCategories.none { TextNormalizer.searchKey(it) == TextNormalizer.searchKey(name) }) onAddCategory(name)
+                }
+                showCategoryDialog = false
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    val name = categoryDraft.trim()
-                    if (name.isNotBlank()) {
-                        category = name
-                        if (availableCategories.none { TextNormalizer.searchKey(it) == TextNormalizer.searchKey(name) }) onAddCategory(name)
-                    }
-                    showCategoryDialog = false
-                }) { Text(stringResource(R.string.tasks_save)) }
-            },
-            dismissButton = { TextButton(onClick = { showCategoryDialog = false }) { Text(stringResource(R.string.tasks_cancel)) } },
+            onDismiss = { showCategoryDialog = false },
         )
     }
 }
@@ -647,6 +617,7 @@ private fun openAttachment(context: Context, uriString: String) {
  * because the recurrence calculator supports the Persian calendar for those two frequencies alone.
  */
 private fun buildRecurrence(
+    current: RecurrenceRule?,
     frequency: RepeatFrequency,
     persianRepeat: Boolean,
     dueAtEpochMillis: Long?,
@@ -661,9 +632,12 @@ private fun buildRecurrence(
     } else {
         Instant.ofEpochMilli(dueAtEpochMillis).atZone(zone).dayOfMonth
     }
-    return RecurrenceRule(
-        frequency = frequency,
-        interval = 1,
+    // Editing the title of an "every two weeks, on Mondays" task must not turn it into "every week":
+    // the interval and the weekdays have no control here, so they are carried over.
+    val kept = current?.takeIf { it.frequency == frequency } ?: RecurrenceRule(frequency)
+    return kept.copy(
+        // One weekday only repeats the day of the date, so it follows the date when that moves.
+        daysOfWeek = kept.daysOfWeek.takeIf { it.size > 1 }.orEmpty(),
         monthDay = monthDay,
         calendar = if (usePersian) RepeatCalendar.PERSIAN else RepeatCalendar.GREGORIAN,
     )
@@ -695,13 +669,13 @@ private fun buildEditedTask(
     dueAtEpochMillis = dueAtEpochMillis,
     isAllDay = isAllDay,
     priority = priority,
-    tags = tags.split(',').map(String::trim).filter(String::isNotBlank),
+    tags = tags.split(',', '،', ';', '؛').map(String::trim).filter(String::isNotBlank),
     project = project.trim(),
     category = category.trim(),
     checklist = checklist,
     link = link.trim().takeIf { it.isNotBlank() },
     attachmentUri = attachmentUri,
-    recurrence = buildRecurrence(frequency, persianRepeat, dueAtEpochMillis, zone),
+    recurrence = buildRecurrence(original.recurrence, frequency, persianRepeat, dueAtEpochMillis, zone),
     countdownEnabled = countdownEnabled,
     countdownTheme = themeId,
     colorArgb = colorArgb,

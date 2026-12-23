@@ -1,14 +1,12 @@
 package com.marbledo.feature.tasks
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.FilterChip
+import com.marbledo.core.designsystem.IosChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.marbledo.core.designsystem.MarbleSpacing
 import com.marbledo.domain.model.NumeralMode
 import com.marbledo.domain.util.TextNormalizer
@@ -53,12 +51,10 @@ internal fun ScheduleQuickChips(
 ) {
     val hasSchedule = !schedule.isEmpty
     LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.xs),
-        // Trailing padding keeps the last chip ("next month") fully visible at the sheet edge.
-        contentPadding = PaddingValues(start = MarbleSpacing.xxs, end = MarbleSpacing.md),
+        horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
     ) {
         item {
-            FilterChip(
+            IosChip(
                 selected = !hasSchedule,
                 onClick = onClear,
                 label = { Text(stringResource(R.string.tasks_date_none)) },
@@ -67,7 +63,7 @@ internal fun ScheduleQuickChips(
         if (onPickTomorrowSameTime != null) {
             item {
                 val sameTime = LocalTime.now(zone).withSecond(0).withNano(0)
-                FilterChip(
+                IosChip(
                     selected = schedule.date == LocalDate.now(zone).plusDays(1) && schedule.time == sameTime,
                     onClick = onPickTomorrowSameTime,
                     label = { Text(stringResource(R.string.tasks_tomorrow_same_time)) },
@@ -76,7 +72,7 @@ internal fun ScheduleQuickChips(
         }
         items(schedulePresetDays) { (labelRes, dayOffset) ->
             val target = LocalDate.now(zone).plusDays(dayOffset)
-            FilterChip(
+            IosChip(
                 selected = schedule.date == target,
                 onClick = { onPickDate(target) },
                 label = { Text(stringResource(labelRes)) },
@@ -84,19 +80,17 @@ internal fun ScheduleQuickChips(
         }
     }
     LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.xs),
-        // Trailing padding keeps the last chip ("next month") fully visible at the sheet edge.
-        contentPadding = PaddingValues(start = MarbleSpacing.xxs, end = MarbleSpacing.md),
+        horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
     ) {
         item {
-            FilterChip(
+            IosChip(
                 selected = hasSchedule && schedule.time == null,
                 onClick = { onPickTime(null) },
                 label = { Text(stringResource(R.string.tasks_anytime)) },
             )
         }
         items(schedulePresetTimes) { preset ->
-            FilterChip(
+            IosChip(
                 selected = schedule.time == preset,
                 onClick = { onPickTime(preset) },
                 label = { Text(TextNormalizer.formatDigits(formatClock(preset), numeralMode)) },

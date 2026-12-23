@@ -1,5 +1,24 @@
 package com.marbledo.feature.countdown
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import com.marbledo.core.designsystem.MarbleSpacing
+import com.marbledo.core.designsystem.IosButton
+import com.marbledo.core.designsystem.IosSegmentedControl
+import com.marbledo.core.designsystem.IosCheckRow
+import com.marbledo.core.designsystem.IosGroup
+import com.marbledo.core.designsystem.IosSectionHeader
+import com.marbledo.core.designsystem.IosSectionFooter
+import com.marbledo.core.designsystem.IosTextButton
+import com.marbledo.core.designsystem.IosSheetBody
+import com.marbledo.core.designsystem.IosSheetHeader
+import com.marbledo.core.designsystem.IosCircleButton
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.marbledo.core.designsystem.IosMetrics
+import com.marbledo.core.designsystem.IosChevron
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,7 +31,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,24 +39,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.marbledo.core.designsystem.IosChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
+import com.marbledo.core.designsystem.IosSheet
+import com.marbledo.core.designsystem.IosTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,7 +74,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.marbledo.core.designsystem.LocalNumeralMode
-import com.marbledo.core.designsystem.MarbleTextStyles
 import com.marbledo.domain.model.CountdownTheme
 import com.marbledo.domain.model.CalendarDisplayMode
 import com.marbledo.domain.model.Task
@@ -92,9 +106,12 @@ fun CountdownFocusDialog(
     ) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Box(Modifier.fillMaxSize()) {
-                IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(18.dp)) {
-                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.countdown_close))
-                }
+                IosCircleButton(
+                    icon = Icons.Outlined.Close,
+                    contentDescription = stringResource(R.string.countdown_close),
+                    onClick = onDismiss,
+                    modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(MarbleSpacing.md),
+                )
                 Column(
                     modifier = Modifier.fillMaxWidth().align(Alignment.Center).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -102,7 +119,8 @@ fun CountdownFocusDialog(
                 ) {
                     Text(
                         task.title,
-                        style = MarbleTextStyles.screenTitle,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                     )
                     task.dueAtEpochMillis?.let { due ->
@@ -152,42 +170,41 @@ fun CountdownThemeGallerySheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val selected = CountdownTheme.from(selectedThemeId)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 22.dp)) {
-            Text(stringResource(R.string.countdown_gallery_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(
-                stringResource(R.string.countdown_gallery_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(10.dp))
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(CountdownTheme.entries, key = { it.id }) { theme ->
-                    Column(
+    IosSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        IosSheetHeader(
+            title = stringResource(R.string.countdown_gallery_title),
+            modifier = Modifier.padding(horizontal = MarbleSpacing.sm),
+            trailing = { IosTextButton(onClick = onDismiss) { Text(stringResource(R.string.countdown_done), fontWeight = FontWeight.SemiBold) } },
+        )
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = MarbleSpacing.lg, vertical = MarbleSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(MarbleSpacing.lg),
+        ) {
+            item { IosSectionFooter(stringResource(R.string.countdown_gallery_hint)) }
+            items(CountdownTheme.entries, key = { it.id }) { theme ->
+                IosGroup {
+                    IosCheckRow(
+                        title = countdownThemeLabel(theme),
+                        subtitle = countdownThemeCaption(theme),
+                        selected = theme == selected,
+                        onSelect = { onThemeSelected(theme.id) },
+                    )
+                    CountdownFace(
+                        previewTitle,
+                        previewDueAtEpochMillis,
+                        theme,
                         Modifier
                             .fillMaxWidth()
-                            .clip(MaterialTheme.shapes.large)
+                            .padding(horizontal = MarbleSpacing.md)
+                            .padding(bottom = MarbleSpacing.md)
+                            .clearAndSetSemantics { }
                             .clickable { onThemeSelected(theme.id) },
-                    ) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                countdownThemeLabel(theme),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = if (theme == selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (theme == selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            )
-                            Spacer(Modifier.weight(1f))
-                            if (theme == selected) {
-                                Text(stringResource(R.string.countdown_theme_active), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                        CountdownFace(previewTitle, previewDueAtEpochMillis, theme, Modifier.fillMaxWidth(), compact = true)
-                    }
+                        compact = true,
+                    )
                 }
             }
+            item { Spacer(Modifier.navigationBarsPadding()) }
         }
     }
 }
@@ -207,33 +224,50 @@ fun CountdownMiniCard(
     val theme = CountdownTheme.from(themeId)
     val units = rememberCountdownUnits(dueAtEpochMillis, includeSeconds = false)
     val numeralMode = LocalNumeralMode.current
-    Surface(
-        modifier = (
-            if (fillWidth) modifier.fillMaxWidth() else modifier.width(184.dp)
-            ).then(
-                if (onLongPress != null) {
-                    Modifier.combinedClickable(onClick = onClick, onLongClick = onLongPress, role = Role.Button)
-                } else {
-                    Modifier.clickable(onClick = onClick, role = Role.Button)
-                },
-            ),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 2.dp,
-    ) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(countdownThemeBrush(theme)))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Outlined.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
-                Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Text(
-                TextNormalizer.formatDigits(remainingShort(units), numeralMode),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+    val dayWord = stringResource(if (units.days == 1L) R.string.countdown_unit_day_one else R.string.countdown_unit_days_inline)
+    val remaining = TextNormalizer.formatDigits(remainingShort(units, dayWord), numeralMode)
+    val press = if (onLongPress != null) {
+        Modifier.combinedClickable(onClick = onClick, onLongClick = onLongPress, role = Role.Button)
+    } else {
+        Modifier.clickable(onClick = onClick, role = Role.Button)
+    }
+    if (fillWidth) {
+        // A cell of a grouped block: the theme's own colours on the tile, the time left at the end.
+        Row(
+            modifier.fillMaxWidth().then(press).heightIn(min = IosMetrics.rowHeight).padding(horizontal = IosMetrics.inset, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(IosMetrics.tileGap),
+        ) {
+            CountdownTile(theme)
+            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(remaining, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            IosChevron()
         }
+    } else {
+        Column(
+            modifier
+                .width(184.dp)
+                .clip(RoundedCornerShape(IosMetrics.groupRadius))
+                .background(MaterialTheme.colorScheme.surface)
+                .then(press)
+                .padding(IosMetrics.inset),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            CountdownTile(theme)
+            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(remaining, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** The icon tile of a countdown, painted with its theme's signature gradient. */
+@Composable
+private fun CountdownTile(theme: CountdownTheme) {
+    Box(
+        Modifier.size(IosMetrics.tile).clip(RoundedCornerShape(IosMetrics.tileRadius)).background(countdownThemeBrush(theme)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Outlined.Timer, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
     }
 }
 
@@ -281,91 +315,94 @@ fun CountdownCreateSheet(
         detectedMillis = null
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(stringResource(R.string.countdown_create_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(stringResource(R.string.countdown_create_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedTextField(
-                value = title,
-                onValueChange = { value ->
-                    title = value
-                    val due = SmartTaskParser.parseSchedule(value)?.dueAtEpochMillis
-                    val detected = due?.takeIf { it > System.currentTimeMillis() }
-                    if (detected != null) targetMillis = detected
-                    detectedMillis = detected
-                },
-                label = { Text(stringResource(R.string.countdown_title_field)) },
-                placeholder = { Text(stringResource(R.string.countdown_title_hint)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (detectedMillis != null && detectedMillis == targetMillis) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Outlined.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
-                    Text(
-                        stringResource(R.string.countdown_detected_hint, summary),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-            SchedulePickerField(
-                label = stringResource(R.string.countdown_date_field),
-                value = summary,
-                onClick = { showPicker = true },
-            )
-            if (!isFuture) {
-                Text(
-                    stringResource(R.string.countdown_past_error),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
+    fun create() = onCreate(
+        Task(
+            title = cleanTitle,
+            dueAtEpochMillis = targetMillis,
+            isAllDay = false,
+            priority = TaskPriority.NORMAL,
+            countdownEnabled = true,
+            countdownTheme = defaultThemeId,
+        ),
+    )
+
+    IosSheet(onDismissRequest = onDismiss, modifier = Modifier.imePadding(), sheetState = sheetState) {
+        IosSheetHeader(
+            title = stringResource(R.string.countdown_create_title),
+            modifier = Modifier.padding(horizontal = MarbleSpacing.sm),
+            leading = { IosTextButton(onClick = onDismiss) { Text(stringResource(R.string.countdown_cancel)) } },
+        )
+        IosSheetBody {
+            Column(verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
+                IosTextField(
+                    value = title,
+                    onValueChange = { value ->
+                        title = value
+                        val due = SmartTaskParser.parseSchedule(value)?.dueAtEpochMillis
+                        val detected = due?.takeIf { it > System.currentTimeMillis() }
+                        if (detected != null) targetMillis = detected
+                        detectedMillis = detected
+                    },
+                    label = { Text(stringResource(R.string.countdown_title_field)) },
+                    placeholder = { Text(stringResource(R.string.countdown_title_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                IosSectionFooter(
+                    if (detectedMillis != null && detectedMillis == targetMillis) {
+                        stringResource(R.string.countdown_detected_hint, summary)
+                    } else {
+                        stringResource(R.string.countdown_create_hint)
+                    },
                 )
             }
-            // "فردا همین زمان" and "ده روز بعد" are the two phrases people actually say; they sit at
-            // the head of the row, before the week, month and year jumps.
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                item { FilterChip(selected = false, onClick = { presetAt(ZonedDateTime.now(zone).plusHours(1)) }, label = { Text(stringResource(R.string.countdown_preset_hour)) }) }
-                item { FilterChip(selected = false, onClick = { presetAt(ZonedDateTime.now(zone).plusDays(1)) }, label = { Text(stringResource(R.string.countdown_preset_tomorrow_same_time)) }) }
-                item { FilterChip(selected = false, onClick = { presetAt(ZonedDateTime.now(zone).plusDays(10)) }, label = { Text(stringResource(R.string.countdown_preset_ten_days)) }) }
-                item { FilterChip(selected = false, onClick = { presetAt(ZonedDateTime.now(zone).plusWeeks(1)) }, label = { Text(stringResource(R.string.countdown_preset_week)) }) }
-                item { FilterChip(selected = false, onClick = { presetAt(ZonedDateTime.now(zone).plusMonths(1)) }, label = { Text(stringResource(R.string.countdown_preset_month)) }) }
-                item { FilterChip(selected = false, onClick = { presetAt(ZonedDateTime.now(zone).plusYears(1)) }, label = { Text(stringResource(R.string.countdown_preset_year)) }) }
-            }
-            Text(stringResource(R.string.countdown_calendar_display), style = MaterialTheme.typography.labelLarge)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(CalendarDisplayMode.entries) { mode ->
-                    FilterChip(
-                        selected = selectedCalendar == mode,
-                        onClick = {
-                            selectedCalendar = mode
-                            onCalendarDisplaySelected(mode)
-                        },
-                        label = { Text(countdownCalendarLabel(mode), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            Column(verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
+                SchedulePickerField(
+                    label = stringResource(R.string.countdown_date_field),
+                    value = summary,
+                    onClick = { showPicker = true },
+                )
+                if (!isFuture) {
+                    Text(
+                        stringResource(R.string.countdown_past_error),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = IosMetrics.inset),
                     )
                 }
+                // "فردا همین زمان" and "ده روز بعد" are the two phrases people actually say; they sit at
+                // the head of the row, before the week, month and year jumps.
+                val presets = listOf<Pair<Int, (ZonedDateTime) -> ZonedDateTime>>(
+                    R.string.countdown_preset_hour to { it.plusHours(1) },
+                    R.string.countdown_preset_tomorrow_same_time to { it.plusDays(1) },
+                    R.string.countdown_preset_ten_days to { it.plusDays(10) },
+                    R.string.countdown_preset_week to { it.plusWeeks(1) },
+                    R.string.countdown_preset_month to { it.plusMonths(1) },
+                    R.string.countdown_preset_year to { it.plusYears(1) },
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
+                    items(presets) { (label, jump) ->
+                        IosChip(selected = false, onClick = { presetAt(jump(ZonedDateTime.now(zone))) }, label = { Text(stringResource(label)) })
+                    }
+                }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(
-                    onClick = {
-                        onCreate(
-                            Task(
-                                title = cleanTitle,
-                                dueAtEpochMillis = targetMillis,
-                                isAllDay = false,
-                                priority = TaskPriority.NORMAL,
-                                countdownEnabled = true,
-                                countdownTheme = defaultThemeId,
-                            ),
-                        )
+            Column(verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
+                IosSectionHeader(stringResource(R.string.countdown_calendar_display))
+                IosSegmentedControl(
+                    options = CalendarDisplayMode.entries.map { countdownCalendarLabel(it) },
+                    selectedIndex = selectedCalendar.ordinal,
+                    onSelect = {
+                        selectedCalendar = CalendarDisplayMode.entries[it]
+                        onCalendarDisplaySelected(selectedCalendar)
                     },
-                    enabled = cleanTitle.isNotBlank() && isFuture,
-                    modifier = Modifier.weight(1f),
-                ) { Text(stringResource(R.string.countdown_create_action)) }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.countdown_cancel)) }
+                )
             }
+            IosButton(
+                text = stringResource(R.string.countdown_create_action),
+                onClick = ::create,
+                enabled = cleanTitle.isNotBlank() && isFuture,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 
@@ -425,11 +462,13 @@ internal fun countdownCalendarLabel(mode: CalendarDisplayMode): String = when (m
     CalendarDisplayMode.ISLAMIC_CIVIL -> stringResource(R.string.countdown_calendar_lunar)
 }
 
-internal fun remainingShort(units: CountdownUnits): String = when {
+internal fun remainingShort(units: CountdownUnits, dayWord: String): String = when {
     // Latin digits on purpose: callers localise with TextNormalizer, and a literal Persian zero
     // stayed Persian even when the user had chosen Latin numerals.
     units.isFinished -> "0"
-    units.days > 0 -> "${units.days} · ${units.hours.toString().padStart(2, '0')}:${units.minutes.toString().padStart(2, '0')}"
+    // The hours only matter on the last days; before that they are noise after the number of days.
+    units.days >= 3 -> "${units.days} $dayWord"
+    units.days > 0 -> "${units.days} $dayWord · ${units.hours.toString().padStart(2, '0')}:${units.minutes.toString().padStart(2, '0')}"
     else -> "${units.hours.toString().padStart(2, '0')}:${units.minutes.toString().padStart(2, '0')}:${units.seconds.toString().padStart(2, '0')}"
 }
 

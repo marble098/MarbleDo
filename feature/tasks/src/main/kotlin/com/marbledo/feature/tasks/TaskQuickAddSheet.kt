@@ -1,5 +1,18 @@
 package com.marbledo.feature.tasks
 
+import androidx.compose.foundation.layout.ColumnScope
+import com.marbledo.core.designsystem.IosSwitchRow
+import com.marbledo.core.designsystem.IosSegmentedControl
+import com.marbledo.core.designsystem.IosSectionFooter
+import com.marbledo.core.designsystem.IosSectionHeader
+import com.marbledo.core.designsystem.IosSheetHeader
+import com.marbledo.core.designsystem.IosButton
+import com.marbledo.core.designsystem.IosAlert
+import com.marbledo.core.designsystem.IosTextButton
+import com.marbledo.core.designsystem.IosMetrics
+import com.marbledo.core.designsystem.IosSeparator
+import com.marbledo.core.designsystem.IosColors
+import com.marbledo.core.designsystem.IosGroup
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -9,16 +22,9 @@ import android.speech.SpeechRecognizer
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,28 +32,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.marbledo.core.designsystem.IosChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.marbledo.core.designsystem.IosSheet
+import com.marbledo.core.designsystem.IosTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,19 +55,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.marbledo.core.designsystem.LocalNumeralMode
 import com.marbledo.core.designsystem.MarbleSpacing
-import com.marbledo.core.designsystem.MarbleTextStyles
 import com.marbledo.domain.model.CalendarDisplayMode
 import com.marbledo.domain.model.Task
 import com.marbledo.domain.model.TaskPriority
@@ -332,12 +326,21 @@ fun TaskQuickAddSheet(
     }
     val hasTextSchedule = textSchedule.date != null || textSchedule.time != null
 
-    ModalBottomSheet(
+    IosSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         modifier = modifier.imePadding(),
-        dragHandle = { androidx.compose.material3.BottomSheetDefaults.DragHandle() },
     ) {
+        IosSheetHeader(
+            title = stringResource(R.string.tasks_quick_add_title),
+            modifier = Modifier.padding(horizontal = MarbleSpacing.sm),
+            leading = { IosTextButton(onClick = onDismiss) { Text(stringResource(R.string.tasks_cancel)) } },
+            trailing = {
+                IconButton(onClick = { showVoiceGuide = true }) {
+                    Icon(Icons.Outlined.Mic, contentDescription = stringResource(R.string.tasks_voice_input), tint = MaterialTheme.colorScheme.primary)
+                }
+            },
+        )
         // Scrollable form + pinned action bar. The submit button used to sit at the very end of a
         // long scroll, so it was both hard to find and — while disabled — almost invisible against
         // the sheet (docs/UI_REFRESH.md, V-9).
@@ -346,181 +349,96 @@ fun TaskQuickAddSheet(
                 .fillMaxWidth()
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = MarbleSpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(MarbleSpacing.md),
+                .padding(horizontal = MarbleSpacing.lg)
+                .padding(top = MarbleSpacing.sm, bottom = MarbleSpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(IosMetrics.groupGap),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xxs)) {
-                    Text(stringResource(R.string.tasks_quick_add_title), style = MarbleTextStyles.screenTitle)
-                    Text(
-                        stringResource(R.string.tasks_quick_add_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                IconButton(onClick = { showVoiceGuide = true }) {
-                    Icon(Icons.Outlined.Mic, contentDescription = stringResource(R.string.tasks_voice_input), tint = MaterialTheme.colorScheme.primary)
-                }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.tasks_cancel))
-                }
-            }
-
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-                placeholder = { Text(stringResource(R.string.tasks_quick_add_hint), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                trailingIcon = {
-                    if (input.isNotBlank()) {
-                        IconButton(onClick = { input = "" }) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.tasks_clear_input)) }
-                    }
-                },
-                singleLine = true,
-                shape = MaterialTheme.shapes.large,
-            )
-
-            if (hasTextSchedule && scheduleMode == SCHEDULE_AUTO) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.xs)) {
-                    Icon(Icons.Outlined.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                    // The hint used to say "a date was read"; it now says which one, so the user sees
-                    // "ده روز بعد" turn into an actual date while typing.
-                    Text(
-                        stringResource(R.string.tasks_parsed_hint_format, scheduleText),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
+                IosTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                    placeholder = { Text(stringResource(R.string.tasks_quick_add_hint), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    trailingIcon = {
+                        if (input.isNotBlank()) {
+                            IconButton(onClick = { input = "" }) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.tasks_clear_input)) }
+                        }
+                    },
+                    singleLine = true,
+                )
+                // The hint used to say "a date was read"; it now says which one, so the user sees
+                // "ده روز بعد" turn into an actual date while typing.
+                val readFromText = hasTextSchedule && scheduleMode == SCHEDULE_AUTO
+                IosSectionFooter(
+                    if (readFromText) stringResource(R.string.tasks_parsed_hint_format, scheduleText) else stringResource(R.string.tasks_quick_add_subtitle),
+                )
             }
 
             // ---- when: the primary decision of this sheet --------------------------------
-            SheetSectionLabel(stringResource(R.string.tasks_when))
-            SchedulePickerField(
-                label = stringResource(R.string.tasks_schedule_field),
-                value = scheduleText,
-                onClick = { showPicker = true },
-            )
-            ScheduleQuickChips(
-                schedule = schedule,
-                zone = zone,
-                numeralMode = numeralMode,
-                onPickDate = { pickDate(it) },
-                onPickTime = { pickTime(it) },
-                onClear = { clearSchedule() },
-                onPickTomorrowSameTime = {
-                    applySchedule(LocalDate.now(zone).plusDays(1), LocalTime.now(zone).withSecond(0).withNano(0))
-                },
-            )
+            SheetSection(stringResource(R.string.tasks_when)) {
+                SchedulePickerField(
+                    label = stringResource(R.string.tasks_schedule_field),
+                    value = scheduleText,
+                    onClick = { showPicker = true },
+                )
+                ScheduleQuickChips(
+                    schedule = schedule,
+                    zone = zone,
+                    numeralMode = numeralMode,
+                    onPickDate = { pickDate(it) },
+                    onPickTime = { pickTime(it) },
+                    onClear = { clearSchedule() },
+                    onPickTomorrowSameTime = {
+                        applySchedule(LocalDate.now(zone).plusDays(1), LocalTime.now(zone).withSecond(0).withNano(0))
+                    },
+                )
+            }
 
             // ---- priority -----------------------------------------------------------------
-            SheetSectionLabel(stringResource(R.string.tasks_priority))
-            Row(horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.xs)) {
-                TaskPriority.entries.forEach { option ->
-                    FilterChip(
-                        selected = priority == option,
-                        onClick = { priority = option },
-                        label = { Text(priorityLabel(option)) },
-                    )
-                }
+            SheetSection(stringResource(R.string.tasks_priority)) {
+                IosSegmentedControl(
+                    options = TaskPriority.entries.map { priorityLabel(it) },
+                    selectedIndex = priority.ordinal,
+                    onSelect = { priority = TaskPriority.entries[it] },
+                )
             }
 
             // ---- category -----------------------------------------------------------------
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SheetSectionLabel(stringResource(R.string.tasks_category), Modifier.weight(1f))
-                TextButton(onClick = { categoryDraft = ""; showCategoryDialog = true }) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(MarbleSpacing.xs))
-                    Text(stringResource(R.string.tasks_create_category))
-                }
-            }
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.xs),
-                contentPadding = PaddingValues(start = MarbleSpacing.xxs, end = MarbleSpacing.md),
-            ) {
-                item {
-                    FilterChip(
-                        selected = category.isBlank(),
-                        onClick = { category = "" },
-                        label = { Text(stringResource(R.string.tasks_category_none)) },
-                    )
-                }
-                items(availableCategories) { name ->
-                    FilterChip(selected = category == name, onClick = { category = name }, label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) })
-                }
-            }
-
-            // ---- countdown: one plain row, no card inside the sheet -------------------------
-            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                Column(Modifier.weight(1f).padding(horizontal = MarbleSpacing.md), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xxs)) {
-                    Text(stringResource(R.string.tasks_countdown_toggle_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        if (resolvedDue == null) stringResource(R.string.tasks_countdown_needs_date) else stringResource(R.string.tasks_countdown_toggle_body),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = countdownEnabled && resolvedDue != null,
-                    enabled = resolvedDue != null,
-                    onCheckedChange = { countdownEnabled = it },
+            SheetSection(stringResource(R.string.tasks_category)) {
+                CategoryChips(
+                    categories = availableCategories,
+                    selected = category,
+                    onSelect = { category = it },
+                    onCreate = { categoryDraft = ""; showCategoryDialog = true },
                 )
             }
-            if (countdownEnabled && resolvedDue != null) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
-                    Text(stringResource(R.string.tasks_countdown_theme, countdownThemeLabel(themeId)), style = MaterialTheme.typography.labelMedium)
-                }
-                countdownThemePicker(themeId) { selected -> themeId = selected }
-            }
-            Spacer(Modifier.height(MarbleSpacing.xs))
+
+            // ---- countdown ----------------------------------------------------------------
+            CountdownBlock(
+                enabled = countdownEnabled,
+                hasDate = resolvedDue != null,
+                onEnabledChange = { countdownEnabled = it },
+                themeLabel = countdownThemeLabel(themeId),
+                themePicker = { countdownThemePicker(themeId) { selected -> themeId = selected } },
+            )
         }
 
         // Pinned action bar: full-width primary action, always visible, with a real disabled
         // container and a hint that explains why it is disabled.
-        Surface(
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 3.dp,
-            shadowElevation = 8.dp,
-            modifier = Modifier.fillMaxWidth(),
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = MarbleSpacing.lg, vertical = MarbleSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
         ) {
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = MarbleSpacing.lg, vertical = MarbleSpacing.md),
-                verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xs),
-            ) {
-                if (titleDraft.isBlank()) {
-                    Text(
-                        stringResource(R.string.tasks_submit_hint),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-                ) {
-                    Button(
-                        onClick = { submit() },
-                        modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                        enabled = titleDraft.isNotBlank(),
-                        shape = MaterialTheme.shapes.large,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                    ) {
-                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(MarbleSpacing.sm))
-                        Text(stringResource(R.string.tasks_add))
-                    }
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.tasks_cancel)) }
-                }
+            if (titleDraft.isBlank()) {
+                IosSectionFooter(stringResource(R.string.tasks_submit_hint))
             }
+            IosButton(
+                text = stringResource(R.string.tasks_add),
+                icon = Icons.Outlined.Add,
+                onClick = { submit() },
+                enabled = titleDraft.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 
@@ -548,33 +466,23 @@ fun TaskQuickAddSheet(
     }
 
     if (showCategoryDialog) {
-        AlertDialog(
-            onDismissRequest = { showCategoryDialog = false },
-            title = { Text(stringResource(R.string.tasks_create_category)) },
-            text = {
-                OutlinedTextField(
-                    value = categoryDraft,
-                    onValueChange = { categoryDraft = it },
-                    label = { Text(stringResource(R.string.tasks_category_name)) },
-                    singleLine = true,
-                )
+        CategoryNameAlert(
+            draft = categoryDraft,
+            onDraftChange = { categoryDraft = it },
+            onSave = {
+                val name = categoryDraft.trim()
+                if (name.isNotBlank()) {
+                    category = name
+                    if (availableCategories.none { TextNormalizer.searchKey(it) == TextNormalizer.searchKey(name) }) onAddCategory(name)
+                }
+                showCategoryDialog = false
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    val name = categoryDraft.trim()
-                    if (name.isNotBlank()) {
-                        category = name
-                        if (availableCategories.none { TextNormalizer.searchKey(it) == TextNormalizer.searchKey(name) }) onAddCategory(name)
-                    }
-                    showCategoryDialog = false
-                }) { Text(stringResource(R.string.tasks_save)) }
-            },
-            dismissButton = { TextButton(onClick = { showCategoryDialog = false }) { Text(stringResource(R.string.tasks_cancel)) } },
+            onDismiss = { showCategoryDialog = false },
         )
     }
 
     if (showVoiceGuide) {
-        AlertDialog(
+        IosAlert(
             onDismissRequest = { showVoiceGuide = false },
             title = { Text(stringResource(R.string.tasks_voice_guide_title)) },
             text = {
@@ -585,24 +493,24 @@ fun TaskQuickAddSheet(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                IosTextButton(onClick = {
                     showVoiceGuide = false
                     if (SpeechRecognizer.isRecognitionAvailable(context)) microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
                     else Toast.makeText(context, R.string.tasks_speech_unavailable, Toast.LENGTH_SHORT).show()
                 }) { Text(stringResource(R.string.tasks_voice_start)) }
             },
-            dismissButton = { TextButton(onClick = { showVoiceGuide = false }) { Text(stringResource(R.string.tasks_cancel)) } },
+            dismissButton = { IosTextButton(onClick = { showVoiceGuide = false }) { Text(stringResource(R.string.tasks_cancel)) } },
         )
     }
 
     voiceStep?.let { step ->
         val stepNumber = VoiceStep.entries.indexOf(step) + 1
-        AlertDialog(
+        IosAlert(
             onDismissRequest = { resetVoiceDraft() },
             title = { Text(stringResource(R.string.tasks_voice_progress_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.tasks_voice_step_count, stepNumber, VoiceStep.entries.size))
+                    Text(TextNormalizer.formatDigits(stringResource(R.string.tasks_voice_step_count, stepNumber, VoiceStep.entries.size), numeralMode))
                     Text(promptFor(step), style = MaterialTheme.typography.titleSmall)
                     Text(
                         stringResource(R.string.tasks_voice_current_category, voiceCategory.ifBlank { noCategoryLabel }),
@@ -613,23 +521,21 @@ fun TaskQuickAddSheet(
                     if (voiceTime.isNotBlank()) Text(stringResource(R.string.tasks_voice_current_time, voiceTime), style = MaterialTheme.typography.bodySmall)
                 }
             },
-            confirmButton = { TextButton(onClick = { startVoiceRecognition(step) }) { Text(stringResource(R.string.tasks_voice_repeat)) } },
+            confirmButton = { IosTextButton(onClick = { startVoiceRecognition(step) }) { Text(stringResource(R.string.tasks_voice_repeat)) } },
             dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        when (step) {
-                            VoiceStep.CATEGORY -> { voiceCategory = ""; startVoiceRecognition(VoiceStep.TITLE) }
-                            VoiceStep.TITLE -> {
-                                Toast.makeText(context, R.string.tasks_voice_title_required, Toast.LENGTH_SHORT).show()
-                                resetVoiceDraft()
-                            }
-                            VoiceStep.DATE -> { voiceDate = ""; startVoiceRecognition(VoiceStep.TIME) }
-                            VoiceStep.TIME -> { voiceTime = ""; startVoiceRecognition(VoiceStep.PRIORITY) }
-                            VoiceStep.PRIORITY -> finishVoiceTask(null)
+                IosTextButton(onClick = {
+                    when (step) {
+                        VoiceStep.CATEGORY -> { voiceCategory = ""; startVoiceRecognition(VoiceStep.TITLE) }
+                        VoiceStep.TITLE -> {
+                            Toast.makeText(context, R.string.tasks_voice_title_required, Toast.LENGTH_SHORT).show()
+                            resetVoiceDraft()
                         }
-                    }) { Text(stringResource(R.string.tasks_voice_skip)) }
-                    TextButton(onClick = { resetVoiceDraft() }) { Text(stringResource(R.string.tasks_cancel)) }
-                }
+                        VoiceStep.DATE -> { voiceDate = ""; startVoiceRecognition(VoiceStep.TIME) }
+                        VoiceStep.TIME -> { voiceTime = ""; startVoiceRecognition(VoiceStep.PRIORITY) }
+                        VoiceStep.PRIORITY -> finishVoiceTask(null)
+                    }
+                }) { Text(stringResource(R.string.tasks_voice_skip)) }
+                IosTextButton(onClick = { resetVoiceDraft() }) { Text(stringResource(R.string.tasks_cancel)) }
             },
         )
     }
@@ -655,20 +561,90 @@ private fun priorityFromVoice(value: String): TaskPriority {
     }
 }
 
-/**
- * A small label with a hairline above it. These labels carry the sheet's hierarchy now that the
- * four decisions ("when", "priority", "category", "countdown") are no longer wrapped in their own
- * nested cards.
- */
+/** A labelled part of a task sheet whose controls bring their own surface. */
 @Composable
-private fun SheetSectionLabel(text: String, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
-        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
-        Text(
-            text,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+internal fun SheetSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
+        IosSectionHeader(title)
+        content()
     }
+}
+
+/** The user's categories as chips, with "none" first and "new" last. */
+@Composable
+internal fun CategoryChips(categories: List<String>, selected: String, onSelect: (String) -> Unit, onCreate: () -> Unit) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
+        item {
+            IosChip(
+                selected = selected.isBlank(),
+                onClick = { onSelect("") },
+                label = { Text(stringResource(R.string.tasks_category_none)) },
+            )
+        }
+        items(categories) { name ->
+            IosChip(selected = selected == name, onClick = { onSelect(name) }, label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) })
+        }
+        item {
+            IosChip(
+                selected = false,
+                onClick = onCreate,
+                leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                label = { Text(stringResource(R.string.tasks_create_category)) },
+            )
+        }
+    }
+}
+
+/** The live-countdown switch, and the look it will have once it is on. */
+@Composable
+internal fun CountdownBlock(
+    enabled: Boolean,
+    hasDate: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+    themeLabel: String,
+    themePicker: @Composable () -> Unit,
+) {
+    IosGroup(
+        footer = stringResource(if (hasDate) R.string.tasks_countdown_toggle_body else R.string.tasks_countdown_needs_date),
+    ) {
+        IosSwitchRow(
+            title = stringResource(R.string.tasks_countdown_toggle_title),
+            checked = enabled && hasDate,
+            enabled = hasDate,
+            onCheckedChange = onEnabledChange,
+            icon = Icons.Outlined.Timer,
+            iconColor = IosColors.Orange,
+        )
+        if (enabled && hasDate) {
+            IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+            Column(Modifier.padding(IosMetrics.inset), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
+                Text(
+                    stringResource(R.string.tasks_countdown_theme, themeLabel),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                themePicker()
+            }
+        }
+    }
+}
+
+/** Asks for the name of a new category. */
+@Composable
+internal fun CategoryNameAlert(draft: String, onDraftChange: (String) -> Unit, onSave: () -> Unit, onDismiss: () -> Unit) {
+    IosAlert(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.tasks_create_category)) },
+        text = {
+            IosTextField(
+                value = draft,
+                onValueChange = onDraftChange,
+                label = { Text(stringResource(R.string.tasks_category_name)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = { IosTextButton(onClick = onSave, enabled = draft.isNotBlank()) { Text(stringResource(R.string.tasks_save)) } },
+        dismissButton = { IosTextButton(onClick = onDismiss) { Text(stringResource(R.string.tasks_cancel)) } },
+    )
 }

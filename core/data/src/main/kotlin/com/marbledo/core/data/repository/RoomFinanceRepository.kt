@@ -9,6 +9,7 @@ import com.marbledo.domain.model.Debt
 import com.marbledo.domain.repository.FinanceRepository
 import com.marbledo.domain.repository.FinanceSnapshot
 import com.marbledo.domain.util.FinanceAmountParser
+import com.marbledo.domain.util.FinancePayments
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
@@ -33,43 +34,34 @@ class RoomFinanceRepository(
         checks = checkDao.snapshot().map { it.toDomain() },
     )
 
-    override suspend fun saveDebt(debt: Debt): Long {
-        val now = System.currentTimeMillis()
-        val (tomanAmount, tomanCurrency) = taman(debt.amount, debt.currency)
-        return debtDao.insert(
-            DebtEntity(
-                id = debt.id,
-                title = debt.title.trim(),
-                amount = tomanAmount,
-                currency = tomanCurrency.trim().uppercase(),
-                dueAtEpochMillis = debt.dueAtEpochMillis,
-                isPaid = debt.isPaid,
-                creditor = debt.creditor.trim(),
-                description = debt.description.trim(),
-                createdAtEpochMillis = debt.createdAtEpochMillis,
-                updatedAtEpochMillis = now,
-            ),
-        )
+    /**
+     * The update time of a settled record is the day it was settled, which is what "settled this
+     * month" counts. Correcting a typo in an old record must not move it into this month.
+     */
+    override suspend fun saveDebt(debt: Debt): Long = database.withTransaction {
+        val before = debtDao.getById(debt.id)
+        val savedAt = before?.updatedAtEpochMillis?.takeIf { before.isPaid && debt.isPaid } ?: System.currentTimeMillis()
+        debtDao.insert(debt.copy(updatedAtEpochMillis = savedAt).toEntity())
     }
 
-    override suspend fun saveCheck(check: Check): Long {
-        val now = System.currentTimeMillis()
-        val (tomanAmount, tomanCurrency) = taman(check.amount, check.currency)
-        return checkDao.insert(
-            CheckEntity(
-                id = check.id,
-                title = check.title.trim(),
-                amount = tomanAmount,
-                currency = tomanCurrency.trim().uppercase(),
-                dueAtEpochMillis = check.dueAtEpochMillis,
-                isCleared = check.isCleared,
-                bankName = check.bankName.trim(),
-                accountNumber = check.accountNumber.trim(),
-                description = check.description.trim(),
-                createdAtEpochMillis = check.createdAtEpochMillis,
-                updatedAtEpochMillis = now,
-            ),
-        )
+    override suspend fun saveNewDebts(debts: List<Debt>): List<Long> =
+        debtDao.insertNewDebts(debts.map { it.copy(id = 0).toEntity() })
+
+    override suspend fun saveCheck(check: Check): Long = database.withTransaction {
+        val before = checkDao.getById(check.id)
+        val savedAt = before?.updatedAtEpochMillis?.takeIf { before.isCleared && check.isCleared } ?: System.currentTimeMillis()
+        checkDao.insert(check.copy(updatedAtEpochMillis = savedAt).toEntity())
+    }
+
+    override suspend fun recordDebtPayment(id: Long, amount: Double) {
+        if (!amount.isFinite() || amount <= 0.0) return
+        database.withTransaction {
+            val debt = debtDao.getById(id)?.toDomain() ?: return@withTransaction
+            if (debt.isPaid) return@withTransaction
+            val paid = FinancePayments.add(debt, amount)
+            // The stored row may still be in Rial; saving the folded record keeps both amounts in one unit.
+            debtDao.insert(paid.copy(updatedAtEpochMillis = System.currentTimeMillis()).toEntity())
+        }
     }
 
     override suspend fun setDebtPaid(id: Long, paid: Boolean) {
@@ -91,6 +83,7 @@ class RoomFinanceRepository(
 
     private fun Debt.toEntity(): DebtEntity {
         val (tomanAmount, tomanCurrency) = taman(amount, currency)
+        val (tomanPaid, _) = taman(paidAmount, currency)
         return DebtEntity(
         id = id,
         title = title.trim(),
@@ -102,6 +95,8 @@ class RoomFinanceRepository(
         description = description.trim(),
         createdAtEpochMillis = createdAtEpochMillis,
         updatedAtEpochMillis = updatedAtEpochMillis,
+        isReceivable = isReceivable,
+        paidAmount = tomanPaid,
         )
     }
 
@@ -119,6 +114,7 @@ class RoomFinanceRepository(
         description = description.trim(),
         createdAtEpochMillis = createdAtEpochMillis,
         updatedAtEpochMillis = updatedAtEpochMillis,
+        isReceivable = isReceivable,
         )
     }
 
@@ -133,6 +129,7 @@ class RoomFinanceRepository(
 
     private fun DebtEntity.toDomain(): Debt {
         val (tomanAmount, tomanCurrency) = taman(amount, currency)
+        val (tomanPaid, _) = taman(paidAmount, currency)
         return Debt(
         id = id,
         title = title,
@@ -144,6 +141,8 @@ class RoomFinanceRepository(
         description = description,
         createdAtEpochMillis = createdAtEpochMillis,
         updatedAtEpochMillis = updatedAtEpochMillis,
+        isReceivable = isReceivable,
+        paidAmount = tomanPaid,
         )
     }
 
@@ -161,6 +160,7 @@ class RoomFinanceRepository(
         description = description,
         createdAtEpochMillis = createdAtEpochMillis,
         updatedAtEpochMillis = updatedAtEpochMillis,
+        isReceivable = isReceivable,
         )
     }
 }

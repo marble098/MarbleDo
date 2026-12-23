@@ -28,7 +28,11 @@ interface DebtDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertNewDebts(debts: List<DebtEntity>): List<Long>
 
-    @Query("UPDATE debts SET isPaid = :paid, updatedAtEpochMillis = :updatedAt WHERE id = :id")
+    /** Reopening a debt that was paid to the end starts it over: an open record with nothing left to pay is a contradiction. */
+    @Query(
+        "UPDATE debts SET isPaid = :paid, updatedAtEpochMillis = :updatedAt, " +
+            "paidAmount = CASE WHEN :paid = 0 AND paidAmount >= amount THEN 0 ELSE paidAmount END WHERE id = :id",
+    )
     suspend fun setPaid(id: Long, paid: Boolean, updatedAt: Long): Int
 
     @Query("DELETE FROM debts WHERE id = :id")

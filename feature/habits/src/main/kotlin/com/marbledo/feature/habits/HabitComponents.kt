@@ -1,5 +1,17 @@
 package com.marbledo.feature.habits
 
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.foundation.layout.heightIn
+import com.marbledo.core.designsystem.iosFill
+import com.marbledo.core.designsystem.IosStepper
+import com.marbledo.core.designsystem.IosProgressBar
+import com.marbledo.core.designsystem.IosSectionFooter
+import com.marbledo.core.designsystem.IosMetrics
+import com.marbledo.core.designsystem.IosExpandChevron
+import com.marbledo.core.designsystem.IosColors
+import com.marbledo.core.designsystem.IosGroup
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -33,14 +45,9 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -102,6 +109,11 @@ fun habitBackgroundBrush(palette: HabitPalette): Brush =
 @Composable
 fun habitNumber(value: Int, numeralMode: NumeralMode): String =
     TextNormalizer.formatDigits(value.toString(), numeralMode)
+
+/** `۳۳٪` in Persian, `33%` in English. */
+@Composable
+fun habitPercent(value: Int, numeralMode: NumeralMode): String =
+    stringResource(R.string.habit_percent, habitNumber(value, numeralMode))
 
 /**
  * The ring that carries every "how am I doing" number: today's completion, the 30-day rate or a
@@ -217,12 +229,11 @@ fun HabitWeekStrip(
                     weekdayShortLabel(day.date.dayOfWeek.value, languageTag),
                     style = MaterialTheme.typography.labelSmall,
                     color = palette.muted,
-                    fontSize = 10.sp,
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
                 Box(
                     modifier = Modifier
-                        .size(26.dp)
+                        .size(30.dp)
                         .clip(CircleShape)
                         .then(if (isToday) Modifier.border(1.5.dp, palette.accent, CircleShape) else Modifier)
                         .background(heatColorFor(day, palette)),
@@ -251,20 +262,14 @@ fun HabitStatTile(
     modifier: Modifier = Modifier,
     emphasize: Boolean = false,
 ) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        color = if (emphasize) palette.accentSoft else palette.track.copy(alpha = 0.45f),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Text(
-                value,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = if (emphasize) palette.accent else palette.onCard,
-            )
-            Text(label, style = MaterialTheme.typography.labelSmall, color = palette.muted)
-        }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Text(
+            value,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = if (emphasize) palette.accent else palette.onCard,
+        )
+        Text(label, style = MaterialTheme.typography.bodySmall, color = palette.muted)
     }
 }
 
@@ -309,32 +314,11 @@ fun HabitMilestoneRail(
                 Text(
                     if (reached) stringResource(R.string.habit_milestone_reached) else "",
                     style = MaterialTheme.typography.labelSmall,
-                    fontSize = 9.sp,
                     color = palette.muted,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-    }
-}
-
-@Composable
-fun HabitInsightRow(text: String, palette: HabitPalette, modifier: Modifier = Modifier) {
-    Row(modifier = modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-        Box(
-            modifier = Modifier
-                .padding(top = 6.dp)
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(palette.accent),
-        )
-        Spacer(Modifier.width(10.dp))
-        Text(
-            text,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium,
-            color = palette.onCard,
-        )
     }
 }
 
@@ -403,13 +387,13 @@ fun HabitThemeSwatch(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val palette = habitPalette(theme, dark)
+    val palette = habitPagePalette(theme, dark)
     Column(
         modifier = modifier
             .width(92.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .then(if (selected) Modifier.border(2.dp, palette.accent, RoundedCornerShape(18.dp)) else Modifier)
+            .clip(RoundedCornerShape(IosMetrics.groupRadius))
             .background(palette.card)
+            .then(if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(IosMetrics.groupRadius)) else Modifier)
             // A look is one of a set, so it is a radio option, not a bare button; TalkBack has to
             // say which one is already selected (docs/UI_COUNCIL_REVIEW.md, S-5).
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
@@ -440,7 +424,7 @@ fun HabitThemeSwatch(
             habitThemeLabel(theme),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) palette.accent else palette.onCard,
+            color = palette.onCard,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -448,8 +432,8 @@ fun HabitThemeSwatch(
 }
 
 /**
- * One drawer of the cabinet. The front carries the label and the day's tally; tapping it slides
- * the drawer open onto the habit folders inside, exactly like a file drawer.
+ * One drawer of the cabinet: a section header with the day's tally that folds the block of habits
+ * under it. What the drawer is for, and how it is sorted, is the footer under the block.
  */
 @Composable
 fun HabitDrawer(
@@ -468,84 +452,44 @@ fun HabitDrawer(
     // Read in the composable scope, where stringResource is available; the semantics lambda below
     // is not a composable context.
     val drawerStateLabel = stringResource(if (expanded) R.string.habit_drawer_close else R.string.habit_drawer_open)
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = palette.card,
-        shadowElevation = 3.dp,
-    ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    // The drawer is a disclosure, so the header says so and tells the service
-                    // whether it is open — a coloured chevron alone said nothing (D-4).
-                    .clickable(onClick = onToggle, role = Role.Button)
-                    .semantics { stateDescription = drawerStateLabel },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(palette.accentSoft),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(icon, contentDescription = null, tint = palette.accent, modifier = Modifier.size(22.dp))
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = palette.onCard,
-                    )
-                    Text(hint, style = MaterialTheme.typography.labelSmall, color = palette.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (caption != null) {
-                        Text(
-                            caption,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.accent,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                Surface(shape = CircleShape, color = palette.accentSoft) {
-                    Text(
-                        badge,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = palette.accent,
-                    )
-                }
-                Icon(
-                    if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                    contentDescription = if (expanded) stringResource(R.string.habit_drawer_close) else stringResource(R.string.habit_drawer_open),
-                    tint = palette.muted,
-                    modifier = Modifier.padding(start = 4.dp).size(22.dp),
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.medium)
+                // The drawer is a disclosure, so the header says so and tells the service
+                // whether it is open — a coloured chevron alone said nothing (D-4).
+                .clickable(onClick = onToggle, role = Role.Button)
+                .semantics { stateDescription = drawerStateLabel }
+                .heightIn(min = 48.dp)
+                .padding(horizontal = IosMetrics.inset),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(icon, contentDescription = null, tint = palette.muted, modifier = Modifier.size(18.dp))
+            Text(title, style = MaterialTheme.typography.titleSmall, color = palette.muted, modifier = Modifier.weight(1f))
+            Text(badge, style = MaterialTheme.typography.bodySmall, color = palette.muted)
+            IosExpandChevron(expanded)
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            // Effects and spatial movement come from the theme's motion scheme, so the drawer
+            // opens with the same timing as every other surface in the app (principle 6).
+            enter = if (reduceMotion) EnterTransition.None else {
+                fadeIn(MarbleMotion.effects()) + expandVertically(MarbleMotion.spatial())
+            },
+            exit = if (reduceMotion) ExitTransition.None else {
+                fadeOut(MarbleMotion.effects()) + shrinkVertically(MarbleMotion.spatial())
+            },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                IosGroup { content() }
+                IosSectionFooter(
+                    listOfNotNull(
+                        hint,
+                        caption,
+                    ).joinToString(" "),
                 )
-            }
-            AnimatedVisibility(
-                visible = expanded,
-                // Effects and spatial movement come from the theme's motion scheme, so the drawer
-                // opens with the same timing as every other surface in the app (principle 6).
-                enter = if (reduceMotion) EnterTransition.None else {
-                    fadeIn(MarbleMotion.effects()) + expandVertically(MarbleMotion.spatial())
-                },
-                exit = if (reduceMotion) ExitTransition.None else {
-                    fadeOut(MarbleMotion.effects()) + shrinkVertically(MarbleMotion.spatial())
-                },
-            ) {
-                Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                    HabitRowDivider(palette)
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        content()
-                    }
-                }
             }
         }
     }
@@ -570,37 +514,26 @@ fun HabitFolderRow(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
             // The whole folder opens the habit; TalkBack has to call it a button (D-4).
             .clickable(onClick = onOpen, role = Role.Button)
-            .padding(horizontal = 6.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp),
+            .padding(horizontal = IosMetrics.inset, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(palette.accentSoft),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(habit.icon, fontSize = 20.sp)
-            }
-            Spacer(Modifier.width(11.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            HabitTile(habit.icon, palette)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
                     habit.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = palette.onCard,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     habitMetaLine(habit, stats, numeralMode),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.bodySmall,
                     color = palette.muted,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -614,42 +547,22 @@ fun HabitFolderRow(
             )
         }
         if (habit.tracking == HabitTracking.COUNT && habit.kind == HabitKind.BUILD) {
-            HabitProgressBar(
+            IosProgressBar(
                 progress = (stats.todayValue.toFloat() / habit.dailyTarget.toFloat()).coerceIn(0f, 1f),
-                palette = palette,
+                color = palette.accent,
             )
         }
     }
 }
 
-/** Hairline between habit folders inside a drawer. */
+/** A habit's symbol on the rounded square every row icon in the app sits on. */
 @Composable
-fun HabitRowDivider(palette: HabitPalette, modifier: Modifier = Modifier) {
+fun HabitTile(symbol: String, palette: HabitPalette, modifier: Modifier = Modifier, size: Dp = 36.dp) {
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp)
-            .height(1.dp)
-            .background(palette.track.copy(alpha = 0.7f)),
-    )
-}
-
-@Composable
-private fun HabitProgressBar(progress: Float, palette: HabitPalette, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(6.dp)
-            .clip(RoundedCornerShape(3.dp))
-            .background(palette.track),
+        modifier = modifier.size(size).clip(RoundedCornerShape(size * 0.27f)).background(palette.accentSoft),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(progress.coerceIn(0f, 1f))
-                .height(6.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(palette.accent),
-        )
+        Text(symbol, fontSize = (size.value * 0.5f).sp)
     }
 }
 
@@ -668,8 +581,8 @@ private fun HabitDayControl(
             Box(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(if (slipped) palette.track else palette.accentSoft)
+                    .clip(CircleShape)
+                    .background(if (slipped) MaterialTheme.colorScheme.errorContainer else iosFill())
                     // "Slipped" is a state, not an action, so the pill reports it as one
                     // (docs/UI_COUNCIL_REVIEW.md, D-4).
                     .toggleable(value = slipped, role = Role.Checkbox) { onToggleDone() }
@@ -679,74 +592,49 @@ private fun HabitDayControl(
                 Text(
                     if (slipped) stringResource(R.string.habit_slip_today) else stringResource(R.string.habit_clean_today),
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = if (slipped) palette.onCard else palette.accent,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (slipped) MaterialTheme.colorScheme.onErrorContainer else palette.onCard,
                     textAlign = TextAlign.Center,
                 )
             }
         }
         HabitKind.BUILD -> if (habit.tracking == HabitTracking.COUNT) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                RoundIconButton(Icons.Outlined.Remove, stringResource(R.string.habit_decrease), palette) { onAdjust(-1) }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                IosStepper(
+                    value = stats.todayValue,
+                    onValueChange = { onAdjust(it - stats.todayValue) },
+                    range = 0..Int.MAX_VALUE,
+                    decreaseLabel = stringResource(R.string.habit_decrease),
+                    increaseLabel = stringResource(R.string.habit_increase),
+                )
                 Text(
                     stringResource(
                         R.string.habit_target_progress,
                         habitNumber(stats.todayValue, numeralMode),
                         habitNumber(habit.dailyTarget, numeralMode),
                     ),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.onCard,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.muted,
+                    modifier = Modifier.padding(top = 2.dp),
                 )
-                RoundIconButton(Icons.Outlined.Add, stringResource(R.string.habit_increase), palette) { onAdjust(1) }
             }
         } else {
             Box(
                 modifier = Modifier
                     // 48dp target: 46dp was one of the smallest touch targets left in the app
                     // (docs/UI_COUNCIL_REVIEW.md, D-1).
-                    .minimumInteractiveComponentSize()
+                    .size(48.dp)
                     .clip(CircleShape)
-                    .then(if (!stats.todayDone) Modifier.border(1.5.dp, palette.track, CircleShape) else Modifier)
-                    .background(if (stats.todayDone) palette.accent else palette.track.copy(alpha = 0.5f))
                     .toggleable(value = stats.todayDone, role = Role.Checkbox) { onToggleDone() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Outlined.Check,
+                    if (stats.todayDone) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
                     contentDescription = stringResource(R.string.habit_mark_done),
-                    tint = if (stats.todayDone) palette.backgroundTop else palette.muted,
-                    modifier = Modifier.size(24.dp),
+                    tint = if (stats.todayDone) IosColors.Green else MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.size(28.dp),
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun RoundIconButton(
-    icon: ImageVector,
-    description: String,
-    palette: HabitPalette,
-    onClick: () -> Unit,
-) {
-    // The 34dp disc is the visual; the tap area around it is a full 48dp. A `.size(34.dp)` with
-    // the clickable on the same box was the smallest touch target in the app, and the fix is not
-    // to draw a 48dp disc but to keep the disc and widen the target (docs/UI_COUNCIL_REVIEW.md, D-1).
-    Box(
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .clickable(onClick = onClick, role = Role.Button),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(palette.track.copy(alpha = 0.6f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = description, tint = palette.onCard, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -754,8 +642,8 @@ private fun RoundIconButton(
 /**
  * Today's headline and nothing else: the ring, how far today has come, and the score and best run.
  *
- * The appearance controls used to ride along in a footer here, which turned a status card into a
- * settings card; they live in their own labelled card at the bottom of the page now.
+ * The appearance controls used to ride along at the bottom here, which turned a status card into a
+ * settings card; they live in their own labelled block at the end of the page now.
  */
 @Composable
 fun HabitTodayHeader(
@@ -768,73 +656,52 @@ fun HabitTodayHeader(
     modifier: Modifier = Modifier,
 ) {
     val progress = if (scheduled == 0) 0f else done.toFloat() / scheduled.toFloat()
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = palette.card,
-        shadowElevation = 2.dp,
-    ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                HabitRing(progress = progress, palette = palette, modifier = Modifier.size(86.dp)) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            "${habitNumber(done, numeralMode)}/${habitNumber(scheduled, numeralMode)}",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Black,
-                            color = palette.onCard,
-                        )
-                        Text(
-                            "${habitNumber((progress * 100).roundToInt(), numeralMode)}%",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.muted,
-                        )
-                    }
-                }
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    val sentence = if (scheduled == 0) {
+        stringResource(R.string.habit_summary_empty)
+    } else if (done >= scheduled) {
+        stringResource(R.string.habit_all_done)
+    } else {
+        stringResource(R.string.habit_today_progress, habitNumber(done, numeralMode), habitNumber(scheduled, numeralMode))
+    }
+    IosGroup(modifier) {
+        Row(
+            Modifier.fillMaxWidth().padding(IosMetrics.inset),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            HabitRing(progress = progress, palette = palette, modifier = Modifier.size(84.dp), strokeWidth = 8.dp) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        stringResource(R.string.habit_cabinet_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
+                        habitPercent((progress * 100).roundToInt(), numeralMode),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
                         color = palette.onCard,
                     )
-                    Text(
-                        if (scheduled == 0) {
-                            stringResource(R.string.habit_summary_empty)
-                        } else if (done >= scheduled) {
-                            stringResource(R.string.habit_all_done)
-                        } else {
-                            stringResource(R.string.habit_today_progress, habitNumber(done, numeralMode), habitNumber(scheduled, numeralMode))
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.muted,
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(sentence, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = palette.onCard)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    HabitOverviewStat(
+                        value = habitNumber(score, numeralMode),
+                        label = stringResource(R.string.habit_score_label),
+                        palette = palette,
+                        emphasize = true,
+                        modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.height(5.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        HabitOverviewStat(
-                            value = habitNumber(score, numeralMode),
-                            label = stringResource(R.string.habit_score_label),
-                            palette = palette,
-                            emphasize = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Box(Modifier.height(26.dp).width(1.dp).background(palette.track))
-                        Spacer(Modifier.width(12.dp))
-                        HabitOverviewStat(
-                            value = habitNumber(bestStreak, numeralMode),
-                            label = stringResource(R.string.habit_best_streak_label),
-                            palette = palette,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                    HabitOverviewStat(
+                        value = habitNumber(bestStreak, numeralMode),
+                        label = stringResource(R.string.habit_best_streak_label),
+                        palette = palette,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         }
     }
 }
 
-/** One number over its caption; the header uses three of them instead of filled tiles. */
+/** One number over its caption, flat inside the header's block. */
 @Composable
 private fun HabitOverviewStat(
     value: String,
@@ -850,11 +717,11 @@ private fun HabitOverviewStat(
             fontWeight = FontWeight.Bold,
             color = if (emphasize) palette.accent else palette.onCard,
         )
-        Text(label, style = MaterialTheme.typography.labelSmall, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-/** Compact rule under the header: the chosen look, its name, and the widget shortcut. */
+/** The looks as a row of colour dots; the chosen one wears a ring, as colour pickers do on iOS. */
 @Composable
 fun HabitThemeDotRow(
     selected: HabitTheme,
@@ -865,10 +732,10 @@ fun HabitThemeDotRow(
     LazyRow(
         modifier = modifier.fillMaxWidth().selectableGroup(),
         contentPadding = PaddingValues(vertical = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         items(HabitTheme.entries, key = { it.id }) { theme ->
-            val palette = habitPalette(theme, dark)
+            val palette = habitPagePalette(theme, dark)
             val isSelected = theme == selected
             // Resolved here: a composable label cannot be read inside the semantics lambda below.
             val label = habitThemeLabel(theme)
@@ -877,17 +744,17 @@ fun HabitThemeDotRow(
                 modifier = Modifier
                     // 48dp target, and the swatch is one of a set: a radio option, not a button
                     // (docs/UI_COUNCIL_REVIEW.md, D-1 and S-5).
-                    .minimumInteractiveComponentSize()
+                    .size(48.dp)
                     .clip(shape)
-                    .then(if (isSelected) Modifier.border(2.dp, palette.accent, shape) else Modifier)
-                    .background(Brush.linearGradient(listOf(palette.accentSoft, palette.heat.last())))
+                    .padding(3.dp)
+                    .then(if (isSelected) Modifier.border(2.5.dp, palette.accent, shape) else Modifier)
                     .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(theme) })
                     .semantics { contentDescription = label },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
                     Modifier
-                        .size(16.dp)
+                        .size(30.dp)
                         .clip(CircleShape)
                         .background(palette.accent),
                 )
@@ -959,7 +826,7 @@ fun habitInsightText(habit: Habit, insight: HabitInsight, numeralMode: NumeralMo
         HabitInsightKey.STRONG_WEEK -> stringResource(R.string.habit_insight_strong_week)
         HabitInsightKey.WEAK_WEEKDAY -> stringResource(
             R.string.habit_insight_weak_weekday,
-            weekdayName(insight.weekday ?: 1),
+            weekdayName(insight.weekday ?: 1, LocalConfiguration.current.locales.let { if (!it.isEmpty && it[0].language == "fa") "fa" else "en" }),
         )
         HabitInsightKey.IDENTITY -> stringResource(R.string.habit_insight_identity, habit.identity)
         HabitInsightKey.STACK_IT -> stringResource(R.string.habit_insight_stack, habit.cue)

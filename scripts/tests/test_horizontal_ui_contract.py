@@ -4,6 +4,7 @@ These are source/layout contract checks, not Android screenshot tests. In partic
 height estimate is a conservative geometry budget at the default font scale, not proof of OEM
 rendering. Font-scaled/device rendering still needs the manual matrix in the design contract.
 """
+import re
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -70,19 +71,16 @@ class HorizontalNotificationTests(unittest.TestCase):
                 self.assertEqual('LinearLayout', ancestor.tag)
                 self.assertEqual('horizontal', ancestor.get(ANDROID + 'orientation'))
 
-    def test_task_and_metadata_share_a_row_with_a_fixed_time_column(self):
-        """The time is a *column*, not a share of the row.
+    def test_when_a_task_is_due_sits_at_the_end_of_its_row(self):
+        """The title takes the row and *when* follows it, like the value of a settings row.
 
-        A weighted metadata cell moved with the length of the title beside it, so the two rows'
-        times did not line up and the RTL rows read as scattered. A fixed dp column puts every time
-        at the same distance from the row's edge on every card and in both sizes, which is the
-        alignment the redesign asked for; the title takes the rest of the row.
+        The value is as wide as its own words. The fixed column it replaces left "۱۰:۰۰" floating
+        in the middle of the card, away from the edge, and was too narrow for "۲ روز پیش". The
+        bound keeps one long word from pushing the title out of the row.
         """
         for name, _, ids, parents in layouts():
-            stems = ['notification_task']
-            if '_expanded_' in name:
-                stems.append('notification_task_second')
             expanded = '_expanded_' in name
+            stems = ['notification_task'] + (['notification_task_second'] if expanded else [])
             for stem in stems:
                 title, meta = ids[stem + '_title'], ids[stem + '_meta']
                 with self.subTest(layout=name, task=stem):
@@ -90,27 +88,40 @@ class HorizontalNotificationTests(unittest.TestCase):
                     self.assertEqual('horizontal', parents[title].get(ANDROID + 'orientation'))
                     self.assertEqual('0dp', title.get(ANDROID + 'layout_width'))
                     self.assertEqual('1', title.get(ANDROID + 'layout_weight'))
-                    # One column width for both rows of a card, and a single line for the time.
-                    self.assertEqual('76dp' if expanded else '62dp', meta.get(ANDROID + 'layout_width'))
+                    self.assertEqual('wrap_content', meta.get(ANDROID + 'layout_width'))
+                    self.assertEqual('104dp' if expanded else '84dp', meta.get(ANDROID + 'maxWidth'))
                     self.assertEqual('1', meta.get(ANDROID + 'maxLines'))
 
-    def test_the_occasion_heading_gets_a_row_of_its_own(self):
-        """Side by side, the heading ate the value's width and the value arrived cut off.
-
-        "مناسبت‌های امروز" in a fixed box next to the value left "بین‌الملل…" — a truncated word in
-        the one place the card has spare width, since the pair is only two short lines.
-        """
+    def test_the_digest_rows_are_single_lines_that_can_be_hidden_one_by_one(self):
         for name, _, ids, parents in layouts('expanded'):
-            label, value = ids['notification_occasions_label'], ids['notification_occasions_text']
+            container = ids['notification_digest_container']
+            for stem in ('occasions', 'payment', 'habits'):
+                row = ids[f'notification_{stem}_row']
+                with self.subTest(layout=name, row=stem):
+                    self.assertIs(container, parents[row])
+                    self.assertEqual('horizontal', row.get(ANDROID + 'orientation'))
+                    self.assertEqual([ids[f'notification_{stem}_{part}'] for part in ('icon', 'text', 'meta')], list(row))
+                    self.assertEqual('1', ids[f'notification_{stem}_text'].get(ANDROID + 'layout_weight'))
+                    self.assertEqual('1', ids[f'notification_{stem}_text'].get(ANDROID + 'maxLines'))
+                    self.assertEqual('1', ids[f'notification_{stem}_meta'].get(ANDROID + 'maxLines'))
+        content = source(APP / 'app/notifications/PersistentCalendarNotification.kt')
+        # Three kinds of row, two on screen: this is what bounds the height of a full day.
+        self.assertIn('private const val MAX_DIGEST_LINES = 2', content)
+
+    def test_the_banner_band_cannot_stretch_the_card(self):
+        """An ImageView reports its bitmap's height, so a 160 dp cap made a 160 dp blue block."""
+        artwork = source(APP / 'app/notifications/NotificationArtwork.kt')
+        cap = int(re.search(r'const val BAND_CAP_HEIGHT_DP = (\d+)f', artwork).group(1))
+        heights = set()
+        for name, _, ids, parents in layouts():
+            if '_banner_' not in name:
+                continue
+            band = parents[parents[ids['notification_band_start']]]
+            height = int(band.get(ANDROID + 'layout_height').removesuffix('dp'))
             with self.subTest(layout=name):
-                self.assertIsNot(parents[label], parents[value])
-                self.assertEqual('match_parent', value.get(ANDROID + 'layout_width'))
-                # One line: the names are a glance, and the second line made the expanded card tall.
-                self.assertEqual('1', value.get(ANDROID + 'maxLines'))
-                # The heading row is the icon and the label, full width.
-                self.assertIs(parents[label], parents[ids['notification_occasions_icon']])
-                self.assertEqual('horizontal', parents[label].get(ANDROID + 'orientation'))
-                self.assertEqual('0dp', label.get(ANDROID + 'layout_width'))
+                self.assertLessEqual(height, 38)
+            heights.add(height)
+        self.assertEqual(max(heights), cap)
 
     def test_collapsed_geometry_budgets_the_whole_card_not_just_the_badge(self):
         for name, root, ids, _ in layouts('compact'):
@@ -119,7 +130,7 @@ class HorizontalNotificationTests(unittest.TestCase):
                 self.assertEqual('1', ids['notification_task_title'].get(ANDROID + 'maxLines'))
                 self.assertEqual('1', ids['notification_task_meta'].get(ANDROID + 'maxLines'))
                 self.assertNotIn('notification_task_second_row', ids)
-                self.assertNotIn('notification_occasions_container', ids)
+                self.assertNotIn('notification_digest_container', ids)
                 self.assertNotIn('notification_secondary_dates', ids)
 
     def test_text_can_grow_with_font_scale_without_a_fixed_height(self):
@@ -168,7 +179,7 @@ class ResponsiveControlTests(unittest.TestCase):
 
     def test_task_editor_has_one_scroll_owner_and_persistent_save_actions(self):
         code = source(FEATURE / 'tasks/src/main/kotlin/com/marbledo/feature/tasks/TaskEditorSheet.kt')
-        sheet = code.split('    ModalBottomSheet(', 1)[1].split('    if (showPicker)', 1)[0]
+        sheet = code.split('    IosSheet(', 1)[1].split('    if (showPicker)', 1)[0]
         self.assertEqual(1, sheet.count('.verticalScroll('))
         self.assertIn('.weight(1f, fill = false)', sheet)
         self.assertIn('            HorizontalDivider()\n            Row(', sheet)

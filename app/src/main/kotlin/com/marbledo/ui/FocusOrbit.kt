@@ -1,11 +1,7 @@
 package com.marble098.marbledo.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
+import com.marbledo.core.designsystem.iosFill
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -33,20 +29,16 @@ import com.marbledo.core.designsystem.MarbleMotion
 import com.marbledo.core.designsystem.MarbleTextStyles
 import com.marbledo.domain.model.NumeralMode
 import com.marbledo.domain.util.TextNormalizer
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
- * Orbit progress ring — a large visual anchor for Today's workload.
- * The ring fills clockwise from the top, with small orbiting dots for each open task
- * and a central percentage. RTL-aware: the fill direction and the orbit flip to match reading
- * direction. Motion stops completely when the user enables reduced motion.
+ * The activity ring of the day: it fills from the top as today's tasks get done, with the share in
+ * the middle. The fill runs with the reading direction, and it jumps instead of growing when the
+ * user reduces motion.
  */
 @Composable
 fun FocusOrbit(
     completed: Int,
     total: Int,
-    open: Int,
     numeralMode: NumeralMode,
     isRtl: Boolean = false,
     modifier: Modifier = Modifier,
@@ -62,10 +54,8 @@ fun FocusOrbit(
         label = "orbitProgress",
     )
     val animatedProgress = if (reduceMotion) progress else animatedProgressValue
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val trackColor = iosFill()
     val fillColor = MaterialTheme.colorScheme.primary
-    val dotColor = MaterialTheme.colorScheme.secondary
-    val centerScrim = MaterialTheme.colorScheme.surface
     val percentage = (animatedProgress * 100).toInt()
     // TalkBack summary uses the settled progress, not the per-frame animated value (D-9).
     val progressDescription = TextNormalizer.formatDigits(
@@ -73,37 +63,17 @@ fun FocusOrbit(
         numeralMode,
     )
 
-    val transition = rememberInfiniteTransition(label = "orbitDots")
-    // Kept as a State and read inside the Canvas draw block below: reading it here would
-    // recompose this whole subtree on every animation frame (docs/UI_COUNCIL_REVIEW.md, D-9).
-    val spinState = transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 26_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "orbitSpin",
-    )
-
     Box(
         modifier = modifier.semantics(mergeDescendants = true) { contentDescription = progressDescription },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.size(orbitSize)) {
-            val spin = if (reduceMotion) 0f else spinState.value * (if (isRtl) -1f else 1f)
             val stroke = 8.dp.toPx()
             val radius = (orbitSize.toPx() - stroke) / 2f
             val center = Offset(orbitSize.toPx() / 2f, orbitSize.toPx() / 2f)
             val arcTopLeft = Offset(center.x - radius, center.y - radius)
             val arcSize = Size(radius * 2f, radius * 2f)
 
-            // A faint disc keeps the percentage readable even over the animated sky.
-            drawCircle(
-                color = centerScrim.copy(alpha = 0.55f),
-                radius = radius - stroke * 0.6f,
-                center = center,
-            )
             // Track
             drawArc(
                 color = trackColor,
@@ -114,18 +84,6 @@ fun FocusOrbit(
                 size = arcSize,
                 style = Stroke(width = stroke, cap = StrokeCap.Round),
             )
-            // Soft glow behind the completed part.
-            if (animatedProgress > 0f) {
-                drawArc(
-                    color = fillColor.copy(alpha = 0.18f),
-                    startAngle = -90f,
-                    sweepAngle = animatedProgress * 360f * if (isRtl) -1f else 1f,
-                    useCenter = false,
-                    topLeft = arcTopLeft,
-                    size = arcSize,
-                    style = Stroke(width = stroke + 7.dp.toPx(), cap = StrokeCap.Round),
-                )
-            }
             // Fill — clockwise in LTR, counter-clockwise in RTL
             drawArc(
                 color = fillColor,
@@ -136,24 +94,6 @@ fun FocusOrbit(
                 size = arcSize,
                 style = Stroke(width = stroke, cap = StrokeCap.Round),
             )
-            // Orbit dots: one per open task, up to 12 visible, slowly circling the ring.
-            val visibleDots = open.coerceAtMost(12)
-            if (visibleDots > 0) {
-                val dotRadius = 3.2.dp.toPx()
-                for (i in 0 until visibleDots) {
-                    val angleDeg = -90f + (360f / visibleDots) * i + spin
-                    val angleRad = Math.toRadians(angleDeg.toDouble())
-                    val dotR = radius - 1.dp.toPx()
-                    val cx = center.x + (cos(angleRad) * dotR).toFloat()
-                    val cy = center.y + (sin(angleRad) * dotR).toFloat()
-                    val alpha = 0.45f + 0.55f * (i.toFloat() / visibleDots.coerceAtLeast(1))
-                    drawCircle(
-                        color = dotColor.copy(alpha = alpha),
-                        radius = dotRadius,
-                        center = Offset(cx, cy),
-                    )
-                }
-            }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(

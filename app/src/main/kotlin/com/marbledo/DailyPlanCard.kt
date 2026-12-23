@@ -1,28 +1,30 @@
 package com.marble098.marbledo
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material.icons.outlined.TrendingDown
+import androidx.compose.material.icons.outlined.TrendingUp
+import androidx.compose.material.icons.outlined.Checklist
+import com.marbledo.core.designsystem.IosProgressBar
+import com.marbledo.core.designsystem.IosTextButton
+import com.marbledo.core.designsystem.IosMetrics
+import com.marbledo.core.designsystem.IosSeparator
+import com.marbledo.core.designsystem.IosExpandChevron
+import com.marbledo.core.designsystem.IosColors
+import com.marbledo.core.designsystem.IosRow
+import com.marbledo.core.designsystem.IosGroup
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccessTime
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,16 +33,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.marbledo.core.designsystem.MarbleBoxBorder
 import com.marbledo.core.designsystem.MarbleMotion
 import com.marbledo.core.designsystem.MarbleSpacing
-import com.marbledo.core.designsystem.MarbleTextStyles
 import com.marbledo.domain.model.NumeralMode
 import com.marbledo.domain.model.Task
 import com.marbledo.domain.util.AgingSummary
@@ -63,7 +60,7 @@ import java.time.ZoneId
 /**
  * The day, made small enough to start.
  *
- * Five everyday planning tools live in this one calm card instead of five new screens: the day's
+ * Five everyday planning tools live in this one block instead of five new screens: the day's
  * three picks (with the reason each one earned its place), a budget that compares the planned
  * effort with the minutes the day has left, the next free gap and the task that fits it, and a
  * gentle note about work that has been waiting too long. The week's balance lives on the Week
@@ -90,87 +87,42 @@ internal fun DailyPlanCard(
     val fitting = remember(tasks, gap, nowMinute, zone) { gap?.let { GapFinder.fitting(tasks, it, now, zone) } }
     val aging = remember(tasks, nowMinute) { TaskAging.summary(tasks, now) }
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val chevron by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = MarbleMotion.spatial(),
-        label = "dailyPlanChevron",
-    )
-    val colors = MaterialTheme.colorScheme
-
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = colors.surfaceContainerLow,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .animateContentSize(animationSpec = MarbleMotion.spatial())
-                .padding(horizontal = MarbleSpacing.lg, vertical = MarbleSpacing.md),
-            verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.large)
-                    .clickable(
-                        onClickLabel = stringResource(if (expanded) R.string.dash_plan_collapse else R.string.dash_plan_expand),
-                        role = Role.Button,
-                        onClick = { expanded = !expanded },
-                    )
-                    .padding(vertical = MarbleSpacing.xxs),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-            ) {
-                Box(
-                    Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(if (picks.isEmpty()) colors.outlineVariant else colors.primary),
-                )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xxs)) {
-                    Text(
-                        stringResource(R.string.dash_plan_title),
-                        style = MarbleTextStyles.itemTitle,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        stringResource(
-                            R.string.dash_plan_collapsed,
-                            digits(picks.size, numeralMode),
-                            durationLabel(budget.freeMinutes, numeralMode),
-                        ),
-                        style = MarbleTextStyles.microLabel,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+    val stateLabel = stringResource(if (expanded) R.string.dash_state_expanded else R.string.dash_state_collapsed)
+    IosGroup(modifier.animateContentSize(animationSpec = MarbleMotion.spatial())) {
+        IosRow(
+            title = stringResource(R.string.dash_plan_title),
+            subtitle = stringResource(
+                R.string.dash_plan_collapsed,
+                digits(picks.size, numeralMode),
+                durationLabel(budget.freeMinutes, numeralMode),
+            ),
+            icon = Icons.Outlined.Checklist,
+            iconColor = IosColors.Green,
+            modifier = Modifier.semantics { stateDescription = stateLabel },
+            onClickLabel = stringResource(if (expanded) R.string.dash_plan_collapse else R.string.dash_plan_expand),
+            onClick = { expanded = !expanded },
+            trailing = { IosExpandChevron(expanded) },
+        )
+        if (expanded) {
+            IosSeparator()
+            BudgetBlock(budget, numeralMode)
+            if (picks.isNotEmpty()) {
+                IosSeparator()
+                PlanSectionLabel(stringResource(R.string.dash_plan_start_here))
+                picks.forEachIndexed { index, pick ->
+                    if (index > 0) IosSeparator()
+                    FocusPickRow(
+                        pick = pick,
+                        now = now,
+                        numeralMode = numeralMode,
+                        onStart = { onStart(pick.task) },
                     )
                 }
-                Icon(
-                    Icons.Outlined.ExpandMore,
-                    contentDescription = null,
-                    tint = colors.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp).rotate(chevron),
-                )
             }
-
-            if (expanded) {
-                HorizontalDivider(color = MarbleBoxBorder(colors.surfaceContainerLow))
-                if (picks.isNotEmpty()) {
-                    PlanSectionLabel(stringResource(R.string.dash_plan_start_here))
-                    picks.forEach { pick ->
-                        FocusPickRow(
-                            pick = pick,
-                            now = now,
-                            numeralMode = numeralMode,
-                            onStart = { onStart(pick.task) },
-                        )
-                    }
-                }
-                BudgetBlock(budget, numeralMode)
-                GapBlock(gap, fitting, numeralMode, onStart)
-                AgingBlock(aging, numeralMode, onEdit)
-            }
+            IosSeparator()
+            GapBlock(gap, fitting, numeralMode, onStart)
+            IosSeparator()
+            AgingBlock(aging, numeralMode, onEdit)
         }
     }
 }
@@ -183,41 +135,39 @@ private fun FocusPickRow(
     numeralMode: NumeralMode,
     onStart: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
+    PlanRow(
+        title = pick.task.title,
+        detail = "${reasonLabel(pick, now, numeralMode)} · ${stringResource(R.string.dash_plan_minutes, digits(pick.minutes, numeralMode))}",
+        detailColor = if (pick.reason == FocusReason.OVERDUE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        action = stringResource(R.string.dash_plan_start),
+        onAction = onStart,
+    )
+}
+
+/** A line of the plan: what it is about, one detail, and at most one action at the end. */
+@Composable
+private fun PlanRow(
+    title: String,
+    detail: String?,
+    detailColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    action: String? = null,
+    onAction: () -> Unit = {},
+) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = IosMetrics.rowHeight)
+            .padding(start = IosMetrics.inset, end = if (action == null) IosMetrics.inset else MarbleSpacing.xs)
+            .padding(vertical = MarbleSpacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
     ) {
-        Box(
-            Modifier
-                .size(5.dp)
-                .clip(CircleShape)
-                .background(if (pick.reason == FocusReason.OVERDUE) colors.error else colors.primary),
-        )
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xxs)) {
-            Text(
-                pick.task.title,
-                style = MarbleTextStyles.itemTitle,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                reasonLabel(pick, now, numeralMode),
-                style = MarbleTextStyles.microLabel,
-                color = colors.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = detailColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        Text(
-            stringResource(R.string.dash_plan_minutes, digits(pick.minutes, numeralMode)),
-            style = MarbleTextStyles.metaLabel,
-            color = colors.onSurfaceVariant,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
-        TextButton(onClick = onStart) {
-            Text(stringResource(R.string.dash_plan_start), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (action != null) {
+            IosTextButton(onClick = onAction) { Text(action, maxLines = 1) }
         }
     }
 }
@@ -226,9 +176,9 @@ private fun FocusPickRow(
 private fun PlanSectionLabel(text: String) {
     Text(
         text,
-        style = MarbleTextStyles.metaLabel,
-        color = MaterialTheme.colorScheme.primary,
-        maxLines = 1, overflow = TextOverflow.Ellipsis,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = IosMetrics.inset).padding(top = MarbleSpacing.md),
     )
 }
 
@@ -241,58 +191,38 @@ private fun BudgetBlock(budget: FocusBudget, numeralMode: NumeralMode) {
     } else {
         (budget.plannedMinutes.toFloat() / budget.freeMinutes.toFloat()).coerceIn(0f, 1f)
     }
-    val fraction by animateFloatAsState(
-        targetValue = target,
-        animationSpec = MarbleMotion.spatial(),
-        label = "dailyPlanBudget",
-    )
     val tone = when (budget.verdict) {
-        BudgetVerdict.OVER -> colors.error
-        BudgetVerdict.TIGHT -> colors.tertiary
-        else -> colors.primary
+        BudgetVerdict.OVER -> IosColors.Red
+        BudgetVerdict.TIGHT -> IosColors.Orange
+        else -> IosColors.Green
     }
-    Column(verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xs)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.xs)) {
-            Icon(Icons.Outlined.AccessTime, contentDescription = null, tint = tone, modifier = Modifier.size(14.dp))
-            Text(
-                stringResource(
-                    R.string.dash_plan_budget,
-                    durationLabel(budget.plannedMinutes, numeralMode),
-                    durationLabel(budget.freeMinutes, numeralMode),
-                ),
-                style = MarbleTextStyles.metaLabel,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        LinearProgressIndicator(
-            progress = { fraction },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .clip(CircleShape),
-            color = tone,
-            trackColor = colors.surfaceVariant,
-        )
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = IosMetrics.inset, vertical = MarbleSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
+    ) {
         Text(
             stringResource(
-                when (budget.verdict) {
-                    BudgetVerdict.EMPTY -> R.string.dash_plan_budget_empty
-                    BudgetVerdict.FITS -> R.string.dash_plan_budget_fits
-                    BudgetVerdict.TIGHT -> R.string.dash_plan_budget_tight
-                    BudgetVerdict.OVER -> R.string.dash_plan_budget_over
-                },
+                R.string.dash_plan_budget,
+                durationLabel(budget.plannedMinutes, numeralMode),
+                durationLabel(budget.freeMinutes, numeralMode),
             ),
-            style = MarbleTextStyles.microLabel,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        IosProgressBar(target, color = tone)
+        val verdict = stringResource(
+            when (budget.verdict) {
+                BudgetVerdict.EMPTY -> R.string.dash_plan_budget_empty
+                BudgetVerdict.FITS -> R.string.dash_plan_budget_fits
+                BudgetVerdict.TIGHT -> R.string.dash_plan_budget_tight
+                BudgetVerdict.OVER -> R.string.dash_plan_budget_over
+            },
+        )
+        val unestimated = stringResource(R.string.dash_plan_budget_unestimated, digits(budget.unestimatedTasks, numeralMode))
+        Text(
+            if (budget.unestimatedTasks > 0) "$verdict $unestimated" else verdict,
+            style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant,
         )
-        if (budget.unestimatedTasks > 0) {
-            Text(
-                stringResource(R.string.dash_plan_budget_unestimated, digits(budget.unestimatedTasks, numeralMode)),
-                style = MarbleTextStyles.microLabel,
-                color = colors.onSurfaceVariant.copy(alpha = 0.85f),
-            )
-        }
     }
 }
 
@@ -304,86 +234,41 @@ private fun GapBlock(
     numeralMode: NumeralMode,
     onStart: (Task) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xs)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.xs)) {
-            PlanSectionLabel(stringResource(R.string.dash_plan_gap_title))
-            Text(
-                text = if (gap == null) {
-                    stringResource(R.string.dash_plan_gap_none)
-                } else {
-                    stringResource(R.string.dash_plan_gap, durationLabel(gap.minutes, numeralMode))
-                },
-                style = MarbleTextStyles.microLabel,
-                color = colors.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (gap != null) {
-            if (fitting == null) {
-                Text(
-                    stringResource(R.string.dash_plan_gap_none),
-                    style = MarbleTextStyles.microLabel,
-                    color = colors.onSurfaceVariant,
-                )
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(R.string.dash_plan_gap_fits, fitting.title),
-                        style = MarbleTextStyles.metaLabel,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = { onStart(fitting) }) {
-                        Text(stringResource(R.string.dash_plan_start), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-        }
-    }
+    val free = gap?.let { stringResource(R.string.dash_plan_gap, durationLabel(it.minutes, numeralMode)) }
+    PlanRow(
+        title = stringResource(R.string.dash_plan_gap_title),
+        detail = when {
+            free == null -> stringResource(R.string.dash_plan_gap_none)
+            fitting == null -> "$free. ${stringResource(R.string.dash_plan_gap_none)}"
+            else -> "$free. ${stringResource(R.string.dash_plan_gap_fits, fitting.title)}"
+        },
+        action = stringResource(R.string.dash_plan_start).takeIf { fitting != null },
+        onAction = { fitting?.let(onStart) },
+    )
 }
 
 /** Work that has been waiting too long, said once and quietly. */
 @Composable
 private fun AgingBlock(aging: AgingSummary, numeralMode: NumeralMode, onEdit: (Task) -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xs)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.xs)) {
-            PlanSectionLabel(stringResource(R.string.dash_plan_aging_title))
-            Text(
+    val oldest = aging.oldest.takeIf { aging.nudging }
+    PlanRow(
+        title = stringResource(R.string.dash_plan_aging_title),
+        detail = buildString {
+            append(
                 if (aging.nudging) {
                     stringResource(R.string.dash_plan_aging, digits(aging.overWeek, numeralMode))
                 } else {
                     stringResource(R.string.dash_plan_aging_none)
                 },
-                style = MarbleTextStyles.microLabel,
-                color = colors.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
-        }
-        val oldest = aging.oldest
-        if (aging.nudging && oldest != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(
-                        R.string.dash_plan_aging_oldest,
-                        oldest.title,
-                        digits(aging.oldestDays.toInt(), numeralMode),
-                    ),
-                    style = MarbleTextStyles.metaLabel,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = { onEdit(oldest) }) {
-                    Text(stringResource(R.string.dash_plan_open), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+            if (oldest != null) {
+                append('\n')
+                append(stringResource(R.string.dash_plan_aging_oldest, oldest.title, digits(aging.oldestDays.toInt(), numeralMode)))
             }
-        }
-    }
+        },
+        action = stringResource(R.string.dash_plan_open).takeIf { oldest != null },
+        onAction = { oldest?.let(onEdit) },
+    )
 }
 
 /**
@@ -401,45 +286,34 @@ internal fun WeekBalanceRow(
 ) {
     val nowMinute = now.epochSecond / 60L
     val balance = remember(tasks, nowMinute, zone) { WeekBalancePlanner.balance(tasks, now, zone) }
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = colors.surfaceContainerLow,
+    IosGroup(
+        modifier,
+        header = stringResource(R.string.dash_plan_week_title),
+        footer = if (balance.imbalanced) {
+            stringResource(
+                R.string.dash_plan_week_move,
+                dayLabel(balance.heaviestDay, zone, languageTag),
+                dayLabel(balance.lightestDay, zone, languageTag),
+            )
+        } else {
+            stringResource(R.string.dash_plan_week_even)
+        },
     ) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = MarbleSpacing.lg, vertical = MarbleSpacing.md),
-            verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xs),
-        ) {
-            PlanSectionLabel(stringResource(R.string.dash_plan_week_title))
-            Text(
-                stringResource(
-                    R.string.dash_plan_week_balance,
-                    dayLabel(balance.heaviestDay, zone, languageTag),
-                    digits(balance.heaviestCount, numeralMode),
-                    dayLabel(balance.lightestDay, zone, languageTag),
-                    digits(balance.lightestCount, numeralMode),
-                ),
-                style = MarbleTextStyles.metaLabel,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                if (balance.imbalanced) {
-                    stringResource(
-                        R.string.dash_plan_week_move,
-                        dayLabel(balance.heaviestDay, zone, languageTag),
-                        dayLabel(balance.lightestDay, zone, languageTag),
-                    )
-                } else {
-                    stringResource(R.string.dash_plan_week_even)
-                },
-                style = MarbleTextStyles.microLabel,
-                color = colors.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        IosRow(
+            title = stringResource(R.string.dash_plan_week_heaviest),
+            subtitle = dayLabel(balance.heaviestDay, zone, languageTag),
+            icon = Icons.Outlined.TrendingUp,
+            iconColor = IosColors.Orange,
+            value = digits(balance.heaviestCount, numeralMode),
+        )
+        IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+        IosRow(
+            title = stringResource(R.string.dash_plan_week_lightest),
+            subtitle = dayLabel(balance.lightestDay, zone, languageTag),
+            icon = Icons.Outlined.TrendingDown,
+            iconColor = IosColors.Green,
+            value = digits(balance.lightestCount, numeralMode),
+        )
     }
 }
 

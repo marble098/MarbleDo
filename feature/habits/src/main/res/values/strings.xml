@@ -13,14 +13,12 @@
     <string name="habit_drawer_build">Building</string>
     <string name="habit_drawer_build_hint">Small things you repeat.</string>
     <string name="habit_drawer_quit">Letting go</string>
-    <string name="habit_drawer_quit_hint">Clean days, one by one.</string>
     <string name="habit_drawer_open">Expand</string>
     <string name="habit_drawer_close">Collapse</string>
     <string name="habit_drawer_count">%1$d habit</string>
     <string name="habit_drawer_done">%1$d habits done today 🌱</string>
     <string name="habit_add_widget">Add habits widget</string>
     <string name="habit_new">New habit</string>
-    <string name="habit_add_in_drawer">Add</string>
     <string name="habit_empty_build">Nothing here yet. Start with one small step.</string>
     <string name="habit_empty_quit">Nothing to quit here yet.</string>
     <string name="habit_archived_hint">Archived habits stay here so you keep the history.</string>
@@ -42,6 +40,7 @@
     <string name="habit_increase">Add one</string>
     <string name="habit_decrease">Remove one</string>
     <string name="habit_target_progress">%1$s of %2$s</string>
+    <string name="habit_percent">%1$s%%</string>
     <string name="habit_target_reached">Target reached</string>
     <string name="habit_quit_hint">Tap only the days you slipped. Every other day counts as clean.</string>
     <string name="habit_editor_new">New habit</string>
@@ -76,7 +75,9 @@
     <string name="habit_field_reminder">Daily nudge</string>
     <string name="habit_reminder_off">No reminder</string>
     <string name="habit_reminder_at">%1$s</string>
-    <string name="habit_save">Save habit</string>
+    <string name="habit_close">Close</string>
+    <string name="habit_edit_short">Edit</string>
+    <string name="habit_save_short">Save</string>
     <string name="habit_cancel">Cancel</string>
     <string name="habit_delete">Delete habit</string>
     <string name="habit_archive">Archive</string>
@@ -110,7 +111,6 @@
     <string name="habit_stat_slips">Slips</string>
     <string name="habit_stat_clean">Clean days</string>
     <string name="habit_stat_score">Score</string>
-    <string name="habit_stat_days">days</string>
     <string name="habit_heatmap_title">Your days</string>
     <string name="habit_heatmap_legend_less">Less</string>
     <string name="habit_heatmap_legend_more">More</string>
@@ -127,7 +127,7 @@
     <string name="habit_insight_start_small">Find a two minute version of this habit. In the first days it only needs to happen.</string>
     <string name="habit_insight_relapse_kind">%1$s slips recorded. A slip is information, not failure. Come back tomorrow and note what caused it.</string>
     <string name="habit_insight_never_miss_twice">%1$s days in a row. If a day slips, start again the next day. Two minutes is enough.</string>
-    <string name="habit_insight_milestone_close">%1$s days to the next mark. Today is the day that gets you there.</string>
+    <string name="habit_insight_milestone_close">%1$s days to the next mark. Keep it going.</string>
     <string name="habit_insight_weekly_behind">%1$s days left in this week target. Today is the easiest day to catch up.</string>
     <string name="habit_insight_shrink_step">The step is big and hard to keep. Halve it; small habits stay.</string>
     <string name="habit_insight_slip_free">%1$s clean days behind you. Now write down what makes it hard.</string>

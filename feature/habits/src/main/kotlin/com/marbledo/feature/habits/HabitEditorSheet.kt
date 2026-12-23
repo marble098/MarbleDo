@@ -1,6 +1,25 @@
 package com.marbledo.feature.habits
 
-import androidx.compose.foundation.border
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.Icons
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import com.marbledo.core.designsystem.IosCheckRow
+import com.marbledo.core.designsystem.IosSectionHeader
+import com.marbledo.core.designsystem.IosSegmentedControl
+import com.marbledo.core.designsystem.IosSheetBody
+import com.marbledo.core.designsystem.IosSheetHeader
+import com.marbledo.core.designsystem.IosTextButton
+import com.marbledo.core.designsystem.IosMetrics
+import com.marbledo.core.designsystem.IosSeparator
+import com.marbledo.core.designsystem.IosColors
+import com.marbledo.core.designsystem.IosRow
+import com.marbledo.core.designsystem.IosGroup
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,25 +27,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.marbledo.core.designsystem.IosChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import com.marbledo.core.designsystem.IosSheet
+import com.marbledo.core.designsystem.IosTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -93,7 +103,7 @@ fun HabitEditorSheet(
         weekdaysCsv.split(',').mapNotNull { it.trim().toIntOrNull() }.filter { it in 1..7 }.toSet()
     }
     var timesPerWeek by rememberSaveable(habitKey) { mutableIntStateOf(habit?.schedule?.timesPerWeek ?: 3) }
-    var targetText by rememberSaveable(habitKey) { mutableStateOf((habit?.dailyTarget ?: 1).toString()) }
+    var targetText by rememberSaveable(habitKey) { mutableStateOf(TextNormalizer.formatDigits((habit?.dailyTarget ?: 1).toString(), numeralMode)) }
     var unit by rememberSaveable(habitKey) { mutableStateOf(habit?.unitLabel.orEmpty()) }
     var difficulty by rememberSaveable(habitKey) { mutableStateOf(habit?.difficulty ?: HabitDifficulty.MEDIUM) }
     var reminder by rememberSaveable(habitKey) { mutableIntStateOf(habit?.reminderMinuteOfDay ?: Habit.NO_REMINDER) }
@@ -103,24 +113,60 @@ fun HabitEditorSheet(
     var themeId by rememberSaveable(habitKey) { mutableStateOf(habit?.themeId ?: HabitTheme.DEFAULT.id) }
     var nameError by rememberSaveable(habitKey) { mutableStateOf(false) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 18.dp)
-                .padding(bottom = 20.dp)
-                .heightIn(max = 620.dp)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            Text(
-                stringResource(if (existing) R.string.habit_editor_edit else R.string.habit_editor_new),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.height(14.dp))
+    var confirmDelete by rememberSaveable(habitKey) { mutableStateOf(false) }
 
-            OutlinedTextField(
+    fun save() {
+        if (name.isBlank()) {
+            nameError = true
+            return
+        }
+        val schedule = when (scheduleType) {
+            HabitScheduleType.EVERY_DAY -> HabitSchedule(HabitScheduleType.EVERY_DAY)
+            HabitScheduleType.SPECIFIC_DAYS -> HabitSchedule(
+                type = HabitScheduleType.SPECIFIC_DAYS,
+                weekdays = weekdays.ifEmpty { setOf(1, 2, 3, 4, 5) },
+            )
+            HabitScheduleType.TIMES_PER_WEEK -> HabitSchedule(
+                type = HabitScheduleType.TIMES_PER_WEEK,
+                timesPerWeek = timesPerWeek,
+            )
+        }
+        val target = targetText.toIntOrNull()?.coerceIn(1, 99) ?: 1
+        onSave(
+            (habit ?: Habit(
+                name = name.trim(),
+                startDate = LocalDate.now().toString(),
+                createdAtEpochMillis = System.currentTimeMillis(),
+            )).copy(
+                name = name.trim(),
+                kind = habitKind,
+                tracking = if (habitKind == HabitKind.QUIT) HabitTracking.CHECK else tracking,
+                schedule = schedule,
+                dailyTarget = if (habitKind == HabitKind.QUIT) 1 else target,
+                unitLabel = unit.trim(),
+                icon = icon,
+                themeId = themeId,
+                cue = cue.trim(),
+                identity = identity.trim(),
+                why = why.trim(),
+                difficulty = difficulty,
+                reminderMinuteOfDay = reminder,
+            ),
+        )
+    }
+
+    IosSheet(onDismissRequest = onDismiss, modifier = Modifier.imePadding(), sheetState = sheetState) {
+        IosSheetHeader(
+            title = stringResource(if (existing) R.string.habit_editor_edit else R.string.habit_editor_new),
+            modifier = Modifier.padding(horizontal = 8.dp),
+            leading = { IosTextButton(onClick = onDismiss) { Text(stringResource(R.string.habit_cancel)) } },
+            trailing = { IosTextButton(onClick = ::save) { Text(stringResource(R.string.habit_save_short), fontWeight = FontWeight.SemiBold) } },
+        )
+        IosSheetBody {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                HabitTile(icon, palette, size = 64.dp)
+            }
+            IosTextField(
                 value = name,
                 onValueChange = { name = it; nameError = false },
                 label = { Text(stringResource(R.string.habit_field_name)) },
@@ -129,89 +175,65 @@ fun HabitEditorSheet(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(14.dp))
 
-            EditorLabel(stringResource(R.string.habit_field_kind))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = habitKind == HabitKind.BUILD,
-                    onClick = { habitKind = HabitKind.BUILD },
-                    label = { Text(stringResource(R.string.habit_kind_build)) },
-                    modifier = Modifier.weight(1f),
-                )
-                FilterChip(
-                    selected = habitKind == HabitKind.QUIT,
-                    onClick = { habitKind = HabitKind.QUIT },
-                    label = { Text(stringResource(R.string.habit_kind_quit)) },
-                    modifier = Modifier.weight(1f),
-                )
+            IosGroup(header = stringResource(R.string.habit_field_kind)) {
+                HabitKind.entries.forEachIndexed { index, option ->
+                    if (index > 0) IosSeparator()
+                    IosCheckRow(
+                        title = stringResource(if (option == HabitKind.BUILD) R.string.habit_kind_build else R.string.habit_kind_quit),
+                        selected = habitKind == option,
+                        onSelect = { habitKind = option },
+                    )
+                }
             }
-            Spacer(Modifier.height(14.dp))
 
-            EditorLabel(stringResource(R.string.habit_field_icon))
-            HabitIconPicker(selected = icon, onSelect = { icon = it }, palette = palette)
-            Spacer(Modifier.height(14.dp))
+            IosGroup(header = stringResource(R.string.habit_field_icon), contentPadding = PaddingValues(IosMetrics.inset)) {
+                HabitIconPicker(selected = icon, onSelect = { icon = it }, palette = palette)
+            }
 
             if (habitKind == HabitKind.BUILD) {
-                EditorLabel(stringResource(R.string.habit_field_tracking))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = tracking == HabitTracking.CHECK,
-                        onClick = { tracking = HabitTracking.CHECK },
-                        label = { Text(stringResource(R.string.habit_tracking_check)) },
-                        modifier = Modifier.weight(1f),
+                EditorSection(stringResource(R.string.habit_field_tracking)) {
+                    IosSegmentedControl(
+                        options = listOf(stringResource(R.string.habit_tracking_check), stringResource(R.string.habit_tracking_count)),
+                        selectedIndex = if (tracking == HabitTracking.CHECK) 0 else 1,
+                        onSelect = { tracking = if (it == 0) HabitTracking.CHECK else HabitTracking.COUNT },
                     )
-                    FilterChip(
-                        selected = tracking == HabitTracking.COUNT,
-                        onClick = { tracking = HabitTracking.COUNT },
-                        label = { Text(stringResource(R.string.habit_tracking_count)) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                if (tracking == HabitTracking.COUNT) {
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedTextField(
-                            value = targetText,
-                            onValueChange = { targetText = it.filter(Char::isDigit).take(2) },
-                            label = { Text(stringResource(R.string.habit_field_target)) },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                        OutlinedTextField(
-                            value = unit,
-                            onValueChange = { unit = it },
-                            label = { Text(stringResource(R.string.habit_field_unit)) },
-                            placeholder = { Text(stringResource(R.string.habit_unit_hint)) },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
+                    if (tracking == HabitTracking.COUNT) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            IosTextField(
+                                value = targetText,
+                                onValueChange = { targetText = TextNormalizer.formatDigits(it.filter(Char::isDigit).take(2), numeralMode) },
+                                label = { Text(stringResource(R.string.habit_field_target)) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.weight(1f),
+                            )
+                            IosTextField(
+                                value = unit,
+                                onValueChange = { unit = it },
+                                label = { Text(stringResource(R.string.habit_field_unit)) },
+                                placeholder = { Text(stringResource(R.string.habit_unit_hint)) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
-                Spacer(Modifier.height(14.dp))
             }
 
-            EditorLabel(stringResource(R.string.habit_field_schedule))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = scheduleType == HabitScheduleType.EVERY_DAY,
-                    onClick = { scheduleType = HabitScheduleType.EVERY_DAY },
-                    label = { Text(stringResource(R.string.habit_schedule_every_day)) },
+            EditorSection(stringResource(R.string.habit_field_schedule)) {
+                val schedules = listOf(
+                    HabitScheduleType.EVERY_DAY to R.string.habit_schedule_every_day,
+                    HabitScheduleType.SPECIFIC_DAYS to R.string.habit_schedule_specific,
+                    HabitScheduleType.TIMES_PER_WEEK to R.string.habit_schedule_times,
                 )
-                FilterChip(
-                    selected = scheduleType == HabitScheduleType.SPECIFIC_DAYS,
-                    onClick = { scheduleType = HabitScheduleType.SPECIFIC_DAYS },
-                    label = { Text(stringResource(R.string.habit_schedule_specific)) },
+                IosSegmentedControl(
+                    options = schedules.map { stringResource(it.second) },
+                    selectedIndex = schedules.indexOfFirst { it.first == scheduleType },
+                    onSelect = { scheduleType = schedules[it].first },
                 )
-                FilterChip(
-                    selected = scheduleType == HabitScheduleType.TIMES_PER_WEEK,
-                    onClick = { scheduleType = HabitScheduleType.TIMES_PER_WEEK },
-                    label = { Text(stringResource(R.string.habit_schedule_times)) },
-                )
-            }
             when (scheduleType) {
                 HabitScheduleType.SPECIFIC_DAYS -> {
-                    Spacer(Modifier.height(10.dp))
                     val orderedDays = if (languageTag == "fa") listOf(6, 7, 1, 2, 3, 4, 5) else (1..7).toList()
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         orderedDays.forEach { day ->
@@ -229,7 +251,6 @@ fun HabitEditorSheet(
                     }
                 }
                 HabitScheduleType.TIMES_PER_WEEK -> {
-                    Spacer(Modifier.height(10.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         (1..7).forEach { times ->
                             CompactSelectorPill(
@@ -240,7 +261,6 @@ fun HabitEditorSheet(
                             )
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
                     Text(
                         stringResource(R.string.habit_times_per_week, TextNormalizer.formatDigits(timesPerWeek.toString(), numeralMode)),
                         style = MaterialTheme.typography.labelMedium,
@@ -249,115 +269,77 @@ fun HabitEditorSheet(
                 }
                 HabitScheduleType.EVERY_DAY -> Unit
             }
-            Spacer(Modifier.height(14.dp))
-
-            EditorLabel(stringResource(R.string.habit_field_difficulty))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HabitDifficulty.entries.forEach { level ->
-                    FilterChip(
-                        selected = difficulty == level,
-                        onClick = { difficulty = level },
-                        label = { Text(difficultyLabel(level)) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
             }
-            Spacer(Modifier.height(14.dp))
 
-            EditorLabel(stringResource(R.string.habit_field_reminder))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                REMINDER_PRESETS.forEach { minute ->
-                    FilterChip(
-                        selected = reminder == minute,
-                        onClick = { reminder = minute },
-                        label = { Text(reminderLabel(minute, numeralMode)) },
-                    )
-                }
+            EditorSection(stringResource(R.string.habit_field_difficulty)) {
+                IosSegmentedControl(
+                    options = HabitDifficulty.entries.map { difficultyLabel(it) },
+                    selectedIndex = difficulty.ordinal,
+                    onSelect = { difficulty = HabitDifficulty.entries[it] },
+                )
             }
-            Spacer(Modifier.height(14.dp))
 
-            OutlinedTextField(
-                value = cue,
-                onValueChange = { cue = it },
-                label = { Text(stringResource(R.string.habit_field_cue)) },
-                placeholder = { Text(stringResource(R.string.habit_cue_hint)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = identity,
-                onValueChange = { identity = it },
-                label = { Text(stringResource(R.string.habit_field_identity)) },
-                placeholder = { Text(stringResource(R.string.habit_identity_hint)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = why,
-                onValueChange = { why = it },
-                label = { Text(stringResource(R.string.habit_field_why)) },
-                minLines = 2,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(14.dp))
-
-            EditorLabel(stringResource(R.string.habit_field_theme))
-            HabitThemeSwatchRow(
-                selected = HabitTheme.from(themeId),
-                onSelect = { themeId = it.id },
-                dark = dark,
-            )
-            Spacer(Modifier.height(18.dp))
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (existing) {
-                    TextButton(onClick = { habit?.let(onDelete) }) { Text(stringResource(R.string.habit_delete)) }
-                }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.habit_cancel)) }
-                Button(onClick = {
-                    if (name.isBlank()) {
-                        nameError = true
-                        return@Button
-                    }
-                    val schedule = when (scheduleType) {
-                        HabitScheduleType.EVERY_DAY -> HabitSchedule(HabitScheduleType.EVERY_DAY)
-                        HabitScheduleType.SPECIFIC_DAYS -> HabitSchedule(
-                            type = HabitScheduleType.SPECIFIC_DAYS,
-                            weekdays = weekdays.ifEmpty { setOf(1, 2, 3, 4, 5) },
-                        )
-                        HabitScheduleType.TIMES_PER_WEEK -> HabitSchedule(
-                            type = HabitScheduleType.TIMES_PER_WEEK,
-                            timesPerWeek = timesPerWeek,
+            EditorSection(stringResource(R.string.habit_field_reminder)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    REMINDER_PRESETS.forEach { minute ->
+                        IosChip(
+                            selected = reminder == minute,
+                            onClick = { reminder = minute },
+                            label = { Text(reminderLabel(minute, numeralMode)) },
                         )
                     }
-                    val target = targetText.toIntOrNull()?.coerceIn(1, 99) ?: 1
-                    onSave(
-                        (habit ?: Habit(
-                            name = name.trim(),
-                            startDate = LocalDate.now().toString(),
-                            createdAtEpochMillis = System.currentTimeMillis(),
-                        )).copy(
-                            name = name.trim(),
-                            kind = habitKind,
-                            tracking = if (habitKind == HabitKind.QUIT) HabitTracking.CHECK else tracking,
-                            schedule = schedule,
-                            dailyTarget = if (habitKind == HabitKind.QUIT) 1 else target,
-                            unitLabel = unit.trim(),
-                            icon = icon,
-                            themeId = themeId,
-                            cue = cue.trim(),
-                            identity = identity.trim(),
-                            why = why.trim(),
-                            difficulty = difficulty,
-                            reminderMinuteOfDay = reminder,
-                        ),
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                IosTextField(
+                    value = cue,
+                    onValueChange = { cue = it },
+                    label = { Text(stringResource(R.string.habit_field_cue)) },
+                    placeholder = { Text(stringResource(R.string.habit_cue_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                IosTextField(
+                    value = identity,
+                    onValueChange = { identity = it },
+                    label = { Text(stringResource(R.string.habit_field_identity)) },
+                    placeholder = { Text(stringResource(R.string.habit_identity_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                IosTextField(
+                    value = why,
+                    onValueChange = { why = it },
+                    label = { Text(stringResource(R.string.habit_field_why)) },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            EditorSection(stringResource(R.string.habit_field_theme)) {
+                HabitThemeSwatchRow(
+                    selected = HabitTheme.from(themeId),
+                    onSelect = { themeId = it.id },
+                    dark = dark,
+                )
+            }
+
+            if (existing) {
+                IosGroup {
+                    IosRow(
+                        title = stringResource(R.string.habit_delete),
+                        titleColor = MaterialTheme.colorScheme.error,
+                        icon = Icons.Outlined.Delete,
+                        iconColor = IosColors.Red,
+                        onClick = { confirmDelete = true },
                     )
-                }) { Text(stringResource(R.string.habit_save)) }
+                }
             }
         }
+    }
+    if (confirmDelete && habit != null) {
+        HabitDeleteAlert(habit.name, onDelete = { onDelete(habit) }, onDismiss = { confirmDelete = false })
     }
 }
 
@@ -368,43 +350,34 @@ private fun CompactSelectorPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = MaterialTheme.shapes.small
-    Surface(
-        shape = shape,
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+    val colors = MaterialTheme.colorScheme
+    Box(
         modifier = modifier
             // A 38dp pill was below the 48dp target, and the option is one of a set, so it is a
             // radio option rather than a bare clickable (docs/UI_COUNCIL_REVIEW.md, D-1 and S-5).
-            .minimumInteractiveComponentSize()
-            .clip(shape)
-            .border(
-                width = if (selected) 1.5.dp else 1.dp,
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.16f),
-                shape = shape,
-            )
+            .heightIn(min = 48.dp)
+            .clip(CircleShape)
+            .background(if (selected) colors.primary else colors.surface)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Clip,
-            )
-        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) colors.onPrimary else colors.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Clip,
+        )
     }
 }
 
+/** A labelled control of the editor that brings its own surface, like a segmented control. */
 @Composable
-private fun EditorLabel(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(bottom = 8.dp),
-    )
+private fun EditorSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        IosSectionHeader(title)
+        content()
+    }
 }
 
 @Composable

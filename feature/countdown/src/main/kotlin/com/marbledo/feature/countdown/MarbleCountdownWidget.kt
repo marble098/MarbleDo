@@ -118,7 +118,6 @@ class MarbleCountdownWidget : GlanceAppWidget() {
             languageTag = settings.languageTag,
             numeralMode = settings.numeralMode,
             lunarOffsetDays = settings.lunarOffsetDays,
-            locale = deviceLocale,
             zone = zone,
         )
         val nextTask = nextWidgetTask(tasks, nowMillis)

@@ -70,6 +70,8 @@ class BackupCodecTest {
             dueAtEpochMillis = 1_800_000_000_000,
             creditor = "Mina",
             description = "Second instalment",
+            isReceivable = true,
+            paidAmount = 25.5,
         )
         val check = Check(
             id = 9,
@@ -81,11 +83,12 @@ class BackupCodecTest {
             accountNumber = "1234567890",
             description = "Monthly cheque",
             isCleared = true,
+            isReceivable = true,
         )
 
         val decoded = BackupCodec.decode(BackupCodec.encode(emptyList(), AppSettings(), debts = listOf(debt), checks = listOf(check)))
 
-        assertEquals(3, decoded.schemaVersion)
+        assertEquals(4, decoded.schemaVersion)
         assertEquals(listOf(debt), decoded.debts)
         assertEquals(listOf(check), decoded.checks)
     }
@@ -137,13 +140,27 @@ class BackupCodecTest {
         assertTrue(decoded.checks.isEmpty())
     }
 
+    @Test
+    fun `finance records written before part payments restore as money the user owes`() {
+        val payload = """
+            {"schemaVersion":3,"createdAtEpochMillis":1,"settings":{"languageTag":"fa"},"tasks":[],"habits":[],"habitEntries":[],
+            "debts":[{"id":1,"title":"Rent","amount":900.0,"createdAtEpochMillis":1,"updatedAtEpochMillis":1}],
+            "checks":[{"id":2,"title":"Shop","amount":50.0,"createdAtEpochMillis":1,"updatedAtEpochMillis":1}]}
+        """.trimIndent()
+        val decoded = BackupCodec.decode(legacyBackupFile(payload, version = 3))
+
+        assertFalse(decoded.debts.single().isReceivable)
+        assertEquals(900.0, decoded.debts.single().remainingAmount)
+        assertFalse(decoded.checks.single().isReceivable)
+    }
+
     /** Rebuilds the container the codec expects around raw envelope JSON, as an older release wrote it. */
-    private fun legacyBackupFile(json: String): ByteArray {
+    private fun legacyBackupFile(json: String, version: Int = 2): ByteArray {
         val payload = ByteArrayOutputStream().use { output ->
             GZIPOutputStream(output).use { it.write(json.toByteArray(Charsets.UTF_8)) }
             output.toByteArray()
         }
         val checksum = MessageDigest.getInstance("SHA-256").digest(payload).joinToString("") { "%02x".format(it) }
-        return "MARBLEDO|2|plain|$checksum|-|-\n".toByteArray(Charsets.US_ASCII) + payload
+        return "MARBLEDO|$version|plain|$checksum|-|-\n".toByteArray(Charsets.US_ASCII) + payload
     }
 }
