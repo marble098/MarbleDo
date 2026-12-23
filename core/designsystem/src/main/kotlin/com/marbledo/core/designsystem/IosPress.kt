@@ -13,7 +13,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Shape
@@ -21,10 +24,13 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -54,6 +60,18 @@ object IosFadeIndication : IndicationNodeFactory {
 }
 
 /**
+ * Touch feedback of the grabber of a sheet. Its touch target is as wide as the sheet, so keyboard focus
+ * is a small pill around the grabber instead of a band from edge to edge.
+ */
+internal object IosGrabberIndication : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = FadePressNode(interactionSource, Size(60f, 17f))
+
+    override fun equals(other: Any?): Boolean = other === this
+
+    override fun hashCode(): Int = 0x107
+}
+
+/**
  * Touch feedback of a capsule, a chip or a tile: it sinks in a little and darkens. Put `clickable`
  * with this indication **before** the background in the modifier chain, so the fill sinks with the
  * words on it.
@@ -77,13 +95,18 @@ private abstract class PressNode(
     private val releaseMillis: Int,
 ) : Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
     private val presses = mutableListOf<Interaction>()
-    private val rests = mutableListOf<Interaction>()
+    private val focuses = mutableListOf<Interaction>()
+    private val hovers = mutableListOf<Interaction>()
     private val animation = Animatable(0f)
     private var pressing: Job? = null
 
     protected val pressed: Float get() = animation.value
-    protected var highlighted by mutableStateOf(false)
-        private set
+    private var focused by mutableStateOf(false)
+    private var hovered by mutableStateOf(false)
+
+    /** Focus is only news to someone who moves it with keys; a finger already knows where it is. */
+    protected val highlighted: Boolean
+        get() = hovered || (focused && currentValueOf(LocalInputModeManager).inputMode == InputMode.Keyboard)
 
     override fun onAttach() {
         coroutineScope.launch {
@@ -92,21 +115,24 @@ private abstract class PressNode(
                     is PressInteraction.Press -> { presses.add(interaction); press() }
                     is PressInteraction.Release -> { presses.remove(interaction.press); if (presses.isEmpty()) release() }
                     is PressInteraction.Cancel -> { presses.remove(interaction.press); if (presses.isEmpty()) release() }
-                    is FocusInteraction.Focus -> rests.add(interaction)
-                    is FocusInteraction.Unfocus -> rests.remove(interaction.focus)
-                    is HoverInteraction.Enter -> rests.add(interaction)
-                    is HoverInteraction.Exit -> rests.remove(interaction.enter)
+                    is FocusInteraction.Focus -> focuses.add(interaction)
+                    is FocusInteraction.Unfocus -> focuses.remove(interaction.focus)
+                    is HoverInteraction.Enter -> hovers.add(interaction)
+                    is HoverInteraction.Exit -> hovers.remove(interaction.enter)
                 }
-                highlighted = rests.isNotEmpty()
+                focused = focuses.isNotEmpty()
+                hovered = hovers.isNotEmpty()
             }
         }
     }
 
     override fun onDetach() {
         presses.clear()
-        rests.clear()
+        focuses.clear()
+        hovers.clear()
         pressing = null
-        highlighted = false
+        focused = false
+        hovered = false
     }
 
     private fun press() {
@@ -134,10 +160,23 @@ private class RowPressNode(source: InteractionSource) : PressNode(source, pressM
     }
 }
 
-private class FadePressNode(source: InteractionSource) : PressNode(source, pressMillis = 50, releaseMillis = 380) {
+private class FadePressNode(
+    source: InteractionSource,
+    /** The size of the focus wash in dp, in the middle; the whole control when there is none. */
+    private val wash: Size? = null,
+) : PressNode(source, pressMillis = 50, releaseMillis = 380) {
     override fun ContentDrawScope.draw() {
         val alpha = 1f - FADE * pressed
-        if (highlighted) drawRoundRect(IosColors.Gray, alpha = FOCUSED_ALPHA, cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.minDimension / 2))
+        if (highlighted) {
+            val area = wash?.let { Size(it.width.dp.toPx(), it.height.dp.toPx()) } ?: size
+            drawRoundRect(
+                IosColors.Gray,
+                topLeft = Offset((size.width - area.width) / 2, 0f),
+                size = area,
+                alpha = FOCUSED_ALPHA,
+                cornerRadius = CornerRadius(area.minDimension / 2),
+            )
+        }
         if (alpha >= 1f) {
             drawContent()
         } else {

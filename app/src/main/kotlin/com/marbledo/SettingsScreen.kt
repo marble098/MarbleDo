@@ -1,5 +1,6 @@
 package com.marble098.marbledo
 
+import androidx.compose.ui.res.pluralStringResource
 import com.marbledo.core.designsystem.LocalNumeralMode
 import com.marbledo.core.designsystem.IosMotion
 import com.marbledo.core.designsystem.IosPage
@@ -911,7 +912,7 @@ private fun OccasionsPage(settings: AppSettings, onUpdate: (AppSettings) -> Unit
                 title = if (days == 0) {
                     stringResource(R.string.settings_reminder_lead_off)
                 } else {
-                    TextNormalizer.formatDigits(stringResource(R.string.settings_occasion_reminder_value, days), settings.numeralMode)
+                    TextNormalizer.formatDigits(pluralStringResource(R.plurals.settings_occasion_reminder_value, days, days), settings.numeralMode)
                 },
                 selected = settings.occasionReminderLeadDays == days,
                 onSelect = { onUpdate(settings.copy(occasionReminderLeadDays = days)) },
@@ -1023,7 +1024,7 @@ private fun AboutPage(onCheckUpdates: () -> Unit) = SettingsBlocks {
             modifier = Modifier.padding(top = MarbleSpacing.sm),
         )
         Text(
-            stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
+            TextNormalizer.formatDigits(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME), LocalNumeralMode.current),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

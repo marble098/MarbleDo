@@ -404,7 +404,13 @@ fun CalendarScreen(
             onOpenGoToDate = { showGoToDate = true },
         )
 
-        when (viewMode) {
+        val stillViews = LocalReduceMotion.current
+        AnimatedContent(
+            targetState = viewMode,
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            transitionSpec = { if (stillViews) IosMotion.none() else IosMotion.view() },
+            label = "calendarView",
+        ) { shownMode -> Column(Modifier.fillMaxSize()) { when (shownMode) {
             CalendarViewMode.MONTH -> {
                 // One scroll axis for the whole month view: weekday header, the day grid and the
                 // selected-day card are items of a single LazyColumn. The old layout nested a
@@ -842,7 +848,7 @@ fun CalendarScreen(
                     }
                 }
             }
-        }
+        } } }
     }
 }
 

@@ -8,6 +8,11 @@ icon tile in front of a row, the current value and an arrow at its end. The part
 | --- | --- |
 | `IosFoundation.kt` | Measurements (`IosMetrics`), system colours (`IosColors`), fills, separators, the press wash, `Modifier.iosCell` for lazy lists |
 | `IosComponents.kt` | Titles, groups, rows, menus, switches, segmented control, chips, buttons, stepper, wheel, search, text field, sheet, alert, empty state |
+| `IosMotion.kt` | Every movement: springs, `turn` (next or previous month), `swap` (one thing in the place of another), `view` (another view of the same page), `unfold` / `fold` (rows), `none` (reduced motion) |
+| `IosPress.kt` | What a touch looks like: rows turn grey, capsules sink, bare words and glyphs go pale |
+| `IosMenu.kt`, `IosShadow.kt`, `IosScroll.kt`, `IosOverscroll.kt`, `IosTick.kt` | The menu, soft shadows, fading edges, the bounce at the end of a list, the tick of a task |
+| `CounterDigits.kt` | The rolling digits of the countdowns (font Estedad, digits and signs only) |
+| `WidgetPlate.kt`, `HostDirection.kt` | Round corners for widgets before Android 12, and the direction of the launcher |
 | `MarbleTheme.kt` | The palettes and the type scale (34 / 17 / 15 / 13) |
 
 ## Rules
@@ -23,6 +28,12 @@ icon tile in front of a row, the current value and an arrow at its end. The part
 6. A sheet starts with `IosSheetHeader` and scrolls inside `IosSheetBody`. A question is an `IosAlert`.
    Deleting something that cannot be undone always asks.
 7. From a font scale of 1.3 a row's value moves under its title. Check new screens at 1.5 and at 320 dp.
+8. Take a movement from `IosMotion`; do not write a duration in a screen. Everything that moves asks
+   `LocalReduceMotion` and uses `IosMotion.none()` when the user wants less motion.
+9. An `IosSeparator` between rows starts under the text and keeps its end inset. A line that splits a
+   whole sheet, menu or picker runs edge to edge: `startInset = 0.dp, endInset = 0.dp`.
+10. While something loads, use `IosSpinner`, not a Material progress ring.
+11. A number followed by a word is a `plurals` resource in both languages.
 
 ## Settings
 

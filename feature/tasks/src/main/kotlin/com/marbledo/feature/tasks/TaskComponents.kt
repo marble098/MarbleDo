@@ -374,12 +374,14 @@ fun TaskRowCard(
                         icon = Icons.Outlined.Edit,
                         onClick = { menuExpanded = false; onEdit() },
                     )
-                    IosMenuItem(
-                        text = stringResource(R.string.tasks_open_countdown),
-                        icon = Icons.Outlined.HourglassTop,
-                        enabled = task.dueAtEpochMillis != null,
-                        onClick = { menuExpanded = false; onOpenCountdown() },
-                    )
+                    // Without a countdown there is nothing to open: only "turn on" is offered then.
+                    if (hasCountdown) {
+                        IosMenuItem(
+                            text = stringResource(R.string.tasks_open_countdown),
+                            icon = Icons.Outlined.HourglassTop,
+                            onClick = { menuExpanded = false; onOpenCountdown() },
+                        )
+                    }
                     IosMenuItem(
                         text = stringResource(if (hasCountdown) R.string.tasks_countdown_off else R.string.tasks_countdown_on),
                         icon = if (hasCountdown) Icons.Outlined.TimerOff else Icons.Outlined.Timer,

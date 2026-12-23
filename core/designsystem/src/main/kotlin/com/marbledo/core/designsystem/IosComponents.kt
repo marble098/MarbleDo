@@ -1151,7 +1151,7 @@ fun IosSheet(
 ) {
     val rows = LocalIndication.current
     // Material makes the grabber a button. A row wash behind it painted a grey band over the sheet.
-    CompositionLocalProvider(LocalIndication provides IosFadeIndication) {
+    CompositionLocalProvider(LocalIndication provides IosGrabberIndication) {
         ModalBottomSheet(
             onDismissRequest = onDismissRequest,
             modifier = modifier,

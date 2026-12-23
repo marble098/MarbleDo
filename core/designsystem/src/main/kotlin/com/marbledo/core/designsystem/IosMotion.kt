@@ -139,6 +139,13 @@ object IosMotion {
         sizeTransform = SizeTransform(clip = false) { _, _ -> spring(0.36f) },
     )
 
+    /** Another view of the same screen, all of one size: the new one fades in where the old one was. */
+    fun view(): ContentTransform = ContentTransform(
+        targetContentEnter = fadeIn(tween(220, delayMillis = 60)),
+        initialContentExit = fadeOut(tween(90)),
+        sizeTransform = null,
+    )
+
     /** What every transition becomes when the user asked for less motion. */
     fun none(): ContentTransform = ContentTransform(EnterTransition.None, ExitTransition.None)
 

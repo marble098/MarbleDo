@@ -342,7 +342,10 @@
     <string name="dash_days_left">%1$d روز دیگر</string>
     <string name="settings_occasion_reminder">یادآوری مناسبت‌های ستاره‌دار</string>
     <string name="settings_occasion_reminder_hint">چند روز قبل از هر مناسبت ⭐ یک یادآوری کوتاه می‌رسد.</string>
-    <string name="settings_occasion_reminder_value">%1$d روز قبل</string>
+    <plurals name="settings_occasion_reminder_value">
+        <item quantity="one">%1$d روز قبل</item>
+        <item quantity="other">%1$d روز قبل</item>
+    </plurals>
     <string name="settings_occasion_favorites">%1$d مناسبت ستاره‌دار</string>
     <string name="settings_coverage_title">کامل بودن تقویم</string>
     <string name="settings_coverage_summary">%1$d مناسبت · %2$d ماه از ۱۲ ماه</string>

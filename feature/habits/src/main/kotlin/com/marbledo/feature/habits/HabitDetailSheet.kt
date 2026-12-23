@@ -266,14 +266,11 @@ private fun RecentDayRow(
     numeralMode: NumeralMode,
     languageTag: String,
 ) {
-    val dayOfMonth = remember(day.date, languageTag) {
-        if (languageTag == "fa") {
-            val cal = android.icu.util.Calendar.getInstance(android.icu.util.ULocale("fa_IR@calendar=persian"))
-            cal.timeInMillis = day.date.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-            cal.get(android.icu.util.Calendar.DAY_OF_MONTH)
-        } else {
-            day.date.dayOfMonth
-        }
+    // The Persian day in both languages, like every other date in the app.
+    val dayOfMonth = remember(day.date) {
+        val cal = android.icu.util.Calendar.getInstance(android.icu.util.ULocale("fa_IR@calendar=persian"))
+        cal.timeInMillis = day.date.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        cal.get(android.icu.util.Calendar.DAY_OF_MONTH)
     }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = IosMetrics.inset, vertical = 12.dp),

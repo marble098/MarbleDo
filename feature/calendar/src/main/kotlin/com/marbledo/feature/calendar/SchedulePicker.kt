@@ -20,6 +20,7 @@ import com.marbledo.core.designsystem.IosSeparator
 import com.marbledo.core.designsystem.iosFill
 import java.time.DayOfWeek
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.selection.selectable
 import com.marbledo.core.designsystem.IosMotion
 import com.marbledo.core.designsystem.LocalReduceMotion
@@ -95,6 +96,7 @@ import com.marbledo.domain.util.TextNormalizer
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import kotlin.math.roundToInt
 
 /** Which parts of a schedule the picker edits. */
 enum class SchedulePickerMode { DATE_AND_TIME, DATE_ONLY, TIME_ONLY }
@@ -168,12 +170,22 @@ fun SchedulePickerDialog(
             // The answer and its buttons stay in reach under a body that scrolls on a small screen.
             Column {
                 val scroll = rememberScrollState()
-                val hadTime = remember { hasTime }
-                // Choosing an hour opens the wheels below the days; on a small screen they come into view.
-                LaunchedEffect(hasTime) {
-                    if (hasTime && !hadTime) {
+                val still = LocalReduceMotion.current
+                val opening = remember { mutableStateOf(true) }
+                // Choosing an hour opens the wheels below the days, and the wheels are taller than the
+                // typed fields; on a small screen the time follows the bottom edge while it unfolds.
+                LaunchedEffect(hasTime, keyboardTime) {
+                    if (opening.value) {
+                        opening.value = false
+                    } else if (hasTime) {
                         withFrameNanos { }
-                        scroll.animateScrollTo(scroll.maxValue, IosMotion.spring(0.42f))
+                        if (!still) {
+                            val start = withFrameNanos { it }
+                            while (withFrameNanos { it } - start < TIME_UNFOLD_NANOS) {
+                                scroll.scrollTo(scroll.value + ((scroll.maxValue - scroll.value) * 0.28f).roundToInt())
+                            }
+                        }
+                        scroll.scrollTo(scroll.maxValue)
                     }
                 }
                 Column(
@@ -233,7 +245,6 @@ fun SchedulePickerDialog(
                             }
                         }
 
-                        val still = LocalReduceMotion.current
                         AnimatedContent(
                             targetState = showMonthPicker,
                             transitionSpec = { if (still) IosMotion.none() else IosMotion.swap() },
@@ -322,28 +333,36 @@ fun SchedulePickerDialog(
                                 IosSwitch(checked = !hasTime, onCheckedChange = null)
                             }
                         }
-                        if (hasTime) {
-                            IosSegmentedControl(
-                                options = listOf(stringResource(R.string.picker_dial), stringResource(R.string.picker_keyboard)),
-                                selectedIndex = if (keyboardTime) 1 else 0,
-                                onSelect = { keyboardTime = it == 1 },
-                            )
-                            if (keyboardTime) {
-                                TimeFields(
-                                    hour = timeState.hour,
-                                    minute = timeState.minute,
-                                    numeralMode = numeralMode,
-                                    onHour = { timeState.hour = it },
-                                    onMinute = { timeState.minute = it },
+                        AnimatedVisibility(visible = hasTime, enter = IosMotion.unfold(), exit = IosMotion.fold()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                IosSegmentedControl(
+                                    options = listOf(stringResource(R.string.picker_dial), stringResource(R.string.picker_keyboard)),
+                                    selectedIndex = if (keyboardTime) 1 else 0,
+                                    onSelect = { keyboardTime = it == 1 },
                                 )
-                            } else {
-                                TimeWheels(
-                                    hour = timeState.hour,
-                                    minute = timeState.minute,
-                                    numeralMode = numeralMode,
-                                    onHour = { timeState.hour = it },
-                                    onMinute = { timeState.minute = it },
-                                )
+                                AnimatedContent(
+                                    targetState = keyboardTime,
+                                    transitionSpec = { if (still) IosMotion.none() else IosMotion.swap() },
+                                    label = "timeInput",
+                                ) { typed ->
+                                    if (typed) {
+                                        TimeFields(
+                                            hour = timeState.hour,
+                                            minute = timeState.minute,
+                                            numeralMode = numeralMode,
+                                            onHour = { timeState.hour = it },
+                                            onMinute = { timeState.minute = it },
+                                        )
+                                    } else {
+                                        TimeWheels(
+                                            hour = timeState.hour,
+                                            minute = timeState.minute,
+                                            numeralMode = numeralMode,
+                                            onHour = { timeState.hour = it },
+                                            onMinute = { timeState.minute = it },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -390,7 +409,12 @@ fun SchedulePickerDialog(
 
 private val PICKER_SHAPE = RoundedCornerShape(34.dp)
 private const val MONTHS_PER_ROW = 3
-private const val FRIDAY_COLUMN = 6
+
+/** A little longer than the fold itself, so the last frame is the resting place. */
+private const val TIME_UNFOLD_NANOS = 480_000_000L
+
+/** Where Friday sits in the list of names, whatever day the week starts on. */
+private const val FRIDAY = 6
 
 /** Hours and minutes side by side. A clock reads left to right in Persian too. */
 @Composable
@@ -539,7 +563,7 @@ private fun DayGrid(
                     modifier = Modifier.weight(1f),
                     textAlign = TextAlign.Center,
                     style = MarbleTextStyles.metaLabel,
-                    color = if (index == FRIDAY_COLUMN) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (index == FRIDAY) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

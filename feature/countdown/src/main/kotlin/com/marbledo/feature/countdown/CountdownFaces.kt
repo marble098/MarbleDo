@@ -321,7 +321,7 @@ private fun BoxScope.MarbleOrbFace(face: FaceSpec) {
         glow(Color.White, centre - Offset(radius * 0.38f, radius * 0.46f), radius * 0.34f, 0.95f)
         drawCircle(Color.White.copy(alpha = 0.22f), radius - 0.5.dp.toPx(), centre, style = Stroke(1.dp.toPx()))
     }
-    Reading(face, Color.White, Color(0xFFCFC5F7), Modifier.align(Alignment.CenterStart).fillMaxWidth(0.57f).padding(start = face.of(22.dp)))
+    Reading(face, Color.White, Color(0xFFCFC5F7), Modifier.align(Alignment.CenterStart).fillMaxWidth(0.535f).padding(start = face.of(22.dp)))
 }
 
 private val VEINS = listOf(
@@ -901,5 +901,5 @@ private fun BoxScope.DialGaugeFace(face: FaceSpec) {
             drawCircle(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.12f), Color.Transparent), centre.y - radius, centre.y), radius * 1.1f, centre - Offset(radius * 0.25f, radius * 0.75f))
         }
     }
-    Reading(face, Color.White, Color(0xFFFFC46B), Modifier.align(Alignment.CenterStart).fillMaxWidth(0.51f).padding(start = face.of(22.dp)), big = 78.dp, small = 26.dp)
+    Reading(face, Color.White, Color(0xFFFFC46B), Modifier.align(Alignment.CenterStart).fillMaxWidth(0.47f).padding(start = face.of(22.dp)), big = 78.dp, small = 26.dp)
 }
