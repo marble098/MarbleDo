@@ -1,5 +1,27 @@
 package com.marbledo.feature.calendar
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.outlined.IosShare
+import com.marbledo.core.designsystem.iosCell
+import com.marbledo.core.designsystem.IosSegmentedControl
+import com.marbledo.core.designsystem.IosSectionHeader
+import com.marbledo.core.designsystem.IosSearchField
+import com.marbledo.core.designsystem.IosCircleButton
+import com.marbledo.core.designsystem.IosExpandChevron
+import com.marbledo.core.designsystem.IosChevron
+import com.marbledo.core.designsystem.IosTextButton
+import com.marbledo.core.designsystem.IosMetrics
+import com.marbledo.core.designsystem.IosSeparator
+import com.marbledo.core.designsystem.IosRow
+import com.marbledo.core.designsystem.IosGroup
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.NightsStay
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.AccountBalance
+import com.marbledo.core.designsystem.IosColors
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -11,7 +33,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,42 +41,32 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AddTask
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import com.marbledo.core.designsystem.IosChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -67,7 +78,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -101,7 +111,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 private enum class CalendarViewMode { MONTH, AGENDA, OCCASIONS, YEAR }
 
@@ -399,19 +408,16 @@ fun CalendarScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     contentPadding = PaddingValues(bottom = MarbleSpacing.lg + LocalGlassNavInset.current),
-                    verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(IosMetrics.groupGap),
                 ) {
-                    item { WeekdayHeader(weekStartsSaturday, thursdayWeekendEnabled) }
                     item {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                            shape = MaterialTheme.shapes.extraLarge,
-                            color = MaterialTheme.colorScheme.surface,
-                            shadowElevation = 2.dp,
-                            tonalElevation = 1.dp,
+                        IosGroup(
+                            Modifier.padding(horizontal = MarbleSpacing.lg),
+                            contentPadding = PaddingValues(horizontal = MarbleSpacing.sm, vertical = MarbleSpacing.md),
                         ) {
+                            WeekdayHeader(weekStartsSaturday, thursdayWeekendEnabled)
                             Column(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
                                 monthData.cells.chunked(7).forEach { week ->
@@ -470,7 +476,7 @@ fun CalendarScreen(
                             onAddTask = { onAddTask(selectedDate) },
                             onOpenWorkday = { showWorkday = true },
                             onOpenTask = onOpenTask,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = MarbleSpacing.lg),
                         )
                     }
                 }
@@ -491,58 +497,37 @@ fun CalendarScreen(
                 if (agenda.isEmpty()) {
                     EmptyMessage(stringResource(R.string.calendar_no_events), Modifier.weight(1f))
                 } else {
-                    Column(Modifier.fillMaxWidth().weight(1f)) {
-                        LazyRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            item {
-                                AgendaSummaryChip(
-                                    text = TextNormalizer.formatDigits(stringResource(R.string.calendar_month_summary, agenda.size), numeralMode),
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                            if (monthHolidayDays > 0) {
-                                item {
-                                    AgendaSummaryChip(
-                                        text = TextNormalizer.formatDigits("$monthHolidayDays ${stringResource(R.string.calendar_weekend_marker)}", numeralMode),
-                                        color = MaterialTheme.colorScheme.error,
-                                    )
-                                }
-                            }
-                            if (monthTasksCount > 0) {
-                                item {
-                                    AgendaSummaryChip(
-                                        text = TextNormalizer.formatDigits(stringResource(R.string.calendar_tasks_count, monthTasksCount), numeralMode),
-                                        color = MaterialTheme.colorScheme.tertiary,
-                                    )
-                                }
-                            }
+                    val summary = listOfNotNull(
+                        stringResource(R.string.calendar_month_summary, agenda.size),
+                        stringResource(R.string.calendar_holidays_count, monthHolidayDays).takeIf { monthHolidayDays > 0 },
+                        stringResource(R.string.calendar_tasks_count, monthTasksCount).takeIf { monthTasksCount > 0 },
+                    ).joinToString(" · ")
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        contentPadding = PaddingValues(
+                            start = MarbleSpacing.lg,
+                            end = MarbleSpacing.lg,
+                            bottom = MarbleSpacing.lg + LocalGlassNavInset.current,
+                        ),
+                    ) {
+                        item(key = "summary") {
+                            IosSectionHeader(TextNormalizer.formatDigits(summary, numeralMode), Modifier.padding(bottom = MarbleSpacing.sm))
                         }
-                        LazyColumn(
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 4.dp + LocalGlassNavInset.current),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            items(agenda, key = { it.epochMillis }) { cell ->
-                                AgendaRow(
-                                    cell = cell,
-                                    occasions = index.on(cell.year, cell.month, cell.day),
-                                    languageTag = languageTag,
-                                    numeralMode = numeralMode,
-                                    onClick = {
-                                        selectedIsoDate = Instant.ofEpochMilli(cell.epochMillis).atZone(zone).toLocalDate().toString()
-                                        monthOffset = monthOffsetFor(
-                                            Instant.ofEpochMilli(cell.epochMillis).atZone(zone).toLocalDate(),
-                                            zone,
-                                            todayEpoch,
-                                        )
-                                        viewMode = CalendarViewMode.MONTH
-                                    },
-                                )
-                            }
+                        itemsIndexed(agenda, key = { _, cell -> cell.epochMillis }) { position, cell ->
+                            AgendaRow(
+                                cell = cell,
+                                occasions = index.on(cell.year, cell.month, cell.day),
+                                languageTag = languageTag,
+                                numeralMode = numeralMode,
+                                first = position == 0,
+                                last = position == agenda.lastIndex,
+                                onClick = {
+                                    val date = Instant.ofEpochMilli(cell.epochMillis).atZone(zone).toLocalDate()
+                                    selectedIsoDate = date.toString()
+                                    monthOffset = monthOffsetFor(date, zone, todayEpoch)
+                                    viewMode = CalendarViewMode.MONTH
+                                },
+                            )
                         }
                     }
                 }
@@ -583,37 +568,28 @@ fun CalendarScreen(
                         },
                     )
                     AnimatedVisibility(visible = occasionSearchOpen || occasionQuery.isNotBlank()) {
-                        OutlinedTextField(
+                        IosSearchField(
                             value = occasionQuery,
                             onValueChange = { occasionQuery = it },
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
-                            placeholder = { Text(stringResource(R.string.calendar_search_occasions)) },
-                            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                            trailingIcon = {
-                                if (occasionQuery.isNotBlank()) {
-                                    IconButton(onClick = { occasionQuery = "" }) {
-                                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.calendar_search_clear))
-                                    }
-                                }
-                            },
-                            singleLine = true,
-                            shape = MaterialTheme.shapes.large,
+                            placeholder = stringResource(R.string.calendar_search_occasions),
+                            clearLabel = stringResource(R.string.calendar_search_clear),
+                            modifier = Modifier.padding(horizontal = MarbleSpacing.lg, vertical = MarbleSpacing.xs),
                         )
                     }
                     LazyRow(
                         modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 2.dp),
+                        contentPadding = PaddingValues(horizontal = MarbleSpacing.lg, vertical = MarbleSpacing.xs),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         item(key = "scope") {
-                            FilterChip(
+                            IosChip(
                                 selected = upcomingOnly,
                                 onClick = { upcomingOnly = !upcomingOnly },
                                 label = { Text(stringResource(R.string.calendar_filter_upcoming_only)) },
                             )
                         }
                         item(key = "favorites") {
-                            FilterChip(
+                            IosChip(
                                 selected = favoritesOnly,
                                 onClick = { favoritesOnly = !favoritesOnly },
                                 label = {
@@ -628,29 +604,29 @@ fun CalendarScreen(
                             )
                         }
                         item(key = "holidays") {
-                            FilterChip(selected = holidaysOnly, onClick = { holidaysOnly = !holidaysOnly },
+                            IosChip(selected = holidaysOnly, onClick = { holidaysOnly = !holidaysOnly },
                                 label = { Text(stringResource(R.string.calendar_filter_holidays)) })
                         }
                         item(key = "culture") {
-                            FilterChip(selected = culturalOnly, onClick = { culturalOnly = !culturalOnly },
+                            IosChip(selected = culturalOnly, onClick = { culturalOnly = !culturalOnly },
                                 label = { Text(stringResource(R.string.calendar_filter_culture)) })
                         }
                         if (educationEnabled) {
                             item(key = "school") {
-                                FilterChip(selected = educationOnly, onClick = { educationOnly = !educationOnly },
+                                IosChip(selected = educationOnly, onClick = { educationOnly = !educationOnly },
                                     label = { Text(stringResource(R.string.calendar_filter_school)) })
                             }
                             item(key = "academic") {
-                                FilterChip(selected = academicYear, onClick = { academicYear = !academicYear },
+                                IosChip(selected = academicYear, onClick = { academicYear = !academicYear },
                                     label = { Text(stringResource(R.string.calendar_academic_scope)) })
                             }
                             item(key = "programs") {
-                                TextButton(onClick = { showPrograms = true }) { Text(stringResource(R.string.school_programs_title)) }
+                                IosTextButton(onClick = { showPrograms = true }) { Text(stringResource(R.string.school_programs_title)) }
                             }
                         }
                         if (activeFilterCount > 0 || occasionQuery.isNotBlank()) {
                             item(key = "reset") {
-                                TextButton(onClick = {
+                                IosTextButton(onClick = {
                                     occasionQuery = ""
                                     filterCategory = null
                                     filterCalendar = null
@@ -669,18 +645,18 @@ fun CalendarScreen(
                     if (monthCounts.size > 1) {
                         LazyRow(
                             modifier = Modifier.fillMaxWidth(),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 2.dp),
+                            contentPadding = PaddingValues(horizontal = MarbleSpacing.lg, vertical = MarbleSpacing.xs),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             item(key = "all-months") {
-                                FilterChip(
+                                IosChip(
                                     selected = occasionMonth == null,
                                     onClick = { occasionMonth = null },
                                     label = { Text(stringResource(R.string.calendar_month_all)) },
                                 )
                             }
                             items((1..12).filter { (monthCounts[it] ?: 0) > 0 }, key = { it }) { month ->
-                                FilterChip(
+                                IosChip(
                                     selected = occasionMonth == month,
                                     onClick = { occasionMonth = if (occasionMonth == month) null else month },
                                     label = {
@@ -710,8 +686,11 @@ fun CalendarScreen(
                     } else {
                         LazyColumn(
                             modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 16.dp + LocalGlassNavInset.current),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            contentPadding = PaddingValues(
+                                start = MarbleSpacing.lg,
+                                end = MarbleSpacing.lg,
+                                bottom = MarbleSpacing.lg + LocalGlassNavInset.current,
+                            ),
                         ) {
                             monthGroups.forEach { group ->
                                 item(key = "occasions-month-${group.month}-${group.year}") {
@@ -724,7 +703,8 @@ fun CalendarScreen(
                                 }
                                 val expanded = group.month in expandedMonthSet || occasionQuery.isNotBlank()
                                 val shown = if (expanded) group.rows else group.rows.take(OCCASIONS_PER_MONTH)
-                                items(shown, key = { "${it.year}-${it.month}-${it.day}-${it.occasion.id}" }) { dated ->
+                                val foldable = group.rows.size > OCCASIONS_PER_MONTH && occasionQuery.isBlank()
+                                itemsIndexed(shown, key = { _, it -> "${it.year}-${it.month}-${it.day}-${it.occasion.id}" }) { position, dated ->
                                     val rowEpoch = remember(dated.year, dated.month, dated.day, zone) {
                                         PersianDateUtils.startOfJalaliDay(dated.year, dated.month, dated.day, zone)
                                     }
@@ -732,9 +712,9 @@ fun CalendarScreen(
                                         weekdayIndexFor(dated.year, dated.month, dated.day, zone)
                                     }
                                     OccasionRow(
-                                        month = dated.month,
+                                        first = position == 0,
+                                        last = position == shown.lastIndex && !foldable,
                                         day = dated.day,
-                                        year = dated.year,
                                         occasion = dated.occasion,
                                         languageTag = languageTag,
                                         numeralMode = numeralMode,
@@ -752,33 +732,25 @@ fun CalendarScreen(
                                         },
                                     )
                                 }
-                                if (!expanded && group.rows.size > OCCASIONS_PER_MONTH) {
+                                if (foldable) {
                                     item(key = "occasions-more-${group.month}") {
-                                        TextButton(
-                                            onClick = {
-                                                val next = expandedMonthSet + group.month
-                                                expandedMonths = next.joinToString(",")
-                                            },
-                                            modifier = Modifier.align(Alignment.Start),
-                                        ) {
-                                            Text(
+                                        IosRow(
+                                            title = if (expanded) {
+                                                stringResource(R.string.calendar_show_less)
+                                            } else {
                                                 TextNormalizer.formatDigits(
                                                     stringResource(R.string.calendar_show_more_occasions, group.rows.size - OCCASIONS_PER_MONTH),
                                                     numeralMode,
-                                                ),
-                                            )
-                                        }
-                                    }
-                                } else if (group.month in expandedMonthSet && group.rows.size > OCCASIONS_PER_MONTH) {
-                                    item(key = "occasions-less-${group.month}") {
-                                        TextButton(
-                                            onClick = {
-                                                expandedMonths = (expandedMonthSet - group.month).joinToString(",")
+                                                )
                                             },
-                                            modifier = Modifier.align(Alignment.Start),
-                                        ) {
-                                            Text(stringResource(R.string.calendar_show_less))
-                                        }
+                                            titleColor = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.iosCell(first = false, last = true),
+                                            onClick = {
+                                                val next = if (expanded) expandedMonthSet - group.month else expandedMonthSet + group.month
+                                                expandedMonths = next.joinToString(",")
+                                            },
+                                            trailing = { IosExpandChevron(expanded) },
+                                        )
                                     }
                                 }
                             }
@@ -790,10 +762,10 @@ fun CalendarScreen(
             CalendarViewMode.YEAR -> {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 108.dp),
-                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
-                    contentPadding = PaddingValues(top = 10.dp, bottom = 10.dp + LocalGlassNavInset.current),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f).padding(horizontal = MarbleSpacing.lg),
+                    contentPadding = PaddingValues(bottom = MarbleSpacing.lg + LocalGlassNavInset.current),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     items((1..12).toList()) { month ->
                         val monthRows = remember(index, monthData.year, month) {
@@ -808,79 +780,35 @@ fun CalendarScreen(
                                 monthOffset += month - monthData.monthIndex
                                 viewMode = CalendarViewMode.MONTH
                             },
-                            shape = MaterialTheme.shapes.large,
-                            color = if (isCurrentMonth) colors.primaryContainer else colors.surface,
-                            shadowElevation = if (isCurrentMonth) 2.dp else 1.dp,
-                            tonalElevation = if (isCurrentMonth) 2.dp else 0.5.dp,
-                            modifier = Modifier
-                                .heightIn(min = 88.dp)
-                                .then(
-                                    if (isCurrentMonth) Modifier.border(1.5.dp, colors.primary.copy(alpha = 0.6f), MaterialTheme.shapes.large)
-                                    else Modifier,
-                                ),
+                            shape = MaterialTheme.shapes.extraLarge,
+                            color = colors.surface,
+                            modifier = Modifier.heightIn(min = 104.dp),
                         ) {
                             Column(
-                                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
-                                horizontalAlignment = Alignment.Start,
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                Modifier.fillMaxWidth().padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xs),
                             ) {
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = if (isCurrentMonth) colors.primary else colors.surfaceVariant,
-                                    ) {
-                                        Text(
-                                            TextNormalizer.formatDigits(month.toString(), numeralMode),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isCurrentMonth) colors.onPrimary else colors.onSurfaceVariant,
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                        )
-                                    }
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        PersianDateUtils.monthName(month, languageTag),
-                                        style = MarbleTextStyles.itemTitle,
-                                        color = if (isCurrentMonth) colors.onPrimaryContainer else colors.onSurface,
-                                        modifier = Modifier.weight(1f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                if (isCurrentMonth) {
-                                    Text(
-                                        stringResource(R.string.calendar_today_marker),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = colors.primary,
-                                    )
-                                } else if (count > 0) {
-                                    Text(
-                                        TextNormalizer.formatDigits(stringResource(R.string.calendar_occasions_short, count), numeralMode),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = colors.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
+                                Text(
+                                    PersianDateUtils.monthName(month, languageTag),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = if (isCurrentMonth) colors.primary else colors.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    TextNormalizer.formatDigits(stringResource(R.string.calendar_occasions_short, count), numeralMode),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                                 if (holidayCount > 0) {
                                     Text(
-                                        TextNormalizer.formatDigits("$holidayCount ${stringResource(R.string.calendar_weekend_marker)}", numeralMode),
-                                        style = MaterialTheme.typography.labelSmall,
+                                        TextNormalizer.formatDigits(stringResource(R.string.calendar_holidays_count, holidayCount), numeralMode),
+                                        style = MaterialTheme.typography.bodySmall,
                                         color = colors.error,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     )
-                                }
-                                Spacer(Modifier.height(2.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    monthRows.take(7).forEach { (_, occasion) ->
-                                        Box(
-                                            Modifier
-                                                .size(if (occasion.isHoliday) 5.dp else 4.dp)
-                                                .clip(CircleShape)
-                                                .background(if (occasion.isHoliday) colors.error else categoryColor(occasion.category)),
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -894,26 +822,9 @@ fun CalendarScreen(
 /** True when the browsable list has nothing left to show. */
 private fun occasionListIsEmpty(groups: List<OccasionMonthGroup>): Boolean = groups.all { it.rows.isEmpty() }
 
-@Composable
-private fun AgendaSummaryChip(text: String, color: Color) {
-    Surface(
-        shape = CircleShape,
-        color = color.copy(alpha = 0.12f),
-    ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = color,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
 /**
- * Unified Calendar Command Card: combines the Month/Year navigator, today's triple-date line,
- * quick-action tools, and the 4-way view switch into one compact, intelligent header.
+ * The calendar's header: the month as a large title with today's three dates above it, the two
+ * arrows, the four views and the two shortcuts. It sits on the page, not in a card.
  */
 @Composable
 private fun CalendarCommandCard(
@@ -933,218 +844,105 @@ private fun CalendarCommandCard(
     onToday: () -> Unit,
     onOpenGoToDate: () -> Unit,
 ) {
-    val shape = MaterialTheme.shapes.extraLarge
     val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-        shape = shape,
-        color = colors.surface,
-        shadowElevation = 3.dp,
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = MarbleSpacing.lg).padding(top = MarbleSpacing.md, bottom = MarbleSpacing.lg),
+        verticalArrangement = Arrangement.spacedBy(MarbleSpacing.md),
     ) {
-        Box(
-            Modifier.background(
-                Brush.linearGradient(
-                    listOf(
-                        colors.primaryContainer.copy(alpha = 0.60f),
-                        colors.surface,
-                        colors.secondaryContainer.copy(alpha = 0.45f),
-                    ),
-                ),
-                shape,
-            ),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.xs),
         ) {
+            // Tapping the month title is the go-to-date action; it is labelled as such
+            // instead of also carrying a duplicate edit button in this row (C-1).
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                // One title row: [previous] [month + the three dates] [next]. The triple date used to
-                // have a line of its own far below the month it belongs to.
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    CalendarStepButton(
-                        icon = if (rtl) Icons.Outlined.ChevronRight else Icons.Outlined.ChevronLeft,
-                        description = stringResource(if (yearScope) R.string.calendar_previous_year else R.string.calendar_previous_month),
-                        onClick = onPrevious,
-                    )
-                    // Tapping the month title is the go-to-date action; it is labelled as such
-                    // instead of also carrying a duplicate edit button in this row (C-1).
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(MaterialTheme.shapes.medium)
-                            .clickable(
-                                onClickLabel = stringResource(R.string.calendar_go_to_date),
-                                role = Role.Button,
-                                onClick = onOpenGoToDate,
-                            )
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Crossfade(
-                            targetState = monthLabel,
-                            animationSpec = MarbleMotion.effects(),
-                            label = "calendarMonthLabel",
-                        ) { label ->
-                            Text(
-                                label,
-                                style = MarbleTextStyles.sectionTitle,
-                                textAlign = TextAlign.Center,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Text(
-                            PersianDateUtils.tripleDate(todayEpoch, languageTag, numeralMode, lunarOffsetDays, lunarAnchors = lunarAnchors),
-                            style = MarbleTextStyles.microLabel,
-                            color = colors.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    CalendarStepButton(
-                        icon = if (rtl) Icons.Outlined.ChevronLeft else Icons.Outlined.ChevronRight,
-                        description = stringResource(if (yearScope) R.string.calendar_next_year else R.string.calendar_next_month),
-                        onClick = onNext,
-                    )
-                }
-
-                // Two labelled shortcuts instead of two bare text buttons with no hierarchy.
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Surface(
-                        onClick = onToday,
-                        shape = CircleShape,
-                        color = if (isAwayFromToday) colors.primary else colors.surface.copy(alpha = 0.85f),
-                        contentColor = if (isAwayFromToday) colors.onPrimary else colors.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                stringResource(R.string.calendar_today),
-                                style = MarbleTextStyles.metaLabel,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(MaterialTheme.shapes.medium)
+                    .clickable(
+                        onClickLabel = stringResource(R.string.calendar_go_to_date),
+                        role = Role.Button,
                         onClick = onOpenGoToDate,
-                        shape = CircleShape,
-                        color = colors.surface.copy(alpha = 0.85f),
-                        contentColor = colors.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                stringResource(R.string.calendar_go_to_date),
-                                style = MarbleTextStyles.metaLabel,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-
-                CalendarViewSwitch(
-                    selected = selectedViewMode,
-                    onSelect = onSelectViewMode,
+                    )
+                    .padding(horizontal = MarbleSpacing.xs),
+            ) {
+                Text(
+                    PersianDateUtils.tripleDate(todayEpoch, languageTag, numeralMode, lunarOffsetDays, lunarAnchors = lunarAnchors),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
+                Crossfade(
+                    targetState = monthLabel,
+                    animationSpec = MarbleMotion.effects(),
+                    label = "calendarMonthLabel",
+                ) { label ->
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
             }
+            CalendarStepButton(
+                icon = if (rtl) Icons.Outlined.ChevronRight else Icons.Outlined.ChevronLeft,
+                description = stringResource(if (yearScope) R.string.calendar_previous_year else R.string.calendar_previous_month),
+                onClick = onPrevious,
+            )
+            CalendarStepButton(
+                icon = if (rtl) Icons.Outlined.ChevronLeft else Icons.Outlined.ChevronRight,
+                description = stringResource(if (yearScope) R.string.calendar_next_year else R.string.calendar_next_month),
+                onClick = onNext,
+            )
+        }
+
+        CalendarViewSwitch(
+            selected = selectedViewMode,
+            onSelect = onSelectViewMode,
+        )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
+            // Filled while the page shows another day, so the way back is the loudest thing here.
+            IosChip(
+                selected = isAwayFromToday,
+                onClick = onToday,
+                leadingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                label = { Text(stringResource(R.string.calendar_today), maxLines = 1) },
+            )
+            IosChip(
+                selected = false,
+                onClick = onOpenGoToDate,
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                label = { Text(stringResource(R.string.calendar_go_to_date), maxLines = 1) },
+            )
         }
     }
 }
 
 @Composable
 private fun CalendarStepButton(icon: ImageVector, description: String, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
-        modifier = Modifier.minimumInteractiveComponentSize(),
-    ) {
-        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-            Icon(
-                icon,
-                contentDescription = description,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-    }
+    IosCircleButton(icon = icon, contentDescription = description, onClick = onClick)
 }
 
-/** Four equally weighted segments inside the command card. */
+/** The four views as one segmented control. */
 @Composable
 private fun CalendarViewSwitch(selected: CalendarViewMode, onSelect: (CalendarViewMode) -> Unit) {
-    // One motion vocabulary: the theme's effect spec, and snap when the user asks for less.
-    val colorSpec: androidx.compose.animation.core.AnimationSpec<Color> = MarbleMotion.effects()
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().selectableGroup().padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            CalendarViewMode.entries.forEach { mode ->
-                val isSelected = mode == selected
-                val background by animateColorAsState(
-                    targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    animationSpec = colorSpec,
-                    label = "viewSwitchBackground",
-                )
-                val foreground by animateColorAsState(
-                    targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    animationSpec = colorSpec,
-                    label = "viewSwitchForeground",
-                )
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = background,
-                    shadowElevation = if (isSelected) 2.dp else 0.dp,
-                    modifier = Modifier
-                        .weight(1f)
-                        .minimumInteractiveComponentSize()
-                        .clip(MaterialTheme.shapes.medium)
-                        .selectable(selected = isSelected, role = Role.Tab) { onSelect(mode) },
-                ) {
-                    Text(
-                        when (mode) {
-                            CalendarViewMode.MONTH -> stringResource(R.string.calendar_view_month)
-                            CalendarViewMode.AGENDA -> stringResource(R.string.calendar_view_agenda)
-                            CalendarViewMode.OCCASIONS -> stringResource(R.string.calendar_view_occasions)
-                            CalendarViewMode.YEAR -> stringResource(R.string.calendar_view_year)
-                        },
-                        style = MarbleTextStyles.metaLabel,
-                        color = foreground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                    )
-                }
+    IosSegmentedControl(
+        options = CalendarViewMode.entries.map { mode ->
+            when (mode) {
+                CalendarViewMode.MONTH -> stringResource(R.string.calendar_view_month)
+                CalendarViewMode.AGENDA -> stringResource(R.string.calendar_view_agenda)
+                CalendarViewMode.OCCASIONS -> stringResource(R.string.calendar_view_occasions)
+                CalendarViewMode.YEAR -> stringResource(R.string.calendar_view_year)
             }
-        }
-    }
+        },
+        selectedIndex = CalendarViewMode.entries.indexOf(selected),
+        onSelect = { onSelect(CalendarViewMode.entries[it]) },
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -1163,7 +961,7 @@ private fun OccasionBrowseToolbar(
     onExport: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = MarbleSpacing.lg + MarbleSpacing.xs, end = MarbleSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -1173,7 +971,7 @@ private fun OccasionBrowseToolbar(
                     else stringResource(R.string.calendar_all_year_occasions, year),
                     numeralMode,
                 ),
-                style = MarbleTextStyles.itemTitle,
+                style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1187,7 +985,7 @@ private fun OccasionBrowseToolbar(
             Icon(
                 if (searchOpen) Icons.Outlined.Close else Icons.Outlined.Search,
                 contentDescription = stringResource(R.string.calendar_search_occasions),
-                tint = if (searchOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = MaterialTheme.colorScheme.primary,
             )
         }
         Box {
@@ -1195,7 +993,7 @@ private fun OccasionBrowseToolbar(
                 Icon(
                     Icons.Outlined.FilterAlt,
                     contentDescription = stringResource(R.string.calendar_filters_title),
-                    tint = if (activeFilterCount > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = MaterialTheme.colorScheme.primary,
                 )
             }
             if (activeFilterCount > 0) {
@@ -1220,7 +1018,11 @@ private fun OccasionBrowseToolbar(
                     // indicator that morphs between rounded polygons.
                     LoadingIndicator(modifier = Modifier.size(20.dp))
                 } else {
-                Icon(Icons.Outlined.Download, contentDescription = stringResource(R.string.calendar_export_ics))
+                Icon(
+                    Icons.Outlined.IosShare,
+                    contentDescription = stringResource(R.string.calendar_export_ics),
+                    tint = MaterialTheme.colorScheme.primary.copy(alpha = if (canExport) 1f else 0.4f),
+                )
             }
         }
     }
@@ -1233,12 +1035,10 @@ private fun WeekdayHeader(weekStartsSaturday: Boolean, thursdayWeekendEnabled: B
         R.string.calendar_sat, R.string.calendar_sun, R.string.calendar_mon, R.string.calendar_tue,
         R.string.calendar_wed, R.string.calendar_thu, R.string.calendar_fri,
     )
-    // No card around the letters: the grid below is the only panel, and these labels simply sit on
-    // top of their own columns (3dp inset + 8dp grid padding keeps them exactly aligned).
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 2.dp),
+            .padding(bottom = MarbleSpacing.sm),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         order.forEach { weekdayIndex ->
@@ -1248,8 +1048,7 @@ private fun WeekdayHeader(weekStartsSaturday: Boolean, thursdayWeekendEnabled: B
                 modifier = Modifier.weight(1f),
                 textAlign = TextAlign.Center,
                 color = if (isWeekend) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MarbleTextStyles.metaLabel,
-                fontWeight = if (isWeekend) FontWeight.SemiBold else FontWeight.Medium,
+                style = MaterialTheme.typography.labelSmall,
             )
         }
     }
@@ -1342,7 +1141,7 @@ private fun DayCellView(
         }
         // One tidy strip: at most three dots, one per distinct category, plus a task dot (V-6).
         if (cell.inDisplayedMonth) {
-            EnhancedDayBloomDot(occasions = occasions, selected = selected, taskCount = cell.taskCount)
+            EnhancedDayBloomDot(occasions = occasions, taskCount = cell.taskCount)
         } else {
             // Keep every row the same height so the grid never jumps between weeks.
             Box(Modifier.height(8.dp))
@@ -1376,328 +1175,215 @@ private fun SelectedDayCard(
         PersianDateUtils.startOfJalaliDay(persian.year, persian.month, persian.day) ?: System.currentTimeMillis()
     }
     val secondaryDates = remember(epoch, languageTag, numeralMode, lunarOffsetDays, zone, lunarAnchors) {
-        val gregorian = PersianDateUtils.gregorianDate(epoch, Locale.forLanguageTag(languageTag), zone)
+        val day = Instant.ofEpochMilli(epoch).atZone(zone).toLocalDate()
+        val month = PersianDateUtils.gregorianMonthNames(languageTag)[day.monthValue - 1]
+        val gregorian = if (languageTag == "fa") "${day.dayOfMonth} $month ${day.year}" else "$month ${day.dayOfMonth}, ${day.year}"
         val lunar = PersianDateUtils.lunarDate(epoch, languageTag, NumeralMode.LATIN, lunarOffsetDays, zone, lunarAnchors)
         TextNormalizer.formatDigits("$gregorian  ·  $lunar", numeralMode)
     }
     val daysDelta = remember(date, todayDate) { ChronoUnit.DAYS.between(todayDate, date) }
     val isHoliday = occasions.any(Occasion::isHoliday)
     val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = colors.surfaceContainer,
-        shadowElevation = 2.dp,
-        tonalElevation = 1.dp,
-    ) {
-        // No nested scroll and no height cap: the month view's single LazyColumn scrolls this
-        // card together with the page (docs/UI_COUNCIL_REVIEW.md, C-3).
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+    // No nested scroll and no height cap: the month view's single LazyColumn scrolls these
+    // blocks together with the page (docs/UI_COUNCIL_REVIEW.md, C-3).
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(IosMetrics.groupGap)) {
+        IosGroup {
             // The day opens with its own number tile: the eye lands on "which day is this?" before
             // it starts reading the two other calendars underneath.
             Row(
+                Modifier.fillMaxWidth().padding(IosMetrics.inset),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(IosMetrics.tileGap),
             ) {
                 Column(
                     Modifier
                         .width(58.dp)
                         .clip(MaterialTheme.shapes.large)
-                        .background(colors.primary)
-                        .padding(vertical = 9.dp),
+                        .background(if (isHoliday) IosColors.Red else IosColors.Blue)
+                        .padding(vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(1.dp),
                 ) {
                     Text(
-                        TextNormalizer.formatDigits(persian.day.toString(), numeralMode),
-                        style = MarbleTextStyles.sectionTitle,
-                        color = colors.onPrimary,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
                         PersianDateUtils.monthName(persian.month, languageTag),
-                        style = MarbleTextStyles.microLabel,
-                        color = colors.onPrimary.copy(alpha = 0.88f),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    Text(
+                        TextNormalizer.formatDigits(persian.day.toString(), numeralMode),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1,
+                    )
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         PersianDateUtils.fullDateWithWeekday(epoch, languageTag, numeralMode),
-                        style = MarbleTextStyles.itemTitle,
+                        style = MaterialTheme.typography.titleMedium,
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         secondaryDates,
-                        style = MarbleTextStyles.metaLabel,
+                        style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (daysDelta >= 0L) {
-                            Surface(
-                                shape = CircleShape,
-                                color = if (daysDelta == 0L) colors.primary.copy(alpha = 0.16f) else colors.secondaryContainer,
-                            ) {
-                                Text(
-                                    TextNormalizer.formatDigits(daysLeftLabel(daysDelta), numeralMode),
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                    style = MarbleTextStyles.microLabel,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (daysDelta == 0L) colors.primary else colors.onSecondaryContainer,
-                                )
-                            }
-                        }
-                        if (isHoliday) {
-                            Surface(shape = CircleShape, color = colors.errorContainer) {
-                                Text(
-                                    stringResource(R.string.calendar_holiday_badge),
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                    style = MarbleTextStyles.microLabel,
-                                    color = colors.onErrorContainer,
-                                )
-                            }
-                        }
+                    val state = listOfNotNull(
+                        TextNormalizer.formatDigits(daysLeftLabel(daysDelta), numeralMode).takeIf { daysDelta >= 0L },
+                        stringResource(R.string.calendar_holiday_badge).takeIf { isHoliday },
+                    )
+                    if (state.isNotEmpty()) {
+                        Text(
+                            state.joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isHoliday) colors.error else colors.primary,
+                        )
                     }
                 }
             }
             // The two things a day card is for, said in words: add a task, or jump to the next
             // working day. Two bare round icons used to sit here with no label at all.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Surface(
-                    onClick = onAddTask,
-                    shape = CircleShape,
-                    color = colors.primary,
-                    contentColor = colors.onPrimary,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            stringResource(R.string.calendar_quick_add),
-                            style = MarbleTextStyles.metaLabel,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                Surface(
-                    onClick = onOpenWorkday,
-                    shape = CircleShape,
-                    color = colors.secondaryContainer,
-                    contentColor = colors.onSecondaryContainer,
-                    modifier = Modifier.weight(1.25f),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(Icons.Outlined.WorkOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            stringResource(R.string.calendar_workday_title),
-                            style = MarbleTextStyles.metaLabel,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-            HorizontalDivider(color = colors.outline.copy(alpha = 0.16f))
-            if (occasions.isEmpty()) {
-                Text(
-                    stringResource(R.string.calendar_no_occasions),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
+            IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+            IosRow(
+                title = stringResource(R.string.calendar_quick_add),
+                icon = Icons.Outlined.Add,
+                iconColor = IosColors.Green,
+                chevron = true,
+                onClick = onAddTask,
+            )
+            IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+            IosRow(
+                title = stringResource(R.string.calendar_workday_title),
+                icon = Icons.Outlined.WorkOutline,
+                iconColor = IosColors.Brown,
+                chevron = true,
+                onClick = onOpenWorkday,
+            )
+        }
+
+        IosGroup(header = stringResource(R.string.calendar_day_occasions_label)) {
+            if (occasions.isEmpty()) DayNote(stringResource(R.string.calendar_no_occasions))
+            occasions.forEachIndexed { index, occasion ->
+                if (index > 0) IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+                val category = stringResource(categoryLabelRes(occasion.category))
+                IosRow(
+                    title = occasion.title(languageTag),
+                    subtitle = if (occasion.isHoliday) "$category · ${stringResource(R.string.calendar_holiday_badge)}" else category,
+                    icon = occasionIcon(occasion.category),
+                    iconColor = occasionTile(occasion.category, occasion.isHoliday),
+                    chevron = true,
+                    onClickLabel = stringResource(R.string.calendar_plan_action),
+                    onClick = { onPlanOccasion(occasion, epoch) },
+                    trailing = { FavoriteStar(occasion.id in favoriteOccasionIds) { onToggleFavorite(occasion.id) } },
                 )
-            } else {
-                Text(
-                    stringResource(R.string.calendar_day_occasions_label),
-                    style = MarbleTextStyles.metaLabel,
-                    color = colors.primary,
-                )
-                occasions.forEach { occasion ->
-                    val isFavorite = occasion.id in favoriteOccasionIds
-                    val accent = categoryColor(occasion.category)
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = colors.surface.copy(alpha = 0.78f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(
-                                onClickLabel = stringResource(R.string.calendar_plan_action),
-                                role = Role.Button,
-                            ) { onPlanOccasion(occasion, epoch) },
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 10.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Box(
-                                Modifier
-                                    .width(4.dp)
-                                    .height(26.dp)
-                                    .clip(RoundedCornerShape(2.dp))
-                                    .background(accent),
-                            )
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                Text(
-                                    occasion.title(languageTag),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    stringResource(categoryLabelRes(occasion.category)),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = accent,
-                                )
-                            }
-                            if (occasion.isHoliday) {
-                                Surface(shape = CircleShape, color = colors.error.copy(alpha = 0.12f)) {
-                                    Text(
-                                        stringResource(R.string.calendar_holiday_badge),
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = colors.error,
-                                    )
-                                }
-                            }
-                            IconButton(onClick = { onToggleFavorite(occasion.id) }) {
-                                Icon(
-                                    if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                                    contentDescription = stringResource(
-                                        if (isFavorite) R.string.calendar_favorite_remove else R.string.calendar_favorite_add,
-                                    ),
-                                    tint = colors.primary,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                            // Visual affordance only — the whole row already plans the occasion,
-                            // so a second nested button would double-focus in TalkBack (C-5).
-                            Icon(
-                                Icons.Outlined.AddTask,
-                                contentDescription = null,
-                                tint = colors.primary.copy(alpha = 0.7f),
-                                modifier = Modifier.padding(end = 6.dp).size(20.dp),
-                            )
-                        }
-                    }
-                }
             }
-            if (tasks.isNotEmpty()) {
-                HorizontalDivider(color = colors.outline.copy(alpha = 0.15f))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
+        }
+
+        IosGroup(
+            header = stringResource(R.string.calendar_day_tasks_label),
+            headerTrailing = {
+                if (tasks.isNotEmpty()) {
                     Text(
-                        stringResource(R.string.calendar_day_tasks_label),
-                        style = MarbleTextStyles.metaLabel,
-                        color = colors.primary,
-                    )
-                    Text(
-                        TextNormalizer.formatDigits(stringResource(R.string.calendar_tasks_count, tasks.size), numeralMode),
-                        style = MarbleTextStyles.microLabel,
+                        TextNormalizer.formatDigits(tasks.size.toString(), numeralMode),
+                        style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                     )
                 }
-                val sortedTasks = remember(tasks) { tasks.sortedBy { it.dueAtEpochMillis ?: Long.MAX_VALUE } }
-                val allDayLabel = stringResource(R.string.calendar_all_day)
-                sortedTasks.take(MAX_DAY_CARD_TASKS).forEach { task ->
-                    val due = task.dueAtEpochMillis
-                    val timeLabel = when {
+            },
+        ) {
+            if (tasks.isEmpty()) DayNote(stringResource(R.string.calendar_day_no_tasks))
+            val sortedTasks = remember(tasks) { tasks.sortedBy { it.dueAtEpochMillis ?: Long.MAX_VALUE } }
+            val allDayLabel = stringResource(R.string.calendar_all_day)
+            sortedTasks.take(MAX_DAY_CARD_TASKS).forEachIndexed { index, task ->
+                if (index > 0) IosSeparator()
+                val due = task.dueAtEpochMillis
+                IosRow(
+                    title = task.title,
+                    value = when {
                         due == null -> null
                         task.isAllDay -> allDayLabel
                         else -> TextNormalizer.formatDigits(
                             formatClock(Instant.ofEpochMilli(due).atZone(zone).toLocalTime()),
                             numeralMode,
                         )
-                    }
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(MaterialTheme.shapes.small)
-                            .clickable { onOpenTask(task) }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        if (timeLabel != null) {
-                            Surface(shape = CircleShape, color = colors.primary.copy(alpha = 0.12f)) {
-                                Text(
-                                    timeLabel,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = colors.primary,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                        Text(
-                            task.title,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-                if (sortedTasks.size > MAX_DAY_CARD_TASKS) {
-                    Text(
-                        TextNormalizer.formatDigits(stringResource(R.string.calendar_more_tasks, sortedTasks.size - MAX_DAY_CARD_TASKS), numeralMode),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.onSurfaceVariant,
-                    )
-                }
-            }
-            if (occasions.isEmpty() && tasks.isEmpty()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        Icons.Outlined.CalendarMonth,
-                        contentDescription = null,
-                        tint = colors.primary.copy(alpha = 0.7f),
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        stringResource(R.string.calendar_day_no_tasks),
-                        style = MarbleTextStyles.metaLabel,
-                        color = colors.onSurfaceVariant,
-                    )
-                }
-            }
-            if (monthBloom.isNotEmpty()) {
-                HorizontalDivider(color = colors.outline.copy(alpha = 0.14f))
-                OccasionBloomStrip(
-                    monthOccasions = monthBloom,
-                    languageTag = languageTag,
-                    onOccasionClick = onBloomOccasionClick,
+                    },
+                    titleColor = if (task.isCompleted) colors.onSurfaceVariant else colors.onSurface,
+                    chevron = true,
+                    onClick = { onOpenTask(task) },
                 )
             }
+            if (sortedTasks.size > MAX_DAY_CARD_TASKS) {
+                IosSeparator()
+                DayNote(TextNormalizer.formatDigits(stringResource(R.string.calendar_more_tasks, sortedTasks.size - MAX_DAY_CARD_TASKS), numeralMode))
+            }
+        }
+
+        if (monthBloom.isNotEmpty()) {
+            OccasionBloomStrip(
+                monthOccasions = monthBloom,
+                languageTag = languageTag,
+                onOccasionClick = onBloomOccasionClick,
+            )
         }
     }
 }
+
+/** The one line a block shows when it has nothing, or nothing more, to list. */
+@Composable
+private fun DayNote(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(IosMetrics.inset),
+    )
+}
+
+@Composable
+private fun FavoriteStar(isFavorite: Boolean, onToggle: () -> Unit) {
+    IconButton(onClick = onToggle) {
+        Icon(
+            if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+            contentDescription = stringResource(
+                if (isFavorite) R.string.calendar_favorite_remove else R.string.calendar_favorite_add,
+            ),
+            tint = if (isFavorite) IosColors.Yellow else MaterialTheme.colorScheme.outline,
+            modifier = Modifier.size(22.dp),
+        )
+    }
+}
+
+/** A day number with its weekday, the leading part of a row in a list of days. */
+@Composable
+private fun DayBadge(day: Int, weekdayIndex: Int, languageTag: String, numeralMode: NumeralMode, isHoliday: Boolean, isToday: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    val ink = when {
+        isToday -> colors.primary
+        isHoliday -> colors.error
+        else -> colors.onSurface
+    }
+    Column(Modifier.width(34.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            TextNormalizer.formatDigits(day.toString(), numeralMode),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = ink,
+            maxLines = 1,
+        )
+        Text(
+            PersianDateUtils.weekdayShort(weekdayIndex, languageTag),
+            style = MaterialTheme.typography.labelSmall,
+            color = if (isToday || isHoliday) ink else colors.onSurfaceVariant,
+            maxLines = 1,
+        )
+    }
+}
+
+/** Where a separator starts under a row that opens with a [DayBadge]. */
+private val DAY_BADGE_SEPARATOR = IosMetrics.inset + 34.dp + IosMetrics.tileGap
 
 @Composable
 private fun AgendaRow(
@@ -1705,126 +1391,49 @@ private fun AgendaRow(
     occasions: List<Occasion>,
     languageTag: String,
     numeralMode: NumeralMode,
+    first: Boolean,
+    last: Boolean,
     onClick: () -> Unit,
 ) {
-    val epoch = cell.epochMillis
     val colors = MaterialTheme.colorScheme
     val isHoliday = occasions.any(Occasion::isHoliday)
-    Surface(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (cell.isToday) Modifier.border(1.5.dp, colors.primary, MaterialTheme.shapes.large)
-                else Modifier,
-            ),
-        shape = MaterialTheme.shapes.large,
-        color = colors.surface,
-        tonalElevation = 1.dp,
-        shadowElevation = 0.5.dp,
-    ) {
+    Column(Modifier.iosCell(first, last)) {
         Row(
-            Modifier.fillMaxWidth().padding(12.dp),
+            Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onClick)
+                .heightIn(min = 60.dp)
+                .padding(horizontal = IosMetrics.inset, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(IosMetrics.tileGap),
         ) {
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = when {
-                    cell.isToday -> colors.primary
-                    isHoliday -> colors.error.copy(alpha = 0.14f)
-                    else -> colors.primaryContainer
-                },
-            ) {
-                Column(
-                    Modifier.widthIn(min = 48.dp).padding(horizontal = 10.dp, vertical = 7.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(1.dp),
-                ) {
-                    Text(
-                        TextNormalizer.formatDigits(cell.day.toString(), numeralMode),
-                        style = MarbleTextStyles.dayNumber,
-                        color = when {
-                            cell.isToday -> colors.onPrimary
-                            isHoliday -> colors.error
-                            else -> colors.onPrimaryContainer
-                        },
-                    )
-                    Text(
-                        PersianDateUtils.weekdayShort(cell.weekdayIndex, languageTag),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = when {
-                            cell.isToday -> colors.onPrimary.copy(alpha = 0.85f)
-                            isHoliday -> colors.error.copy(alpha = 0.85f)
-                            else -> colors.onPrimaryContainer.copy(alpha = 0.75f)
-                        },
-                    )
-                }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            DayBadge(cell.day, cell.weekdayIndex, languageTag, numeralMode, isHoliday, cell.isToday)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 occasions.take(3).forEach { occasion ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Box(
-                            Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(if (occasion.isHoliday) colors.error else categoryColor(occasion.category)),
-                        )
-                        Text(
-                            occasion.title(languageTag),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (occasion.isHoliday) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (occasion.isHoliday) colors.error else colors.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-                if (occasions.size > 3) {
                     Text(
-                        TextNormalizer.formatDigits(stringResource(R.string.calendar_more_occasions, occasions.size - 3), numeralMode),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.onSurfaceVariant,
+                        occasion.title(languageTag),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (occasion.isHoliday) colors.error else colors.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (cell.taskCount > 0) {
-                    Surface(
-                        shape = CircleShape,
-                        color = colors.primary.copy(alpha = 0.12f),
-                    ) {
-                        Text(
-                            TextNormalizer.formatDigits(stringResource(R.string.calendar_tasks_count, cell.taskCount), numeralMode),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.primary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        )
-                    }
-                }
-            }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                if (cell.isToday) {
-                    Surface(shape = CircleShape, color = colors.primaryContainer) {
-                        Text(
-                            stringResource(R.string.calendar_today_marker),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.primary,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                        )
-                    }
-                }
-                Text(
-                    PersianDateUtils.fullDate(epoch, languageTag, numeralMode),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.End,
+                val more = listOfNotNull(
+                    stringResource(R.string.calendar_today_marker).takeIf { cell.isToday },
+                    stringResource(R.string.calendar_more_occasions, occasions.size - 3).takeIf { occasions.size > 3 },
+                    stringResource(R.string.calendar_tasks_count, cell.taskCount).takeIf { cell.taskCount > 0 },
                 )
+                if (more.isNotEmpty()) {
+                    Text(
+                        TextNormalizer.formatDigits(more.joinToString(" · "), numeralMode),
+                        style = if (occasions.isEmpty()) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodySmall,
+                        color = if (occasions.isEmpty()) colors.onSurface else colors.onSurfaceVariant,
+                    )
+                }
             }
+            IosChevron()
         }
+        if (!last) IosSeparator(startInset = DAY_BADGE_SEPARATOR)
     }
 }
 
@@ -1836,36 +1445,26 @@ private fun OccasionMonthHeader(
     count: Int,
     numeralMode: NumeralMode,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    IosSectionHeader(
+        PersianDateUtils.monthName(month, languageTag),
+        Modifier.padding(top = MarbleSpacing.xl, bottom = MarbleSpacing.sm),
     ) {
         Text(
-            PersianDateUtils.monthName(month, languageTag),
-            style = MarbleTextStyles.sectionTitle,
-            color = MaterialTheme.colorScheme.primary,
+            TextNormalizer.formatDigits(stringResource(R.string.calendar_occasions_short, count), numeralMode),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Box(Modifier.weight(1f).height(1.dp).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)))
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)) {
-            Text(
-                TextNormalizer.formatDigits(stringResource(R.string.calendar_occasions_short, count), numeralMode),
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
     }
 }
 
 /**
- * One occasion in the list: two-line date chip, title, metadata chips, and favorite/plan actions.
+ * One occasion in the list: its day, the title with its category and the days left, and the star.
  */
 @Composable
 private fun OccasionRow(
-    month: Int,
+    first: Boolean,
+    last: Boolean,
     day: Int,
-    year: Int,
     occasion: Occasion,
     languageTag: String,
     numeralMode: NumeralMode,
@@ -1875,112 +1474,22 @@ private fun OccasionRow(
     onToggleFavorite: () -> Unit,
     onPlan: (() -> Unit)?,
 ) {
-    val accent = categoryColor(occasion.category)
-    val colors = MaterialTheme.colorScheme
-    val shape = MaterialTheme.shapes.medium
-    val planLabel = stringResource(R.string.calendar_plan_action)
-    Surface(
-        shape = shape,
-        color = colors.surface,
-        tonalElevation = 0.5.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (occasion.isHoliday) Modifier.border(1.dp, colors.error.copy(alpha = 0.22f), shape)
-                else Modifier,
-            )
-            .then(if (onPlan != null) Modifier.clickable(onClickLabel = planLabel, role = Role.Button, onClick = onPlan) else Modifier),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Box(Modifier.width(4.dp).height(36.dp).clip(RoundedCornerShape(2.dp)).background(accent))
-            Surface(
-                shape = MaterialTheme.shapes.small,
-                color = if (occasion.isHoliday) colors.errorContainer.copy(alpha = 0.45f) else colors.surfaceVariant.copy(alpha = 0.55f),
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.width(42.dp).padding(vertical = 4.dp),
-                ) {
-                    Text(
-                        TextNormalizer.formatDigits(day.toString(), numeralMode),
-                        style = MarbleTextStyles.dayNumber,
-                        color = if (occasion.isHoliday) colors.error else colors.onSurface,
-                    )
-                    Text(
-                        PersianDateUtils.weekdayShort(weekdayIndex, languageTag),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    occasion.title(languageTag),
-                    style = MarbleTextStyles.itemTitle,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    OccasionChip(
-                        text = stringResource(categoryLabelRes(occasion.category)),
-                        color = accent,
-                    )
-                    if (daysUntil != null && daysUntil >= 0) {
-                        OccasionChip(
-                            text = TextNormalizer.formatDigits(daysLeftLabel(daysUntil), numeralMode),
-                            color = colors.primary,
-                        )
-                    }
-                    if (occasion.isHoliday) {
-                        OccasionChip(
-                            text = stringResource(R.string.calendar_holiday_badge),
-                            color = colors.error,
-                        )
-                    }
-                }
-            }
-            IconButton(onClick = onToggleFavorite) {
-                Icon(
-                    if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                    contentDescription = stringResource(
-                        if (isFavorite) R.string.calendar_favorite_remove else R.string.calendar_favorite_add,
-                    ),
-                    tint = colors.primary,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            if (onPlan != null) {
-                // Visual affordance only — the whole row is the plan action (C-5).
-                Icon(
-                    Icons.Outlined.AddTask,
-                    contentDescription = null,
-                    tint = colors.primary.copy(alpha = 0.7f),
-                    modifier = Modifier.padding(end = 6.dp).size(20.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun OccasionChip(text: String, color: Color) {
-    Surface(shape = CircleShape, color = color.copy(alpha = 0.12f)) {
-        Text(
-            text,
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = color,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+    val details = listOfNotNull(
+        stringResource(categoryLabelRes(occasion.category)),
+        stringResource(R.string.calendar_holiday_badge).takeIf { occasion.isHoliday },
+        daysUntil?.takeIf { it >= 0 }?.let { daysLeftLabel(it) },
+    ).joinToString(" · ")
+    Column(Modifier.iosCell(first, last)) {
+        IosRow(
+            title = occasion.title(languageTag),
+            subtitle = TextNormalizer.formatDigits(details, numeralMode),
+            leading = { DayBadge(day, weekdayIndex, languageTag, numeralMode, occasion.isHoliday) },
+            chevron = onPlan != null,
+            onClickLabel = stringResource(R.string.calendar_plan_action),
+            onClick = onPlan,
+            trailing = { FavoriteStar(isFavorite, onToggleFavorite) },
         )
+        if (!last) IosSeparator(startInset = DAY_BADGE_SEPARATOR)
     }
 }
 
@@ -2014,6 +1523,26 @@ fun categoryColor(category: OccasionCategory): Color {
         OccasionCategory.INTERNATIONAL -> if (darkSurface) Color(0xFF8FB8F8) else Color(0xFF2F62B8)
         OccasionCategory.EDUCATIONAL -> if (darkSurface) Color(0xFFE3B65C) else Color(0xFF8A5A12)
     }
+}
+
+/** The glyph of an occasion's icon tile, one per category in every list of the app. */
+fun occasionIcon(category: OccasionCategory): ImageVector = when (category) {
+    OccasionCategory.OFFICIAL -> Icons.Outlined.AccountBalance
+    OccasionCategory.NATIONAL -> Icons.Outlined.Flag
+    OccasionCategory.RELIGIOUS -> Icons.Outlined.NightsStay
+    OccasionCategory.PERSONAL -> Icons.Outlined.Person
+    OccasionCategory.INTERNATIONAL -> Icons.Outlined.Public
+    OccasionCategory.EDUCATIONAL -> Icons.Outlined.School
+}
+
+/** The tile behind [occasionIcon]. A public holiday is red whatever its category, as on a wall calendar. */
+fun occasionTile(category: OccasionCategory, isHoliday: Boolean): Color = if (isHoliday) IosColors.Red else when (category) {
+    OccasionCategory.OFFICIAL -> IosColors.Blue
+    OccasionCategory.NATIONAL -> IosColors.Green
+    OccasionCategory.RELIGIOUS -> IosColors.Teal
+    OccasionCategory.PERSONAL -> IosColors.Purple
+    OccasionCategory.INTERNATIONAL -> IosColors.Indigo
+    OccasionCategory.EDUCATIONAL -> IosColors.Brown
 }
 
 internal fun categoryLabelRes(category: OccasionCategory): Int = when (category) {

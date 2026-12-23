@@ -12,10 +12,10 @@ class StudentCalendarSettingsTest {
     fun `school calendar is a visible one tap calendar setting`() {
         val source = settingsScreen()
         val calendarSection = source
-            .substringAfter("SettingsSection(\n            title = stringResource(R.string.settings_calendar)")
-            .substringBefore("SettingsSection(title = stringResource(R.string.settings_occasion_sources)")
+            .substringAfter("private fun CalendarPage(")
+            .substringBefore("\n@Composable")
 
-        assertTrue(calendarSection.contains("text = stringResource(R.string.settings_education_mode)"))
+        assertTrue(calendarSection.contains("title = stringResource(R.string.settings_education_mode)"))
         assertTrue(calendarSection.contains("subtitle = stringResource(R.string.settings_education_hint)"))
         assertTrue(calendarSection.contains("checked = settings.educationModeEnabled"))
         assertTrue(calendarSection.contains("educationModeEnabled = it"))

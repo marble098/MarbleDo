@@ -102,6 +102,23 @@ fun calendarMonthNames(mode: CalendarDisplayMode, languageTag: String): List<Str
     CalendarDisplayMode.ISLAMIC_CIVIL -> PersianDateUtils.islamicMonthNames(languageTag)
 }
 
+/** The first day of the month that contains [date], in the calendar the user reads. */
+fun calendarMonthStart(date: LocalDate, mode: CalendarDisplayMode, zone: ZoneId = ZoneId.systemDefault()): LocalDate =
+    SchedulingCalendar.shiftMonths(date, 0, mode, zone)
+
+/** Year and zero-based month of [date] in [mode]; the month is an index into [calendarMonthNames]. */
+fun calendarMonthOf(date: LocalDate, mode: CalendarDisplayMode, zone: ZoneId = ZoneId.systemDefault()): Pair<Int, Int> =
+    SchedulingCalendar.fieldsOf(date, mode, zone).let { it.year to it.month }
+
+/** The same day [months] later in [mode]. A day the target month does not have becomes its last day. */
+fun plusCalendarMonths(date: LocalDate, months: Int, mode: CalendarDisplayMode, zone: ZoneId = ZoneId.systemDefault()): LocalDate {
+    val day = SchedulingCalendar.fieldsOf(date, mode, zone).day
+    val first = SchedulingCalendar.shiftMonths(date, months, mode, zone)
+    val month = SchedulingCalendar.fieldsOf(first, mode, zone)
+    val length = SchedulingCalendar.daysInMonth(month.year, month.month, mode, zone)
+    return first.plusDays((minOf(day, length) - 1).toLong())
+}
+
 /** Latin 24-hour clock text such as `14:30`. Callers apply the numeral mode to the full sentence. */
 fun formatClock(time: LocalTime): String = String.format(Locale.ROOT, "%02d:%02d", time.hour, time.minute)
 
@@ -120,6 +137,19 @@ fun formatScheduleSummary(
     val day = "$weekday ${fields.day} $monthName ${fields.year}"
     val text = if (time == null) day else "$day · ${formatClock(time)}"
     return TextNormalizer.formatDigits(text, numeralMode)
+}
+
+/** Example: `۱۲ آبان ۱۴۰۵`: the same date without the weekday, for lists of dates that are weeks away. */
+fun formatCalendarDate(
+    date: LocalDate,
+    calendarMode: CalendarDisplayMode,
+    languageTag: String,
+    numeralMode: NumeralMode,
+    zone: ZoneId = ZoneId.systemDefault(),
+): String {
+    val fields = SchedulingCalendar.fieldsOf(date, calendarMode, zone)
+    val monthName = calendarMonthNames(calendarMode, languageTag).getOrElse(fields.month) { "" }
+    return TextNormalizer.formatDigits("${fields.day} $monthName ${fields.year}", numeralMode)
 }
 
 /** Saturday = 0 through Friday = 6, matching the Persian week used throughout the app. */

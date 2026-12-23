@@ -28,8 +28,13 @@ Rules every layout obeys
 ------------------------
 
 * **Rows, not towers.** The header is one row (date … state), each task is one row
-  (title … meta), and the occasion label and value share one row. A line that can
-  sit beside another line does not get a line of its own.
+  (title … when), and so is every line of the day's digest (mark, words … value), the way a list
+  row reads in a settings screen. A line that can sit beside another line does not get its own.
+* **A height that can be added up.** Nothing on the card may size itself from a bitmap. The banner's
+  caps used to: they are drawn on a tall bitmap, their row was ``match_parent`` inside a
+  ``wrap_content`` frame, and a frame measures such children *before* it knows its own height. The
+  frame therefore grew to the bitmap, a 160 dp block of solid accent above the tasks. The band now
+  has a height of its own (``BAND_HEIGHT``) and the bitmap is no taller than it.
 * **Only first-class RemoteViews actions.** Every element the builder recolours is an
   ``ImageView`` painted with ``setImageViewResource``/``setImageViewBitmap`` or a ``TextView``
   painted with ``setTextColor``. No ``android:background`` tinting, no ``setInt(...)``.
@@ -80,13 +85,23 @@ TASK_META = 12
 CHIP = 11
 SECTION_LABEL = 12
 SECOND_TASK = 14
-OCCASIONS = 13
+DIGEST = 13
+DIGEST_META = 12
 
-# The due time is the only metadata a task row carries, and it sits in a column of its own at the
-# row's end: every time keeps the same width, so the times line up under each other and the titles
-# all start from the same edge. Bounded in dp rather than by weight for exactly that reason — a
-# weighted column would move with every title on the card.
-TASK_META_WIDTH = (62, 76)   # compact, expanded
+# "When" sits at the end of the row, like the value of a settings row: as wide as its word, and the
+# title takes the rest. The bound keeps one long word from pushing the title out.
+TASK_META_MAX = (84, 104)    # compact, expanded
+
+# The banner's band, in dp: the compact one fits the 48 dp collapsed card. ``BAND_CAP_HEIGHT_DP`` in
+# NotificationArtwork.kt is the taller of the two.
+BAND_HEIGHT = (22, 38)
+
+# The rows under the tasks: id stem, mark, fallback colour of the mark.
+DIGEST_ROWS = (
+    ("occasions", "ic_notification_occasion_star", OCCASION),
+    ("payment", "ic_notification_payment", ACCENT),
+    ("habits", "ic_notification_habit", ACCENT),
+)
 
 
 @dataclass(frozen=True)
@@ -131,7 +146,7 @@ LOOKS = {
 DIRECTION = "rtl"
 # User content can contain Latin names, URLs or Arabic/Persian in either locale.
 MIXED_TEXT_IDS = {"notification_task_title", "notification_task_second_title", "notification_task_meta",
-                  "notification_task_second_meta", "notification_occasions_text"}
+                  "notification_task_second_meta", "notification_occasions_text", "notification_payment_text"}
 
 
 def _indent(block: str, spaces: int) -> str:
@@ -263,9 +278,9 @@ def linear(
     return "\n".join(["<LinearLayout", _attrs(attrs) + ">", *(_indent(c, 4) for c in children), "</LinearLayout>"])
 
 
-def frame(children: list[str], *, view_id: str, width: str = "match_parent", margin_top: int | None = None,
-          margin_start: int | None = None) -> str:
-    attrs = [f'android:id="@+id/{view_id}"', f'android:layout_width="{width}"', 'android:layout_height="wrap_content"']
+def frame(children: list[str], *, view_id: str, width: str = "match_parent", height: str = "wrap_content",
+          margin_top: int | None = None, margin_start: int | None = None) -> str:
+    attrs = [f'android:id="@+id/{view_id}"', f'android:layout_width="{width}"', f'android:layout_height="{height}"']
     if margin_top is not None:
         attrs.append(f'android:layout_marginTop="{margin_top}dp"')
     if margin_start is not None:
@@ -293,8 +308,11 @@ def state_chip(look: Look, expanded: bool) -> str:
         icon = image("notification_state_icon", size=12, src="@drawable/ic_notification_warning", tint=OVERDUE)
         label = text("notification_state_label", size=CHIP, color=OVERDUE, bold=True, width="wrap_content",
                      margin_start=4, max_width=112 if expanded else 88)
-        row = linear([icon, label], orientation="horizontal", width="wrap_content", gravity="start|center_vertical",
-                     padding=(8, 3 if expanded else 2))
+        # Both children are match_parent on purpose. A wrap_content FrameLayout measures its
+        # match_parent children a second time only when there are at least two of them; with the
+        # plate alone, the pill kept its first size of 0x0 and was never drawn on any phone.
+        row = linear([icon, label], orientation="horizontal", width="match_parent", height="match_parent",
+                     gravity="start|center_vertical", padding=(8, 3 if expanded else 2))
         return frame([plate, row], view_id="notification_state_container", width="wrap_content", margin_start=8)
     icon = image("notification_state_icon", size=7, src="@drawable/ic_notification_state_dot", tint=OVERDUE)
     label = text("notification_state_label", size=CHIP, color=OVERDUE, bold=True, width="wrap_content",
@@ -334,13 +352,11 @@ def header(look: Look, expanded: bool) -> str:
     calendar screen carries the rest.
     """
     if look.band:
-        # The band: a full-width accent strip. The plate is a bitmap drawn at screen width and
-        # at the band's exact dp height, so nothing is stretched out of proportion.
         inner = linear(
-            [title(look, expanded), state_chip(look, expanded)],
-            orientation="horizontal", gravity="start|center_vertical", padding=(14 if expanded else 12, 9 if expanded else 0),
+            [title(look, expanded), state_chip(look, expanded)], orientation="horizontal", height="match_parent",
+            gravity="start|center_vertical", padding=(14 if expanded else 12, 0),
         )
-        return frame([band_plate(), inner], view_id="notification_header")
+        return frame([band_plate(), inner], view_id="notification_header", height=f"{BAND_HEIGHT[1 if expanded else 0]}dp")
 
     leading = [image("notification_badge", size=look.badge_dp[1 if expanded else 0], margin_end=10 if expanded else 6)] if look.badge else []
     row = linear(leading + [title(look, expanded), state_chip(look, expanded)], orientation="horizontal",
@@ -352,29 +368,16 @@ def header(look: Look, expanded: bool) -> str:
     return linear([row, divider], orientation="vertical", view_id="notification_header")
 
 
-def paired_task_row(
-    title_id: str,
-    meta_id: str,
-    *,
-    title_size: int,
-    title_lines: int,
-    margin_top: int | None,
-    meta_width: int,
-    title_color: str = TITLE,
-    view_id: str | None = None,
-) -> str:
-    """One horizontal row: the task title filling the width, the due time in a fixed column.
+def value(view_id: str, size: int, max_width: int) -> str:
+    """The trailing word of a row: as wide as it needs to be, and never wider than [max_width]."""
+    return text(view_id, size=size, color=MUTED, width="wrap_content", max_width=max_width, margin_start=10)
 
-    The time column is a fixed dp width, not a weight, so it is the *same* column on both task
-    rows and on every card: the times stack under each other and the titles all end at the same
-    edge. With a weighted column the title's length moved the time around, which is what made the
-    old card's RTL rows read as scattered.
-    """
-    title_view = text(title_id, size=title_size, color=title_color, bold=True, max_lines=title_lines,
-                      width="0dp", weight=1)
-    meta_view = text(meta_id, size=TASK_META, color=MUTED, max_lines=1,
-                     width=f"{meta_width}dp", margin_start=10)
-    return linear([title_view, meta_view], orientation="horizontal", gravity="center_vertical",
+
+def paired_task_row(title_id: str, meta_id: str, *, title_size: int, title_lines: int, margin_top: int | None,
+                    meta_max: int, view_id: str | None = None, bold: bool = True) -> str:
+    """One horizontal row: the task title filling the width, and when it is due at the end."""
+    title_view = text(title_id, size=title_size, color=TITLE, bold=bold, max_lines=title_lines, width="0dp", weight=1)
+    return linear([title_view, value(meta_id, TASK_META, meta_max)], orientation="horizontal", gravity="center_vertical",
                   margin_top=margin_top, view_id=view_id)
 
 
@@ -382,27 +385,26 @@ def task_rows(expanded: bool) -> str:
     """Priority 1: the tasks, as horizontal rows inside their container.
 
     The collapsed card has one single-line row within SystemUI's 48dp custom-content budget.
-    Expanding gives the task two lines, a second task and an overflow count. Trying to show all
-    of that while collapsed simply lets SystemUI clip the task off the bottom.
-
-    The overflow is a *count* — "و ۲ کار دیگر" — never a shortened title: a task that has to be
-    cut to "برگزاری م…" is not worth the line it costs, so it is counted instead.
+    Expanding gives the task two lines and a second task. How many more there are is in the heading
+    ("کارها · ۶"), which also says how much of today is done, so the overflow needs no row.
     """
     parts: list[str] = []
     if expanded:
-        parts.append(text("notification_tasks_label", size=SECTION_LABEL, color=ACCENT, bold=True))
+        parts.append(linear([
+            text("notification_tasks_label", size=SECTION_LABEL, color=ACCENT, bold=True, width="0dp", weight=1),
+            value("notification_tasks_summary", SECTION_LABEL, 176),
+        ], orientation="horizontal", gravity="center_vertical", view_id="notification_tasks_heading"))
     parts.append(paired_task_row(
         "notification_task_title", "notification_task_meta",
         title_size=TASK_TITLE[1 if expanded else 0], title_lines=2 if expanded else 1,
-        margin_top=4 if expanded else None, meta_width=TASK_META_WIDTH[1 if expanded else 0],
+        margin_top=4 if expanded else None, meta_max=TASK_META_MAX[1 if expanded else 0],
     ))
     if expanded:
         parts.append(paired_task_row(
             "notification_task_second_title", "notification_task_second_meta",
-            title_size=SECOND_TASK, title_lines=1, margin_top=6,
-            meta_width=TASK_META_WIDTH[1], view_id="notification_task_second_row",
+            title_size=SECOND_TASK, title_lines=1, margin_top=5,
+            meta_max=TASK_META_MAX[1], view_id="notification_task_second_row", bold=False,
         ))
-        parts.append(text("notification_task_more", size=TASK_META, color=MUTED, margin_top=4))
     return linear(parts, orientation="vertical", view_id="notification_tasks_container")
 
 
@@ -417,23 +419,21 @@ def task_block(look: Look, expanded: bool) -> str:
                   margin_top=6 if expanded else 3)
 
 
-def occasion_section() -> str:
-    """Priority 2: a heading row and the day's occasions under a hairline; hidden on an empty day.
+def digest_section() -> str:
+    """Priority 2: the rest of the day, one row each under a hairline; hidden whole when there is nothing.
 
-    The heading gets a row of its own instead of sharing one with the value. Side by side, the
-    heading's own box ("مناسبت‌های امروز") ate the width the value needed, so the value arrived cut
-    to "بین‌الملل…" — a truncated word is worse than no word, and the pair is short enough to stack.
+    A row is a small mark, the words and a value at the end. There are three kinds (an occasion or the
+    next holiday, a payment, today's habits) and the builder shows two at most, which is what keeps
+    the card's height bounded. The mark's colour names the kind, so no heading is needed above it.
     """
-    divider = image("notification_occasions_divider", width="match_parent", height="1dp", margin_top=8, src=HAIRLINE_LIGHT)
-    icon = image("notification_occasions_icon", size=13, src="@drawable/ic_notification_occasion_star", margin_end=6,
-                 tint=OCCASION)
-    label = text("notification_occasions_label", size=SECTION_LABEL, color=OCCASION, bold=True,
-                 width="0dp", weight=1)
-    heading = linear([icon, label], orientation="horizontal", gravity="start|center_vertical", margin_top=6)
-    # One line: the overflow count already rides at the end of the list, so a second line of names
-    # only made the expanded card tall without telling the reader anything new.
-    body = text("notification_occasions_text", size=OCCASIONS, color=MUTED, max_lines=1, margin_top=4)
-    return linear([divider, heading, body], orientation="vertical", view_id="notification_occasions_container")
+    parts = [image("notification_digest_divider", width="match_parent", height="1dp", margin_top=8, src=HAIRLINE_LIGHT)]
+    for stem, mark, tint in DIGEST_ROWS:
+        parts.append(linear([
+            image(f"notification_{stem}_icon", size=14, src=f"@drawable/{mark}", margin_end=8, tint=tint),
+            text(f"notification_{stem}_text", size=DIGEST, color=TITLE, width="0dp", weight=1),
+            value(f"notification_{stem}_meta", DIGEST_META, 112),
+        ], orientation="horizontal", gravity="center_vertical", margin_top=6, view_id=f"notification_{stem}_row"))
+    return linear(parts, orientation="vertical", view_id="notification_digest_container")
 
 
 def card_root(content: str) -> str:
@@ -461,31 +461,24 @@ def compact(look: Look) -> str:
     if look.band:
         # The band bleeds to the card's edge; the body keeps the normal side padding.
         body = linear([task_block(look, False)], orientation="vertical", padding=(12, 0, 2))
-        content = linear([header(look, False), body], orientation="vertical", padding=(0, 2, 0))
+        content = linear([header(look, False), body], orientation="vertical", padding=(0, 0))
     else:
         content = linear([header(look, False), task_block(look, False)], orientation="vertical", padding=(12, 1))
     return file_header(look, "compact") + card_root(content) + "\n"
 
 
 def expanded(look: Look) -> str:
-    """The opened card: header, the tasks, then the occasions when the day has any.
+    """The opened card: the header, the tasks, then the digest when the day has any.
 
-    The expanded card keeps two lines for the focus task, and its occasions are one line: the names
-    are already listed in the collapsed card's count, and the second line of names was the piece of
-    the tall card that said the least.
-
-    The expanded card uses the available width deliberately — 12 dp side insets and 12 dp vertical
-    breathing room — with a larger gap above the task block than below it, so the sections read as
-    two groups rather than as one wall of lines.
+    12 dp side insets and 11 dp above and below; the banner's band is the header row itself and
+    starts at the card's own edge.
     """
+    body = [task_block(look, True), digest_section()]
     if look.band:
-        # The band is the header row; everything else reads on the plate below it.
-        body = linear([task_block(look, True), occasion_section()], orientation="vertical",
-                      padding=(12, 0, 12))
-        content = linear([header(look, True), body], orientation="vertical", padding=(0, 6, 0))
+        content = linear([header(look, True), linear(body, orientation="vertical", padding=(12, 0, 12))],
+                         orientation="vertical", padding=(0, 0))
     else:
-        body = linear([task_block(look, True), occasion_section()], orientation="vertical")
-        content = linear([header(look, True), body], orientation="vertical", padding=(12, 12))
+        content = linear([header(look, True), linear(body, orientation="vertical")], orientation="vertical", padding=(12, 11, 12))
     return file_header(look, "expanded") + card_root(content) + "\n"
 
 

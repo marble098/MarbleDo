@@ -21,4 +21,5 @@ data class CheckEntity(
     val description: String = "",
     val createdAtEpochMillis: Long,
     @ColumnInfo(defaultValue = "0") val updatedAtEpochMillis: Long,
+    @ColumnInfo(defaultValue = "0") val isReceivable: Boolean = false,
 )

@@ -10,6 +10,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.marbledo.core.data.db.MarbleDatabase
+import com.marbledo.core.data.repository.RoomFinanceRepository
+import com.marbledo.core.data.repository.RoomHabitRepository
 import com.marbledo.core.data.repository.RoomTaskRepository
 import com.marbledo.core.data.settings.SettingsRepository
 import com.marbledo.feature.calendar.OccasionRepository
@@ -23,7 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /**
- * Rebuilds the status-bar date icon. The hourly periodic run keeps it fresh, every normal run arms a one-time
+ * Rebuilds the status-bar date icon. The six-hourly periodic run keeps it fresh, every normal run arms a one-time
  * refresh for the next local midnight so the day number changes on time, and resuming the app refreshes it too.
  * A midnight run never arms another midnight run; the next normal run does that.
  */
@@ -42,7 +44,18 @@ class PersistentCalendarNotificationWorker(
             val database = MarbleDatabase.create(applicationContext)
             val tasks = RoomTaskRepository(database.taskDao()).snapshot()
             val occasions = OccasionRepository(applicationContext).also { it.load() }.state.value.catalog
-            PersistentCalendarNotification.update(applicationContext, settings, tasks, occasions)
+            val habits = RoomHabitRepository(database.habitDao()).snapshot()
+            PersistentCalendarNotification.update(
+                context = applicationContext,
+                settings = settings,
+                tasks = tasks,
+                catalog = occasions,
+                extras = PersistentCalendarNotification.DayExtras(
+                    finance = RoomFinanceRepository(database).snapshot(),
+                    habits = habits.habits,
+                    habitEntries = habits.entries,
+                ),
+            )
             if (!inputData.getBoolean(KEY_MIDNIGHT_RUN, false)) {
                 scheduleMidnightRefresh(applicationContext)
             }

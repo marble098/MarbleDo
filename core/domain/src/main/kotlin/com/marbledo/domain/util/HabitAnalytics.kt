@@ -489,7 +489,7 @@ object HabitAnalytics {
             notes += HabitInsight(HabitInsightKey.NEVER_MISS_TWICE, stats.currentStreak)
         }
         if (stats.daysToNextMilestone in 1..3) {
-            notes += HabitInsight(HabitInsightKey.MILESTONE_CLOSE, stats.nextMilestone ?: 0)
+            notes += HabitInsight(HabitInsightKey.MILESTONE_CLOSE, stats.daysToNextMilestone)
         }
         if (habit.schedule.type == HabitScheduleType.TIMES_PER_WEEK && stats.doneThisWeek < stats.targetThisWeek) {
             notes += HabitInsight(HabitInsightKey.WEEKLY_TARGET_BEHIND, stats.targetThisWeek - stats.doneThisWeek)

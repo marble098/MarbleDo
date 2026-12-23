@@ -24,6 +24,15 @@ interface FinanceRepository {
 
     suspend fun setDebtPaid(id: Long, paid: Boolean)
 
+    /**
+     * Adds [amount] to what has been paid of a debt. The record settles itself once nothing is left,
+     * so a person who pays in parts never has to tick it off separately.
+     */
+    suspend fun recordDebtPayment(id: Long, amount: Double)
+
+    /** Stores several new records in one transaction; used by an instalment plan. */
+    suspend fun saveNewDebts(debts: List<Debt>): List<Long>
+
     suspend fun setCheckCleared(id: Long, cleared: Boolean)
 
     suspend fun deleteDebt(id: Long)

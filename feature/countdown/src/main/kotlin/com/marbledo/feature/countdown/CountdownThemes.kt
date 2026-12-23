@@ -1,5 +1,6 @@
 package com.marbledo.feature.countdown
 
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -291,7 +292,9 @@ private fun MarbleOrbFace(units: CountdownUnits, finish: String, modifier: Modif
             .background(Brush.linearGradient(listOf(Color(0xFF221C3C), Color(0xFF090812)))),
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            val orbCenter = Offset(size.width * (0.76f + shift * 0.04f), size.height * 0.24f)
+            // The digits start at the leading edge, so the marble keeps to the trailing one.
+            val along = 0.76f + shift * 0.04f
+            val orbCenter = Offset(size.width * (if (layoutDirection == LayoutDirection.Rtl) 1f - along else along), size.height * 0.24f)
             val radius = size.minDimension * 0.34f
             drawCircle(
                 brush = Brush.radialGradient(

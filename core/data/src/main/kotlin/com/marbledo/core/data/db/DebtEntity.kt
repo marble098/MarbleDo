@@ -20,4 +20,6 @@ data class DebtEntity(
     val description: String = "",
     val createdAtEpochMillis: Long,
     @ColumnInfo(defaultValue = "0") val updatedAtEpochMillis: Long,
+    @ColumnInfo(defaultValue = "0") val isReceivable: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val paidAmount: Double = 0.0,
 )

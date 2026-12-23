@@ -319,7 +319,9 @@ class CalendarOccurrenceWorker(
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
             val keys = enabled.map { it.key }.toSet()
             manager.activeNotifications.filter { posted ->
-                if (posted.notification.channelId != NotificationChannels.CALENDAR) false
+                // The daily briefing moved to its own channel; checking only the old one left a hidden
+                // culture's notification standing in the shade.
+                if (posted.notification.channelId !in setOf(NotificationChannels.CALENDAR, NotificationChannels.OCCASIONS)) false
                 else posted.notification.extras.getStringArrayList(EXTRA_CULTURES)?.any { it !in keys }
                     ?: (enabled != OccasionCulture.all)
             }.forEach { manager.cancel(it.tag, it.id) }

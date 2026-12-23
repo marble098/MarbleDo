@@ -64,8 +64,8 @@
                     android:scaleType="fitXY"
                     android:src="@drawable/notification_chip_neutral_light" />
                 <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
                     android:layoutDirection="rtl"
                     android:gravity="start|center_vertical"
                     android:orientation="horizontal"
@@ -134,8 +134,9 @@
                         android:textStyle="bold" />
                     <TextView
                         android:id="@+id/notification_task_meta"
-                        android:layout_width="62dp"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:maxWidth="84dp"
                         android:layout_marginStart="10dp"
                         android:ellipsize="end"
                         android:fontFamily="@font/vazirmatn_variable"

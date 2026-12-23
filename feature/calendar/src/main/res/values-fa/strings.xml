@@ -59,9 +59,8 @@
     <string name="calendar_more_tasks">+%1$d کار دیگر</string>
     <string name="calendar_cell_tasks">%1$d کار</string>
     <string name="picker_today">امروز</string>
-    <string name="picker_time">ساعت</string>
     <string name="picker_all_day">تمام روز</string>
-    <string name="picker_dial">صفحهٔ ساعت</string>
+    <string name="picker_dial">چرخ</string>
     <string name="picker_keyboard">صفحهٔ کلید</string>
     <string name="picker_no_time">بدون ساعت</string>
     <string name="picker_selected">انتخاب‌شده: %1$s</string>
@@ -75,7 +74,6 @@
     <string name="calendar_filter_favorites">مناسبت‌های من · %1$d</string>
     <string name="calendar_favorite_add">افزودن به مناسبت‌های من</string>
     <string name="calendar_favorite_remove">حذف از مناسبت‌های من</string>
-    <string name="calendar_favorite_hint">مناسبت‌های ستاره‌دار بالای فهرست می‌آیند و می‌توانند یادآوری بگیرند.</string>
     <string name="calendar_plan_action">برنامه‌ریزی برای این مناسبت</string>
     <string name="calendar_plan_hint">برای این مناسبت کار، کار آماده‌سازی یا شمارش بساز.</string>
     <string name="calendar_plan_task_on_day">کار در روز مناسبت</string>
@@ -95,7 +93,11 @@
     <string name="calendar_lunar_note">تاریخ قمری حساب‌شده است. با تقویم رسمی مقایسه کن.</string>
     <string name="calendar_bloom_title">%1$d مناسبت این ماه</string>
     <string name="calendar_today_marker">امروز</string>
-    <string name="calendar_weekend_marker">تعطیل</string>
+    <string name="calendar_holidays_count">%1$d تعطیل</string>
+    <string name="calendar_close">بستن</string>
+    <string name="calendar_plan_about">دربارهٔ این مناسبت</string>
+    <string name="picker_hour">ساعت</string>
+    <string name="picker_minute">دقیقه</string>
     <string name="calendar_month_summary">%1$d روز رویداد دارد</string>
     <string name="calendar_state_expanded">باز شده</string>
     <string name="calendar_state_collapsed">بسته شده</string>

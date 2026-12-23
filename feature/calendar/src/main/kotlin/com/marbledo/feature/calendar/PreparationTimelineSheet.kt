@@ -1,36 +1,32 @@
 package com.marbledo.feature.calendar
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.imePadding
+import com.marbledo.core.designsystem.MarbleSpacing
+import com.marbledo.core.designsystem.IosSheetBody
+import com.marbledo.core.designsystem.IosSheetHeader
+import com.marbledo.core.designsystem.IosSwitchRow
+import com.marbledo.core.designsystem.IosButton
+import com.marbledo.core.designsystem.IosMetrics
+import com.marbledo.core.designsystem.IosTextButton
+import com.marbledo.core.designsystem.IosSeparator
+import com.marbledo.core.designsystem.IosRow
+import com.marbledo.core.designsystem.IosGroup
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.marbledo.core.designsystem.IosSheet
+import com.marbledo.core.designsystem.IosTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.marbledo.core.designsystem.LocalNumeralMode
-import com.marbledo.core.designsystem.MarbleTextStyles
 import com.marbledo.domain.model.CalendarDisplayMode
 import com.marbledo.domain.model.Task
 import com.marbledo.domain.util.TextNormalizer
@@ -70,50 +66,77 @@ internal fun PreparationTimelineSheet(
         step.copy(title = titles[i], date = date, isPast = date < today, workingDateFound = step.workingDateFound || dateOverrides[i].isNotBlank())
     }
     val chosen = steps.filter { it.stage.key in selected && !it.isPast && !it.alreadyExists && it.workingDateFound }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.timeline_title), style = MarbleTextStyles.sectionTitle)
-            Text(occasion.title(languageTag), style = MarbleTextStyles.itemTitle)
-            Text(stringResource(R.string.timeline_hint), style = MaterialTheme.typography.bodySmall)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.timeline_avoid_closed), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                Switch(avoidClosed, onCheckedChange = { avoidClosed = it })
+    val colors = MaterialTheme.colorScheme
+    fun create() {
+        onCreate(chosen.map { PreparationTimeline.draft(occasion, eventDate, it, languageTag, zone) })
+        onDismiss()
+    }
+    IosSheet(onDismissRequest = onDismiss, modifier = Modifier.imePadding()) {
+        IosSheetHeader(
+            title = stringResource(R.string.timeline_title),
+            subtitle = occasion.title(languageTag),
+            modifier = Modifier.padding(horizontal = MarbleSpacing.sm),
+            leading = { IosTextButton(onClick = onDismiss) { Text(stringResource(R.string.picker_cancel)) } },
+        )
+        IosSheetBody {
+            IosGroup(footer = stringResource(R.string.timeline_hint)) {
+                IosSwitchRow(
+                    title = stringResource(R.string.timeline_avoid_closed),
+                    checked = avoidClosed,
+                    onCheckedChange = { avoidClosed = it },
+                )
             }
             steps.forEachIndexed { i, step ->
                 val enabled = !step.alreadyExists && !step.isPast && step.workingDateFound
-                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(step.stage.key in selected && enabled, enabled = enabled, onCheckedChange = {
-                                selected = if (it) selected + step.stage.key else selected - step.stage.key
-                            })
-                            Text(stringResource(stageLabel(step.stage)), style = MaterialTheme.typography.titleSmall)
-                        }
-                        OutlinedTextField(titles[i], onValueChange = { value -> titles = titles.toMutableList().also { it[i] = value } },
-                            modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.timeline_task_title)) },
-                            isError = titles[i].isBlank(), enabled = !step.alreadyExists, maxLines = 3)
-                        TextButton(onClick = { editingStage = i }, enabled = !step.alreadyExists) {
-                            Text(PersianDateUtils.fullDate(step.date.atStartOfDay(zone).toInstant().toEpochMilli(), languageTag, numeral, zone))
-                        }
-                        if (step.date != step.originalDate && dateOverrides[i].isBlank()) {
-                            Text(stringResource(R.string.timeline_shifted), style = MaterialTheme.typography.labelSmall)
-                        }
-                        if (!step.workingDateFound) Text(stringResource(R.string.timeline_no_workday),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                        if (step.alreadyExists || step.isPast) {
-                            Text(stringResource(if (step.alreadyExists) R.string.timeline_duplicate else R.string.timeline_past),
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                        }
+                val problem = when {
+                    step.alreadyExists -> R.string.timeline_duplicate
+                    step.isPast -> R.string.timeline_past
+                    !step.workingDateFound -> R.string.timeline_no_workday
+                    else -> null
+                }
+                val shifted = step.date != step.originalDate && dateOverrides[i].isBlank()
+                IosGroup(footer = stringResource(R.string.timeline_shifted).takeIf { shifted && problem == null }) {
+                    IosSwitchRow(
+                        title = stringResource(stageLabel(step.stage)),
+                        checked = step.stage.key in selected && enabled,
+                        enabled = enabled,
+                        onCheckedChange = { selected = if (it) selected + step.stage.key else selected - step.stage.key },
+                    )
+                    IosSeparator()
+                    IosTextField(
+                        titles[i],
+                        onValueChange = { value -> titles = titles.toMutableList().also { it[i] = value } },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.timeline_task_title)) },
+                        isError = titles[i].isBlank(),
+                        enabled = !step.alreadyExists,
+                        maxLines = 3,
+                    )
+                    IosSeparator()
+                    IosRow(
+                        title = stringResource(R.string.timeline_change_date),
+                        subtitle = PersianDateUtils.fullDateWithWeekday(step.date.atStartOfDay(zone).toInstant().toEpochMilli(), languageTag, numeral, zone),
+                        enabled = !step.alreadyExists,
+                        chevron = true,
+                        onClick = { editingStage = i },
+                    )
+                    if (problem != null) {
+                        IosSeparator()
+                        Text(
+                            stringResource(problem),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.error,
+                            modifier = Modifier.padding(horizontal = IosMetrics.inset, vertical = MarbleSpacing.md),
+                        )
                     }
                 }
             }
-            Button(onClick = {
-                onCreate(chosen.map { PreparationTimeline.draft(occasion, eventDate, it, languageTag, zone) })
-                onDismiss()
-            }, enabled = chosen.isNotEmpty() && chosen.all { it.title.isNotBlank() }, modifier = Modifier.fillMaxWidth()) {
-                Text(TextNormalizer.formatDigits(stringResource(R.string.timeline_create, chosen.size), numeral))
-            }
+            IosButton(
+                text = TextNormalizer.formatDigits(stringResource(R.string.timeline_create, chosen.size), numeral),
+                onClick = ::create,
+                enabled = chosen.isNotEmpty() && chosen.all { it.title.isNotBlank() },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
     editingStage?.let { i ->

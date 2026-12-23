@@ -1,5 +1,12 @@
 package com.marble098.marbledo
 
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.heightIn
+import com.marbledo.feature.calendar.occasionTile
+import com.marbledo.feature.calendar.occasionIcon
 import com.marbledo.domain.model.CalendarDisplayMode
 import com.marbledo.domain.model.DashboardViewMode
 import com.marbledo.domain.repository.FinanceRepository
@@ -7,6 +14,30 @@ import com.marbledo.domain.repository.FinanceSnapshot
 import com.marbledo.feature.tasks.TaskChange
 import com.marbledo.feature.tasks.TaskChangeKind
 import android.content.Context
+import java.time.temporal.ChronoUnit
+import com.marbledo.core.designsystem.iosPositive
+import com.marbledo.core.designsystem.iosFill
+import com.marbledo.core.designsystem.IosTextButton
+import com.marbledo.core.designsystem.IosSeparator
+import com.marbledo.core.designsystem.IosSegmentedControl
+import com.marbledo.core.designsystem.IosSegment
+import com.marbledo.core.designsystem.IosSectionHeader
+import com.marbledo.core.designsystem.IosSearchField
+import com.marbledo.core.designsystem.IosRow
+import com.marbledo.core.designsystem.IosMetrics
+import com.marbledo.core.designsystem.IosMenuItem
+import com.marbledo.core.designsystem.IosLargeTitle
+import com.marbledo.core.designsystem.IosGroup
+import com.marbledo.core.designsystem.IosExpandChevron
+import com.marbledo.core.designsystem.IosEmptyState
+import com.marbledo.core.designsystem.IosColors
+import com.marbledo.core.designsystem.IosCircleButton
+import com.marbledo.core.designsystem.IosChevron
+import com.marbledo.core.designsystem.IosButton
+import androidx.compose.ui.layout.Layout
+import androidx.compose.material.icons.outlined.IosShare
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListScope
 import android.content.Intent
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -47,31 +78,21 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.outlined.AccessTime
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FilterAlt
-import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Sort
-import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material.icons.outlined.ViewList
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateIntAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -79,18 +100,14 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.marbledo.core.designsystem.IosMenu
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
+import com.marbledo.core.designsystem.IosChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -106,7 +123,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -119,17 +135,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.LayoutDirection
-import com.marble098.marbledo.ui.GreetingHeadline
-import com.marble098.marbledo.ui.GreetingSky
 import com.marble098.marbledo.ui.FocusOrbit
-import com.marble098.marbledo.ui.auroraBrush
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.marbledo.core.designsystem.LocalGlassNavInset
-import com.marbledo.core.designsystem.LocalReduceMotion
 import com.marbledo.core.designsystem.LocalNumeralMode
 import com.marbledo.core.designsystem.MarbleBox
 import com.marbledo.core.designsystem.MarbleGlassSnackbar
@@ -153,13 +165,11 @@ import com.marbledo.feature.calendar.OccasionRadarCard
 import com.marbledo.feature.calendar.OccasionRecommendation
 import com.marbledo.feature.calendar.UpcomingOccasion
 import com.marbledo.feature.calendar.PersianDateUtils
-import com.marbledo.feature.calendar.categoryColor
 import com.marbledo.feature.countdown.CountdownCreateSheet
 import com.marbledo.feature.countdown.CountdownFace
 import com.marbledo.feature.countdown.CountdownMiniCard
 import com.marbledo.feature.countdown.ThemeSwatchRow
 import com.marbledo.feature.countdown.countdownThemeLabel as themeLabelOf
-import com.marbledo.feature.tasks.SectionHeader
 import com.marbledo.feature.tasks.TaskEditorSheet
 import com.marbledo.feature.tasks.TaskFilter
 import com.marbledo.feature.tasks.TaskQuickAddSheet
@@ -204,6 +214,9 @@ private data class DashboardOccasion(
 )
 
 private const val MAX_DASHBOARD_OCCASIONS = 3
+
+/** Where the task header sits in the Today stop: after the day card, the stops and the occasions. */
+private const val TASK_HEADER_INDEX = 3
 
 /** Upcoming occasions listed on the dashboard when the user has starred or has occasions ahead. */
 private const val MAX_DASHBOARD_UPCOMING = 4
@@ -324,10 +337,11 @@ fun DashboardScreen(
 
     // Every change is confirmed with a short snackbar. Its Undo action reverts the most recent change.
     val undoActionLabel by rememberUpdatedState(stringResource(R.string.dash_undo_action))
+    val currentNumerals by rememberUpdatedState(numeralMode)
     LaunchedEffect(viewModel) {
         viewModel.changes.collect { change ->
             val result = snackbarHost.showSnackbar(
-                message = taskChangeMessage(context, change),
+                message = TextNormalizer.formatDigits(taskChangeMessage(context, change), currentNumerals),
                 actionLabel = if (change.kind == TaskChangeKind.ADD_FAILED) null else undoActionLabel,
                 withDismissAction = false,
                 duration = SnackbarDuration.Short,
@@ -388,6 +402,12 @@ fun DashboardScreen(
             task.dueAtEpochMillis?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() == todayDateForOccasions } == true
         }
     }
+    // The ring is about today: what was due today and is done, and what was ticked off today. The
+    // all-time total it used before made a new day start at 90%.
+    val todayDone = remember(state.allTasks, zone, todayDateForOccasions) {
+        fun isToday(millis: Long?) = millis?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() == todayDateForOccasions } == true
+        state.allTasks.count { it.isCompleted && !it.isArchived && (isToday(it.dueAtEpochMillis) || isToday(it.updatedAtEpochMillis)) }
+    }
     val todayTasks = remember(activeTasks, zone, todayDateForOccasions) {
         activeTasks.filter { task ->
             task.dueAtEpochMillis?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() == todayDateForOccasions } == true
@@ -408,7 +428,7 @@ fun DashboardScreen(
     // stringResource needs composable scope, so the pieces are read here and only the
     // plain-text assembly happens inside the remember block below.
     val shareTitle = stringResource(R.string.dash_share_title)
-    val shareSummary = stringResource(R.string.dash_summary, todayOpen, state.completedCount)
+    val shareSummary = TextNormalizer.formatDigits(stringResource(R.string.dash_summary, todayOpen, todayDone), numeralMode)
     val shareTodayLine = PersianDateUtils.fullDateWithWeekday(todayEpoch, settings.languageTag, numeralMode)
     val shareText = remember(todayTasks, shareTitle, shareSummary, shareTodayLine) {
         buildString {
@@ -421,8 +441,11 @@ fun DashboardScreen(
     val categoryChoices = remember(settings.taskCategories) {
         settings.taskCategories.map { it.trim() }.filter { it.isNotBlank() }.distinct()
     }
+    val homeList = rememberLazyListState()
+    val taskHeaderGone by remember { derivedStateOf { homeList.firstVisibleItemIndex > TASK_HEADER_INDEX } }
     Box(modifier.fillMaxSize()) {
         LazyColumn(
+            state = homeList,
             modifier = Modifier.fillMaxSize(),
             // The list ends above the floating glass bar (and, on the task stops, above the
             // compact FAB) with room to spare, so the last card can be read in full instead of
@@ -434,12 +457,11 @@ fun DashboardScreen(
                 bottom = LocalGlassNavInset.current +
                     if (selectedTab == DashboardTab.FINANCE) MarbleSpacing.lg else 72.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(MarbleSpacing.md),
         ) {
-            item {
+            block {
                 DailyHeaderCard(
                     todayOpen = todayOpen,
-                    completedCount = state.completedCount,
+                    completedCount = todayDone,
                     openCount = activeTasks.size,
                     todayEpoch = todayEpoch,
                     currentHour = now.hour,
@@ -465,9 +487,9 @@ fun DashboardScreen(
                 )
             }
 
-            // Three short stops instead of one endless stack: the tasks the user came for start
+            // Short stops instead of one endless stack: the tasks the user came for start
             // right under this row, and the calmer context lives one tap away on its own stop.
-            item {
+            block {
                 DashboardTabRow(
                     selected = selectedTab,
                     onSelect = { tab ->
@@ -479,12 +501,12 @@ fun DashboardScreen(
 
             when (selectedTab) {
                 DashboardTab.TODAY -> {
-                    item(key = "near-occasions") {
+                    block(key = "near-occasions") {
                         ComingEventsCard(occasionIndex, todayPersian.year, todayEpoch, favoriteIds, settings, zone, onOpenCalendar)
                     }
                     // Tasks are the reason the screen exists, so they come first and they keep the space.
-                    item {
-                        MarbleBox(padding = MarbleSpacing.md, gap = MarbleSpacing.sm) {
+                    block {
+                        MarbleBox(padding = MarbleSpacing.lg, gap = MarbleSpacing.sm) {
                             TaskListHeader(
                                 title = stringResource(R.string.dash_tasks),
                                 count = state.visibleTasks.size,
@@ -503,43 +525,30 @@ fun DashboardScreen(
                         }
                     }
                     if (searchOpen) {
-                        item {
-                            MarbleBox(padding = MarbleSpacing.sm, gap = MarbleSpacing.sm) {
-                                OutlinedTextField(
-                                    value = state.query,
-                                    onValueChange = viewModel::setQuery,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    placeholder = { Text(stringResource(R.string.dash_search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                                    trailingIcon = {
-                                        if (state.query.isNotBlank()) {
-                                            IconButton(onClick = { viewModel.setQuery("") }) {
-                                                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.dash_clear_search))
-                                            }
-                                        }
-                                    },
-                                    singleLine = true,
-                                    shape = MaterialTheme.shapes.large,
-                                )
-                        }
+                        block {
+                            IosSearchField(
+                                value = state.query,
+                                onValueChange = viewModel::setQuery,
+                                placeholder = stringResource(R.string.dash_search_hint),
+                                clearLabel = stringResource(R.string.dash_clear_search),
+                            )
                         }
                     }
                     if (categoriesOpen && categoryChoices.isNotEmpty()) {
-                        item {
-                        MarbleBox(padding = MarbleSpacing.sm, gap = MarbleSpacing.xs) {
+                        block {
                                 LazyRow(
                                     horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.xs),
                                     contentPadding = PaddingValues(start = MarbleSpacing.xxs, end = MarbleSpacing.md),
                                 ) {
                                     item {
-                                        FilterChip(
+                                        IosChip(
                                             selected = state.selectedCategory == null,
                                             onClick = { viewModel.setCategory(null) },
                                             label = { Text(stringResource(R.string.dash_category_all)) },
                                         )
                                     }
                                     items(categoryChoices) { name ->
-                                        FilterChip(
+                                        IosChip(
                                             selected = state.selectedCategory == name,
                                             onClick = { viewModel.setCategory(name) },
                                             label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -547,82 +556,68 @@ fun DashboardScreen(
                                     }
                                 }
                         }
-                        }
                     }
                     // A labelled tool row. The four glyphs of the old pill row each needed the
                     // user to guess; the chips say what they do, and the current scope is spelled
                     // out on the filter chip instead of a floating label somewhere else.
-                    item {
-                        MarbleBox(padding = MarbleSpacing.sm, gap = MarbleSpacing.sm) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .horizontalScroll(rememberScrollState()),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-                                ) {
-                                    ToolChip(
-                                        icon = Icons.Outlined.Search,
-                                        label = stringResource(R.string.dash_search),
-                                        active = searchOpen,
-                                        onClick = {
-                                            searchOpen = !searchOpen
-                                            if (!searchOpen) viewModel.setQuery("")
-                                        },
-                                    )
-                                    Box {
-                                        ToolChip(
-                                            icon = Icons.Outlined.Tune,
-                                            label = filterLabel(state.filter),
-                                            active = state.filter != TaskFilter.TODAY,
-                                            onClick = { filterMenuExpanded = true },
+                    block {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
+                        ) {
+                            ToolChip(
+                                icon = Icons.Outlined.Search,
+                                label = stringResource(R.string.dash_search),
+                                active = searchOpen,
+                                onClick = {
+                                    searchOpen = !searchOpen
+                                    if (!searchOpen) viewModel.setQuery("")
+                                },
+                            )
+                            Box {
+                                ToolChip(
+                                    icon = Icons.Outlined.Tune,
+                                    label = filterLabel(state.filter),
+                                    active = state.filter != TaskFilter.TODAY,
+                                    onClick = { filterMenuExpanded = true },
+                                )
+                                IosMenu(expanded = filterMenuExpanded, onDismissRequest = { filterMenuExpanded = false }) {
+                                    TaskFilter.entries.forEach { filter ->
+                                        IosMenuItem(
+                                            text = filterLabel(filter),
+                                            selected = state.filter == filter,
+                                            onClick = { viewModel.setFilter(filter); filterMenuExpanded = false },
                                         )
-                                        DropdownMenu(expanded = filterMenuExpanded, onDismissRequest = { filterMenuExpanded = false }) {
-                                            TaskFilter.entries.forEach { filter ->
-                                                DropdownMenuItem(
-                                                    text = { Text(filterLabel(filter)) },
-                                                    trailingIcon = {
-                                                        if (state.filter == filter) Icon(Icons.Outlined.Check, contentDescription = null)
-                                                    },
-                                                    onClick = { viewModel.setFilter(filter); filterMenuExpanded = false },
-                                                )
-                                            }
-                                        }
                                     }
-                                    ToolChip(
-                                        icon = Icons.Outlined.FilterAlt,
-                                        label = stringResource(R.string.dash_categories),
-                                        active = categoriesOpen || state.selectedCategory != null,
-                                        onClick = { categoriesOpen = !categoriesOpen },
-                                    )
-                                    Box {
-                                        ToolChip(
-                                            icon = Icons.Outlined.Sort,
-                                            label = stringResource(R.string.dash_sort_menu),
-                                            active = false,
-                                            onClick = { sortMenuExpanded = true },
+                                }
+                            }
+                            ToolChip(
+                                icon = Icons.Outlined.FilterAlt,
+                                label = stringResource(R.string.dash_categories),
+                                active = categoriesOpen || state.selectedCategory != null,
+                                onClick = { categoriesOpen = !categoriesOpen },
+                            )
+                            Box {
+                                ToolChip(
+                                    icon = Icons.Outlined.Sort,
+                                    label = stringResource(R.string.dash_sort_menu),
+                                    active = false,
+                                    onClick = { sortMenuExpanded = true },
+                                )
+                                IosMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
+                                    TaskSort.entries.forEach { sort ->
+                                        IosMenuItem(
+                                            text = sortLabel(sort),
+                                            selected = state.sortBy == sort,
+                                            onClick = { viewModel.setSort(sort); sortMenuExpanded = false },
                                         )
-                                        DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
-                                            TaskSort.entries.forEach { sort ->
-                                                DropdownMenuItem(
-                                                    text = { Text(sortLabel(sort)) },
-                                                    trailingIcon = {
-                                                        if (state.sortBy == sort) Icon(Icons.Outlined.Check, contentDescription = null)
-                                                    },
-                                                    onClick = { viewModel.setSort(sort); sortMenuExpanded = false },
-                                                )
-                                            }
-                                        }
                                     }
                                 }
                             }
                         }
                     }
-                    item {
+                    block {
                         AnimatedVisibility(
                             visible = state.selectedIds.isNotEmpty(),
                             enter = fadeIn(animationSpec = MarbleMotion.effects()) +
@@ -630,7 +625,7 @@ fun DashboardScreen(
                             exit = fadeOut(animationSpec = MarbleMotion.effects()) +
                                 shrinkVertically(animationSpec = MarbleMotion.spatial()),
                         ) {
-                            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer) {
+                            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -641,58 +636,26 @@ fun DashboardScreen(
                                         style = MarbleTextStyles.metaLabel,
                                         modifier = Modifier.weight(1f),
                                     )
-                                    TextButton(onClick = { viewModel.completeSelected() }) { Text(stringResource(R.string.dash_complete_selected)) }
-                                    TextButton(onClick = { viewModel.clearSelection() }) { Text(stringResource(R.string.dash_clear_selection)) }
+                                    IosTextButton(onClick = { viewModel.completeSelected() }) { Text(stringResource(R.string.dash_complete_selected)) }
+                                    IosTextButton(onClick = { viewModel.clearSelection() }) { Text(stringResource(R.string.dash_clear_selection)) }
                                 }
                             }
                         }
                     }
 
                     if (groups.isEmpty()) {
-                        item {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.extraLarge,
-                                color = MaterialTheme.colorScheme.surface,
-                                shadowElevation = 1.dp,
-                                tonalElevation = 1.dp,
+                        block {
+                            IosEmptyState(
+                                icon = Icons.Outlined.CheckCircle,
+                                iconColor = IosColors.Blue,
+                                title = stringResource(R.string.dash_empty_title),
+                                body = stringResource(R.string.dash_empty_body),
                             ) {
-                                Column(
-                                    Modifier.fillMaxWidth().padding(MarbleSpacing.xl),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(MarbleSpacing.md),
-                                ) {
-                                    Box(
-                                        Modifier
-                                            .size(64.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primaryContainer),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            Icons.Outlined.CheckCircle,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.size(30.dp),
-                                        )
-                                    }
-                                    Text(
-                                        stringResource(R.string.dash_empty_title),
-                                        style = MarbleTextStyles.itemTitle,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                    Text(
-                                        stringResource(R.string.dash_empty_body),
-                                        style = MarbleTextStyles.bodyPrimary,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                    Button(onClick = { sharedText = ""; showQuickAdd = true }) {
-                                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(Modifier.width(MarbleSpacing.sm))
-                                        Text(stringResource(R.string.dash_add_first_task))
-                                    }
-                                }
+                                IosButton(
+                                    text = stringResource(R.string.dash_add_first_task),
+                                    icon = Icons.Outlined.Add,
+                                    onClick = { sharedText = ""; showQuickAdd = true },
+                                )
                             }
                         }
                     } else {
@@ -701,8 +664,8 @@ fun DashboardScreen(
                                 val gridRows = state.visibleTasks.chunked(2)
                                 items(gridRows, key = { row -> row.joinToString("-") { it.id.toString() } }) { row ->
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
                                         row.forEach { task ->
                                             TaskGridCard(
@@ -740,7 +703,7 @@ fun DashboardScreen(
                                     }
                                     if (!isCollapsed) {
                                         if (settings.dashboardViewMode == DashboardViewMode.LIST) {
-                                            items(grouped.tasks, key = { it.id }) { task ->
+                                            itemsIndexed(grouped.tasks, key = { _, task -> task.id }) { index, task ->
                                                 TaskRowCard(
                                                     // Reordering a list (change of filter, sort or group) is a
                                                     // spatial change, so the rows move to their new place.
@@ -750,6 +713,8 @@ fun DashboardScreen(
                                                         fadeOutSpec = MarbleMotion.effects(),
                                                     ),
                                                     task = task,
+                                                    first = index == 0,
+                                                    last = index == grouped.tasks.lastIndex,
                                                     selected = task.id in state.selectedIds,
                                                     onToggle = {
                                                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -790,59 +755,41 @@ fun DashboardScreen(
                                                 }
                                             }
                                         }
+                                        item(key = "gap-${grouped.group.name}") { Spacer(Modifier.height(IosMetrics.groupGap)) }
                                     }
                                 }
                             }
                         }
                     }
 
-                    item { Spacer(Modifier.height(MarbleSpacing.md)) }
+                    item(key = "countdown-header") {
+                        IosSectionHeader(
+                            stringResource(R.string.dash_countdown_hero),
+                            Modifier.padding(top = MarbleSpacing.md, bottom = MarbleSpacing.sm),
+                        ) {
+                            if (countdowns.isNotEmpty()) IosHeaderCount(TextNormalizer.formatDigits(countdowns.size.toString(), numeralMode))
+                        }
+                    }
 
-                    item {
-                        MarbleBox(padding = MarbleSpacing.sm, gap = MarbleSpacing.sm) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                SectionHeader(stringResource(R.string.dash_countdown_hero), countdowns.size.takeIf { it > 0 }, Modifier.weight(1f))
-                                IconButton(onClick = { showCreateCountdown = true }) {
-                                    Icon(
-                                        Icons.Outlined.Add,
-                                        contentDescription = stringResource(R.string.dash_create_countdown),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                            }
+                    block {
+                        IosGroup {
+                            IosRow(
+                                title = stringResource(R.string.dash_create_countdown),
+                                subtitle = stringResource(R.string.dash_countdown_none_title).takeIf { heroCountdown == null },
+                                icon = Icons.Outlined.Timer,
+                                iconColor = IosColors.Orange,
+                                chevron = true,
+                                onClick = { showCreateCountdown = true },
+                            )
                         }
                     }
 
                     if (heroCountdown == null) {
-                        item {
-                            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceVariant) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.Timer,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                    Text(
-                                        stringResource(R.string.dash_countdown_none_title),
-                                        style = MarbleTextStyles.itemTitle,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    TextButton(onClick = { showCreateCountdown = true }) {
-                                        Text(stringResource(R.string.dash_create_countdown))
-                                    }
-                                }
-                            }
-                        }
+                        // Nothing to count down to yet: the row above is the whole section.
                     } else when (settings.dashboardViewMode) {
                         DashboardViewMode.GRID -> {
                             // Every countdown becomes a card; the first one is just the most urgent stop.
-                            item {
-                            MarbleBox(padding = MarbleSpacing.sm, gap = MarbleSpacing.sm) {
+                            block {
                                     FlowRow(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -859,14 +806,10 @@ fun DashboardScreen(
                                         }
                                     }
                             }
-                            }
                         }
                         else -> {
-                            item {
-                                Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                ) {
+                            block {
+                                IosGroup {
                                     CountdownHero(
                                         task = heroCountdown,
                                         themeId = heroCountdown.countdownTheme.takeIf { CountdownTheme.isKnown(it) } ?: settings.countdownTheme,
@@ -880,7 +823,7 @@ fun DashboardScreen(
                                 }
                             }
                             if (settings.dashboardViewMode == DashboardViewMode.TIMELINE) {
-                                item {
+                                block {
                                     CountdownRoad(
                                         countdowns = countdowns,
                                         nowEpochMillis = nowEpoch,
@@ -889,29 +832,27 @@ fun DashboardScreen(
                                     )
                                 }
                             } else if (countdowns.size > 1) {
-                                item {
-                            MarbleBox(padding = MarbleSpacing.md, gap = MarbleSpacing.sm) {
-                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            SectionHeader(stringResource(R.string.dash_upcoming_countdowns), countdowns.size - 1)
-                                            countdowns.drop(1).forEach { task ->
-                                                CountdownMiniCard(
-                                                    title = task.title,
-                                                    dueAtEpochMillis = task.dueAtEpochMillis ?: 0L,
-                                                    themeId = task.countdownTheme,
-                                                    fillWidth = true,
-                                                    onClick = { editingTask = task },
-                                                    onLongPress = { onOpenFocus(task) },
-                                                )
-                                            }
+                                block {
+                                    IosGroup(header = stringResource(R.string.dash_upcoming_countdowns)) {
+                                        countdowns.drop(1).forEachIndexed { index, task ->
+                                            if (index > 0) IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+                                            CountdownMiniCard(
+                                                title = task.title,
+                                                dueAtEpochMillis = task.dueAtEpochMillis ?: 0L,
+                                                themeId = task.countdownTheme,
+                                                fillWidth = true,
+                                                onClick = { editingTask = task },
+                                                onLongPress = { onOpenFocus(task) },
+                                            )
                                         }
-                            }
+                                    }
                                 }
                             }
                         }
                     }
 
                     // Keep planning suggestions available after the task list.
-                    item {
+                    block {
                         DailyPlanCard(
                             tasks = state.allTasks,
                             now = now.toInstant(),
@@ -924,7 +865,7 @@ fun DashboardScreen(
                 }
 
                 DashboardTab.WEEK -> {
-                    item(key = "schedule-timeline") {
+                    block(key = "schedule-timeline") {
                         ScheduleTimeline(activeTasks, nowEpoch, settings, zone, onEdit = { editingTask = it },
                             onEmoji = { task, emoji -> viewModel.editTask(task.copy(timelineEmoji = emoji)) })
                     }
@@ -932,18 +873,16 @@ fun DashboardScreen(
                     // entry points that used to sit above the task list as loose pill buttons.
                     // The balance line answers the first question the workload card raises — "is one
                     // day carrying all of this?" — before the user has to count the bars.
-                    item {
-                        MarbleBox(padding = MarbleSpacing.md, gap = MarbleSpacing.sm) {
-                            WeekBalanceRow(
-                                tasks = state.allTasks,
-                                now = now.toInstant(),
-                                zone = zone,
-                                languageTag = settings.languageTag,
-                                numeralMode = numeralMode,
-                            )
-                        }
+                    block {
+                        WeekBalanceRow(
+                            tasks = state.allTasks,
+                            now = now.toInstant(),
+                            zone = zone,
+                            languageTag = settings.languageTag,
+                            numeralMode = numeralMode,
+                        )
                     }
-                    item {
+                    block {
                         WeeklyWorkloadCard(state.allTasks, now.toInstant(), zone, settings.languageTag,
                             onOpenTask = { editingTask = it },
                             // The week card owns the weekly-review entry point now; the dashboard
@@ -956,84 +895,55 @@ fun DashboardScreen(
                                 showQuickAdd = true
                             })
                     }
-                    item { Spacer(Modifier.height(MarbleSpacing.md)) }
                     // One labelled row instead of a second pill button: the agenda is a place you
                     // go, so the whole row is the target.
-                    item {
-                        Surface(
-                            shape = MaterialTheme.shapes.large,
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(MaterialTheme.shapes.large)
-                                .clickable(
-                                    onClickLabel = stringResource(R.string.agenda_title),
-                                    role = Role.Button,
-                                    onClick = { showDayAgenda = true },
-                                ),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-                            ) {
-                                Icon(
-                                    Icons.Outlined.CalendarMonth,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        stringResource(R.string.agenda_title),
-                                        style = MarbleTextStyles.itemTitle,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        PersianDateUtils.fullDateWithWeekday(todayEpoch, settings.languageTag, numeralMode),
-                                        style = MarbleTextStyles.microLabel,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
+                    block {
+                        IosGroup {
+                            IosRow(
+                                title = stringResource(R.string.agenda_title),
+                                subtitle = PersianDateUtils.fullDateWithWeekday(todayEpoch, settings.languageTag, numeralMode),
+                                icon = Icons.Outlined.CalendarMonth,
+                                iconColor = IosColors.Red,
+                                chevron = true,
+                                onClick = { showDayAgenda = true },
+                            )
                         }
                     }
                 }
 
                 DashboardTab.FINANCE -> {
-                    item {
-                        MarbleBox(padding = MarbleSpacing.md, gap = MarbleSpacing.md) {
-                            FinanceMonitoringCard(
-                                debts = financeSnapshot.debts,
-                                checks = financeSnapshot.checks,
-                                settings = settings,
-                                today = todayDateForOccasions,
-                                onCalendarDisplaySelected = onCalendarDisplaySelected,
-                                onSaveDebt = { financeRepository.saveDebt(it); Unit },
-                                onSaveCheck = { financeRepository.saveCheck(it); Unit },
-                                onDeleteDebt = financeRepository::deleteDebt,
-                                onDeleteCheck = financeRepository::deleteCheck,
-                                onToggleDebtPaid = { id ->
-                                    financeSnapshot.debts.firstOrNull { it.id == id }?.let { debt ->
-                                        financeRepository.setDebtPaid(id, !debt.isPaid)
-                                    }
-                                },
-                                onToggleCheckCleared = { id ->
-                                    financeSnapshot.checks.firstOrNull { it.id == id }?.let { check ->
-                                        financeRepository.setCheckCleared(id, !check.isCleared)
-                                    }
-                                },
-                            )
-                        }
+                    block {
+                        FinanceMonitoringCard(
+                            debts = financeSnapshot.debts,
+                            checks = financeSnapshot.checks,
+                            settings = settings,
+                            today = todayDateForOccasions,
+                            onCalendarDisplaySelected = onCalendarDisplaySelected,
+                            onSaveDebt = { financeRepository.saveDebt(it); Unit },
+                            onSaveNewDebts = { financeRepository.saveNewDebts(it); Unit },
+                            onSaveCheck = { financeRepository.saveCheck(it); Unit },
+                            onDeleteDebt = financeRepository::deleteDebt,
+                            onDeleteCheck = financeRepository::deleteCheck,
+                            onToggleDebtPaid = { id ->
+                                financeSnapshot.debts.firstOrNull { it.id == id }?.let { debt ->
+                                    financeRepository.setDebtPaid(id, !debt.isPaid)
+                                }
+                            },
+                            onToggleCheckCleared = { id ->
+                                financeSnapshot.checks.firstOrNull { it.id == id }?.let { check ->
+                                    financeRepository.setCheckCleared(id, !check.isCleared)
+                                }
+                            },
+                            onRecordPayment = financeRepository::recordDebtPayment,
+                            onAddTask = viewModel::addTask,
+                        )
                     }
                 }
 
                 DashboardTab.OCCASIONS -> {
                     // Everything occasion-shaped lives here now. The header no longer repeats
                     // today's occasion above a card that lists today's occasions.
-                    item {
+                    block {
                         OccasionsCard(
                             todayOccasions = todayOccasions.map {
                                 DashboardOccasion(it.title(settings.languageTag), it.category, it.isHoliday)
@@ -1045,8 +955,7 @@ fun DashboardScreen(
                             onOpenCalendar = onOpenCalendar,
                         )
                     }
-                    item { Spacer(Modifier.height(MarbleSpacing.md)) }
-                    item {
+                    block {
                         OccasionRadarCard(occasionIndex, listOf(todayPersian.year, todayPersian.year + 1), todayEpoch,
                             state.allTasks, favoriteIds, settings.languageTag, onOpen = { radarPlan = it })
                     }
@@ -1057,28 +966,20 @@ fun DashboardScreen(
         if (selectedTab != DashboardTab.FINANCE) {
             // The finance stop has its own two labelled creation actions; keep the task shortcut
             // out of the way there instead of asking the user to guess what the floating plus adds.
-            Surface(
-                onClick = { sharedText = ""; showQuickAdd = true },
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shadowElevation = 6.dp,
+            // The task header has its own add button, so the floating one waits until that is gone.
+            AnimatedVisibility(
+                visible = selectedTab != DashboardTab.TODAY || taskHeaderGone,
+                enter = fadeIn() + scaleIn(initialScale = 0.7f),
+                exit = fadeOut() + scaleOut(targetScale = 0.7f),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(start = MarbleSpacing.lg, end = MarbleSpacing.lg, bottom = LocalGlassNavInset.current + MarbleSpacing.sm),
+                    .padding(horizontal = MarbleSpacing.lg)
+                    .padding(bottom = LocalGlassNavInset.current + MarbleSpacing.sm),
             ) {
-                Row(
-                    Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-                ) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Text(
-                        stringResource(R.string.dash_new_task),
-                        style = MarbleTextStyles.metaLabel,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
+                FloatingAddButton(
+                    label = stringResource(R.string.dash_new_task),
+                    onClick = { sharedText = ""; showQuickAdd = true },
+                )
             }
         }
 
@@ -1185,73 +1086,64 @@ private fun DashboardTabRow(
     onSelect: (DashboardTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
-    // Material 3 Expressive: the selected pill springs to its new home on the theme's own
-    // timing instead of snapping, so the control moves like every other component does.
-    val motion = MaterialTheme.motionScheme
-    val reduceMotion = LocalReduceMotion.current
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.extraLarge)
-            .background(colors.surfaceVariant.copy(alpha = 0.55f))
-            .padding(4.dp)
+            .clip(CircleShape)
+            .background(iosFill())
+            .padding(3.dp)
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         DashboardTab.entries.forEach { tab ->
             val isSelected = tab == selected
-            val label = stringResource(tab.labelRes)
-            // An icon next to the word: the stops used to be text only, so the row read as
-            // a segmented filter rather than the places of the app.
-            val icon = when (tab) {
-                DashboardTab.TODAY -> Icons.Outlined.AccessTime
-                DashboardTab.WEEK -> Icons.Outlined.CalendarMonth
-                DashboardTab.OCCASIONS -> Icons.Outlined.StarBorder
-                DashboardTab.FINANCE -> Icons.Outlined.AccountBalanceWallet
-            }
-            val pill by animateColorAsState(
-                targetValue = if (isSelected) colors.primary else Color.Transparent,
-                animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else motion.defaultEffectsSpec(),
-                label = "dashboardTabPill",
-            )
-            val labelColor by animateColorAsState(
-                targetValue = if (isSelected) colors.onPrimary else colors.onSurfaceVariant,
-                animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else motion.defaultEffectsSpec(),
-                label = "dashboardTabLabel",
-            )
-            Surface(
+            IosSegment(
+                label = stringResource(tab.labelRes),
+                selected = isSelected,
                 modifier = Modifier
                     .weight(1f)
-                    .minimumInteractiveComponentSize()
-                    .clip(MaterialTheme.shapes.large)
                     .selectable(selected = isSelected, role = Role.Tab) { onSelect(tab) },
-                shape = MaterialTheme.shapes.large,
-                color = pill,
-                shadowElevation = if (isSelected) 2.dp else 0.dp,
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Icon(
-                        icon,
-                        contentDescription = null,
-                        tint = labelColor,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text(
-                        text = label,
-                        style = MarbleTextStyles.metaLabel,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = labelColor,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
+            )
+        }
+    }
+}
+
+/** The round plus that stays at the thumb while the list scrolls. */
+@Composable
+private fun FloatingAddButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        shadowElevation = 8.dp,
+        modifier = modifier.size(54.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Add, contentDescription = label, modifier = Modifier.size(28.dp))
+        }
+    }
+}
+
+/** The number at the end of a section header. */
+@Composable
+private fun IosHeaderCount(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/**
+ * One block of the page with the gap that follows it. The gap belongs to the block instead of the
+ * list, so the rows of a task group can touch and read as one iOS block, and a block that has
+ * nothing to show leaves no hole.
+ */
+private fun LazyListScope.block(key: Any? = null, content: @Composable () -> Unit) = item(key = key) {
+    Layout(content = content) { measurables, constraints ->
+        val placed = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
+        val height = placed.sumOf { it.height }
+        val gap = if (height == 0) 0 else IosMetrics.groupGap.roundToPx()
+        layout(constraints.maxWidth, height + gap) {
+            var y = 0
+            placed.forEach { it.placeRelative(0, y); y += it.height }
         }
     }
 }
@@ -1264,28 +1156,12 @@ private fun ToolChip(
     active: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val background by animateColorAsState(
-        targetValue = if (active) colors.primaryContainer else colors.surfaceVariant.copy(alpha = 0.60f),
-        animationSpec = MarbleMotion.fastEffects(),
-        label = "toolChipBackground",
-    )
-    Surface(
+    IosChip(
+        selected = active,
         onClick = onClick,
-        shape = CircleShape,
-        color = background,
-        contentColor = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant,
-        modifier = Modifier.minimumInteractiveComponentSize(),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(label, style = MarbleTextStyles.metaLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
+        leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    )
 }
 
 /**
@@ -1313,17 +1189,15 @@ private fun TaskListHeader(
         ) {
             Text(
                 title,
-                style = MarbleTextStyles.sectionTitle,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
                 modifier = Modifier.semantics { heading() },
             )
-            Surface(shape = CircleShape, color = colors.secondaryContainer) {
-                Text(
-                    TextNormalizer.formatDigits(count.toString(), numeralMode),
-                    style = MarbleTextStyles.metaLabel,
-                    color = colors.onSecondaryContainer,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
-                )
-            }
+            Text(
+                TextNormalizer.formatDigits(count.toString(), numeralMode),
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.onSurfaceVariant,
+            )
             Spacer(Modifier.weight(1f))
             DashboardModeSwitcher(mode = mode, onSelect = onSelectMode)
         }
@@ -1339,14 +1213,14 @@ private fun TaskListHeader(
                     .weight(1f)
                     .height(6.dp)
                     .clip(CircleShape)
-                    .background(colors.surfaceVariant),
+                    .background(iosFill()),
             ) {
                 Box(
                     Modifier
                         .fillMaxWidth(fraction)
                         .fillMaxHeight()
                         .clip(CircleShape)
-                        .background(colors.primary),
+                        .background(IosColors.Green),
                 )
             }
             Text(
@@ -1362,7 +1236,7 @@ private fun TaskListHeader(
                 contentColor = colors.onPrimary,
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.heightIn(min = 34.dp).padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -1401,131 +1275,86 @@ private fun DailyHeaderCard(
         else -> stringResource(R.string.dash_greeting_night)
     }
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val aurora = auroraBrush(isRtl)
     val colors = MaterialTheme.colorScheme
-    val shape = MaterialTheme.shapes.extraLarge
-    val calendarLabel = stringResource(R.string.nav_calendar)
     // One plain sentence answers "how is today going?" before the counters are read.
-    val headline = if (todayOpen == 0 && completedCount > 0) {
+    val headline = if (todayOpen == 0 && completedCount == 0) {
+        stringResource(R.string.dash_plan_budget_empty)
+    } else if (todayOpen == 0) {
         stringResource(R.string.dash_hero_all_done)
     } else {
-        stringResource(R.string.dash_hero_open_count, todayOpen)
+        TextNormalizer.formatDigits(stringResource(R.string.dash_hero_open_count, todayOpen), numeralMode)
     }
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = shape,
-        color = colors.surface,
-    ) {
-        Box(Modifier.background(aurora, shape)) {
-            GreetingSky(modifier = Modifier.matchParentSize())
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = MarbleSpacing.lg, vertical = MarbleSpacing.md),
-                verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
+    Column(verticalArrangement = Arrangement.spacedBy(MarbleSpacing.md)) {
+        IosLargeTitle(
+            title = greeting,
+            caption = PersianDateUtils.fullDateWithWeekday(todayEpoch, settings.languageTag, numeralMode),
+        ) {
+            IosCircleButton(
+                icon = Icons.Outlined.IosShare,
+                contentDescription = stringResource(R.string.dash_share_today),
+                onClick = onShare,
+            )
+        }
+        IosGroup {
+            // How today is going: the ring, one sentence and three flat counters. The whole zone
+            // opens the day agenda.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClickLabel = stringResource(R.string.agenda_title), role = Role.Button, onClick = onOpenAgenda)
+                    .padding(IosMetrics.inset),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.lg),
             ) {
-                // Zone one: who you are and when. Greeting, the full date and the other two
-                // calendars share one column; the triple date moved here so it no longer needs a
-                // line of its own under a divider.
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(MaterialTheme.shapes.medium)
-                            .clickable(onClickLabel = calendarLabel, role = Role.Button, onClick = onOpenCalendar),
-                        verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xxs),
-                    ) {
-                        GreetingHeadline(greeting, Modifier.fillMaxWidth())
-                        Text(
-                            PersianDateUtils.fullDateWithWeekday(todayEpoch, settings.languageTag, numeralMode),
-                            style = MarbleTextStyles.dateCaption,
-                            color = colors.onSurface,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            PersianDateUtils.tripleDate(todayEpoch, settings.languageTag, numeralMode, settings.lunarOffsetDays, lunarAnchors = lunarAnchors),
-                            style = MarbleTextStyles.microLabel,
-                            color = colors.onSurfaceVariant,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Surface(shape = CircleShape, color = colors.surface.copy(alpha = 0.78f)) {
-                        IconButton(onClick = onShare) {
-                            Icon(
-                                Icons.Outlined.Share,
-                                contentDescription = stringResource(R.string.dash_share_today),
-                                tint = colors.primary,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                }
-                // Zone two: how today is going. The ring, one sentence and three flat counters —
-                // the whole zone is the target for the day agenda.
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.large)
-                        .clickable(
-                            onClickLabel = stringResource(R.string.agenda_title),
-                            role = Role.Button,
-                            onClick = onOpenAgenda,
-                        )
-                        .padding(vertical = MarbleSpacing.xxs),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.lg),
-                ) {
-                    FocusOrbit(
-                        completed = completedCount,
-                        total = (todayOpen + completedCount).coerceAtLeast(1),
-                        open = todayOpen,
-                        numeralMode = numeralMode,
-                        isRtl = isRtl,
-                        orbitSize = 80.dp,
+                FocusOrbit(
+                    completed = completedCount,
+                    total = todayOpen + completedCount,
+                    numeralMode = numeralMode,
+                    isRtl = isRtl,
+                    orbitSize = 84.dp,
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xs)) {
+                    Text(
+                        headline,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onSurface,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xs)) {
-                        Text(
-                            stringResource(R.string.dash_hero_today_label),
-                            style = MarbleTextStyles.metaLabel,
-                            color = colors.primary,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    // Each counter is as wide as its own label. Equal thirds broke "انجام‌شده" on a 320dp phone.
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        HeaderMetric(
+                            label = stringResource(R.string.dash_stat_today),
+                            value = todayOpen,
+                            accent = colors.primary,
+                            numeralMode = numeralMode,
                         )
-                        Text(
-                            headline,
-                            style = MarbleTextStyles.itemTitle,
-                            color = colors.onSurface,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        HeaderMetric(
+                            label = stringResource(R.string.dash_stat_done),
+                            value = completedCount,
+                            accent = iosPositive(),
+                            numeralMode = numeralMode,
                         )
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            HeaderMetric(
-                                label = stringResource(R.string.dash_stat_today),
-                                value = todayOpen,
-                                accent = colors.primary,
-                                numeralMode = numeralMode,
-                                modifier = Modifier.weight(1f),
-                            )
-                            HeaderStatDivider()
-                            HeaderMetric(
-                                label = stringResource(R.string.dash_stat_done),
-                                value = completedCount,
-                                accent = colors.tertiary,
-                                numeralMode = numeralMode,
-                                modifier = Modifier.weight(1f),
-                            )
-                            HeaderStatDivider()
-                            HeaderMetric(
-                                label = stringResource(R.string.dash_stat_all),
-                                value = openCount,
-                                accent = colors.secondary,
-                                numeralMode = numeralMode,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
+                        HeaderMetric(
+                            label = stringResource(R.string.dash_stat_all),
+                            value = openCount,
+                            accent = colors.onSurface,
+                            numeralMode = numeralMode,
+                        )
                     }
                 }
+                IosChevron()
             }
+            IosSeparator()
+            // The other two calendars, as a row that opens the calendar.
+            IosRow(
+                title = PersianDateUtils.tripleDate(todayEpoch, settings.languageTag, numeralMode, settings.lunarOffsetDays, lunarAnchors = lunarAnchors),
+                titleColor = colors.onSurfaceVariant,
+                titleStyle = MaterialTheme.typography.bodySmall,
+                chevron = true,
+                onClickLabel = stringResource(R.string.nav_calendar),
+                onClick = onOpenCalendar,
+            )
         }
     }
 }
@@ -1561,18 +1390,6 @@ private fun HeaderMetric(
     }
 }
 
-/** Hairline between two header counters; keeps the row readable without boxes. */
-@Composable
-private fun HeaderStatDivider() {
-    Box(
-        Modifier
-            .padding(horizontal = MarbleSpacing.xs)
-            .width(1.dp)
-            .height(28.dp)
-            .background(com.marbledo.core.designsystem.MarbleBoxBorder(MaterialTheme.colorScheme.surface)),
-    )
-}
-
 @Composable
 private fun CountdownHero(
     task: Task,
@@ -1585,30 +1402,22 @@ private fun CountdownHero(
     val due = task.dueAtEpochMillis ?: return
     val theme = CountdownTheme.from(themeId)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.dash_next_moment), style = MarbleTextStyles.metaLabel, color = MaterialTheme.colorScheme.primary)
-                Text(task.title, style = MarbleTextStyles.itemTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
-                Icon(Icons.Outlined.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(8.dp).size(20.dp))
-            }
-        }
+        Text(stringResource(R.string.dash_next_moment), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(task.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         CountdownFace(title = task.title, dueAtEpochMillis = due, theme = theme, modifier = Modifier.fillMaxWidth())
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Flag, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(15.dp))
             Text(
                 calendarLabel(due),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f).padding(start = 6.dp),
-                maxLines = 1,
+                modifier = Modifier.weight(1f),
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            TextButton(onClick = onOpenFocus) {
+            IosTextButton(onClick = onOpenFocus) {
                 Text(stringResource(R.string.dash_focus_mode))
             }
-            TextButton(onClick = onDisableRequested) { Text(stringResource(R.string.dash_turn_off)) }
+            IosTextButton(onClick = onDisableRequested) { Text(stringResource(R.string.dash_turn_off)) }
         }
     }
 }
@@ -1628,176 +1437,76 @@ private fun OccasionsCard(
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val upcomingLabel = stringResource(if (favoritesOnly) R.string.dash_occasions_mine_short else R.string.dash_occasions_upcoming_short)
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(MarbleSpacing.lg), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
-                    Icon(
-                        Icons.Outlined.StarBorder,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(8.dp).size(18.dp),
-                    )
-                }
-                SegmentedSwitch(
-                    options = listOf(
-                        stringResource(R.string.dash_stat_today) to todayOccasions.size,
-                        upcomingLabel to upcoming.size,
-                    ),
-                    selectedIndex = selectedTab,
-                    numeralMode = numeralMode,
-                    onSelect = { selectedTab = it },
-                    modifier = Modifier.weight(1f),
-                )
-            }
+    Column(verticalArrangement = Arrangement.spacedBy(MarbleSpacing.md)) {
+        IosSegmentedControl(
+            options = listOf(
+                TextNormalizer.formatDigits("${stringResource(R.string.dash_stat_today)} ${todayOccasions.size}", numeralMode),
+                TextNormalizer.formatDigits("$upcomingLabel ${upcoming.size}", numeralMode),
+            ),
+            selectedIndex = selectedTab,
+            onSelect = { selectedTab = it },
+        )
+        IosGroup {
             if (selectedTab == 0) {
-                if (todayOccasions.isEmpty()) {
-                    Text(
-                        stringResource(R.string.dash_no_occasion),
-                        style = MarbleTextStyles.bodyPrimary,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                if (todayOccasions.isEmpty()) OccasionNote(stringResource(R.string.dash_no_occasion))
+                todayOccasions.take(MAX_DASHBOARD_OCCASIONS).forEach { occasion ->
+                    OccasionLine(
+                        title = occasion.title,
+                        category = occasion.category,
+                        isHoliday = occasion.isHoliday,
+                        value = null,
+                        onClick = onOpenCalendar,
                     )
-                } else {
-                    todayOccasions.take(MAX_DASHBOARD_OCCASIONS).forEach { occasion ->
-                        OccasionLine(
-                            title = occasion.title,
-                            accent = categoryColor(occasion.category),
-                            badge = stringResource(R.string.dash_holiday_badge).takeIf { occasion.isHoliday },
-                            trailing = null,
-                            onClick = onOpenCalendar,
-                        )
-                    }
-                    val remaining = todayOccasions.size - MAX_DASHBOARD_OCCASIONS
-                    if (remaining > 0) {
-                        Text(
-                            TextNormalizer.formatDigits(stringResource(R.string.dash_more_occasions, remaining), numeralMode),
-                            style = MarbleTextStyles.metaLabel,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
                 }
             } else {
-                if (upcoming.isEmpty()) {
-                    Text(
-                        stringResource(R.string.dash_no_upcoming_occasion),
-                        style = MarbleTextStyles.bodyPrimary,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                if (upcoming.isEmpty()) OccasionNote(stringResource(R.string.dash_no_upcoming_occasion))
+                upcoming.forEach { item ->
+                    OccasionLine(
+                        title = item.occasion.title(languageTag),
+                        category = item.occasion.category,
+                        isHoliday = item.occasion.isHoliday,
+                        value = TextNormalizer.formatDigits(daysLeftLabel(item.daysUntil), numeralMode),
+                        onClick = onOpenCalendar,
                     )
-                } else {
-                    upcoming.forEach { item ->
-                        OccasionLine(
-                            title = item.occasion.title(languageTag),
-                            accent = categoryColor(item.occasion.category),
-                            badge = null,
-                            trailing = TextNormalizer.formatDigits(daysLeftLabel(item.daysUntil), numeralMode),
-                            onClick = onOpenCalendar,
-                        )
-                    }
                 }
             }
-            TextButton(onClick = onOpenCalendar, modifier = Modifier.align(Alignment.Start)) {
-                Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.nav_calendar))
-            }
+            val remaining = if (selectedTab == 0) todayOccasions.size - MAX_DASHBOARD_OCCASIONS else 0
+            IosRow(
+                title = if (remaining > 0) {
+                    TextNormalizer.formatDigits(stringResource(R.string.dash_more_occasions, remaining), numeralMode)
+                } else {
+                    stringResource(R.string.near_calendar)
+                },
+                titleColor = MaterialTheme.colorScheme.primary,
+                onClick = onOpenCalendar,
+            )
         }
     }
 }
 
 @Composable
-private fun OccasionLine(
-    title: String,
-    accent: Color,
-    badge: String?,
-    trailing: String?,
-    onClick: (() -> Unit)? = null,
-) {
-    // A plain row inside the card instead of a tinted sub-card: three stacked pills inside one
-    // card was the clearest case of "card inside a card" on this screen (docs/UI_REFRESH.md, V-2).
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(horizontal = MarbleSpacing.xs, vertical = MarbleSpacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-    ) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(accent))
-        Text(
-            title,
-            style = MarbleTextStyles.itemTitle,
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (badge != null) {
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.errorContainer) {
-                Text(
-                    badge,
-                    style = MarbleTextStyles.metaLabel,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                )
-            }
-        }
-        if (trailing != null) {
-            Text(trailing, style = MarbleTextStyles.metaLabel, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
+private fun OccasionNote(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(IosMetrics.inset),
+    )
+    IosSeparator()
 }
 
-/**
- * Two-labelled switch with the counts inside the labels; smaller than two stacked cards.
- * Segments are proper tabs for accessibility services, not bare clickable surfaces
- * (docs/UI_COUNCIL_REVIEW.md, D-4).
- */
 @Composable
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private fun SegmentedSwitch(
-    options: List<Pair<String, Int>>,
-    selectedIndex: Int,
-    numeralMode: NumeralMode,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    // Material 3 Expressive: the active segment fills and empties on the theme's spring.
-    val motion = MaterialTheme.motionScheme
-    Row(modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        options.forEachIndexed { index, (label, count) ->
-            val selected = index == selectedIndex
-            val active by animateColorAsState(
-                targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                animationSpec = motion.defaultEffectsSpec(),
-                label = "segmentedSwitchFill",
-            )
-            val contentColor by animateColorAsState(
-                targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                animationSpec = motion.defaultEffectsSpec(),
-                label = "segmentedSwitchLabel",
-            )
-            Surface(
-                shape = CircleShape,
-                color = active,
-                modifier = Modifier
-                    .weight(1f)
-                    .minimumInteractiveComponentSize()
-                    .clip(CircleShape)
-                    .selectable(selected = selected, role = Role.Tab) { onSelect(index) },
-            ) {
-                Text(
-                    TextNormalizer.formatDigits("$label $count", numeralMode),
-                    style = MarbleTextStyles.metaLabel,
-                    color = contentColor,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
-                )
-            }
-        }
-    }
+private fun OccasionLine(title: String, category: OccasionCategory, isHoliday: Boolean, value: String?, onClick: () -> Unit) {
+    IosRow(
+        title = title,
+        subtitle = stringResource(R.string.dash_holiday_badge).takeIf { isHoliday },
+        icon = occasionIcon(category),
+        iconColor = occasionTile(category, isHoliday),
+        value = value,
+        onClick = onClick,
+        chevron = true,
+    )
+    IosSeparator(startInset = IosMetrics.tileSeparatorInset)
 }
 
 @Composable
@@ -1811,77 +1520,33 @@ private fun daysLeftLabel(days: Long): String = when (days) {
 @Composable
 private fun TaskGroupHeader(group: TaskGroup, count: Int, expanded: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val accent = when (group) {
-        TaskGroup.OVERDUE -> colors.error
-        TaskGroup.TODAY -> colors.primary
-        TaskGroup.TOMORROW -> colors.tertiary
-        TaskGroup.WEEK -> colors.secondary
-        TaskGroup.LATER, TaskGroup.NO_DATE -> colors.outline
-    }
     val stateLabel = stringResource(if (expanded) R.string.dash_state_expanded else R.string.dash_state_collapsed)
-    // A quiet divider row, not a fifth button: five tinted pills in a short list read as five
-    // actions. The dot carries the group's colour, the label speaks at row level, and only the
-    // overdue group still raises its voice.
-    Surface(
+    // The grey header above a block, as in Settings. Only the overdue group raises its voice.
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .minimumInteractiveComponentSize()
-            .clip(MaterialTheme.shapes.large)
+            .clip(MaterialTheme.shapes.medium)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { stateDescription = stateLabel },
-        shape = MaterialTheme.shapes.large,
-        color = Color.Transparent,
+            .semantics { stateDescription = stateLabel }
+            .heightIn(min = 48.dp)
+            .padding(horizontal = IosMetrics.inset),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(
-                Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(accent),
-            )
-            Text(
-                stringResource(group.labelRes),
-                style = MarbleTextStyles.itemTitle,
-                color = if (group == TaskGroup.OVERDUE) colors.error else colors.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-            Surface(
-                shape = CircleShape,
-                color = accent.copy(alpha = 0.10f),
-            ) {
-                Text(
-                    TextNormalizer.formatDigits(count.toString(), LocalNumeralMode.current),
-                    style = MarbleTextStyles.microLabel,
-                    fontWeight = FontWeight.Bold,
-                    color = accent,
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp),
-                )
-            }
-            // One glyph that turns: swapping ExpandMore for ExpandLess was a hard cut in a row
-            // that otherwise animates (Material's rule is that a change of state is a transition).
-            val chevron by animateFloatAsState(
-                targetValue = if (expanded) 180f else 0f,
-                animationSpec = MarbleMotion.spatial(),
-                label = "taskGroupChevron",
-            )
-            Icon(
-                Icons.Outlined.ExpandMore,
-                contentDescription = null,
-                tint = colors.onSurfaceVariant,
-                modifier = Modifier.size(18.dp).rotate(chevron),
-            )
-        }
+        Text(
+            stringResource(group.labelRes),
+            style = MaterialTheme.typography.titleSmall,
+            color = if (group == TaskGroup.OVERDUE) colors.error else colors.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        IosHeaderCount(TextNormalizer.formatDigits(count.toString(), LocalNumeralMode.current))
+        IosExpandChevron(expanded)
     }
 }
 
 /**
  * Three-icon switcher for the dashboard view mode; the choice is persisted in settings.
- * Segments are 40dp tabs inside a 48dp-tall pill — the old 30dp IconButtons had their Material
- * touch targets shrunk away with an explicit size (docs/UI_COUNCIL_REVIEW.md, D-1).
+ * Each segment fills its third of the capsule, so the whole control is one row of touch targets.
  */
 @Composable
 private fun DashboardModeSwitcher(mode: DashboardViewMode, onSelect: (DashboardViewMode) -> Unit) {
@@ -1890,36 +1555,18 @@ private fun DashboardModeSwitcher(mode: DashboardViewMode, onSelect: (DashboardV
         DashboardViewMode.TIMELINE to (Icons.Outlined.Timeline to stringResource(R.string.dash_view_timeline)),
         DashboardViewMode.GRID to (Icons.Outlined.GridView to stringResource(R.string.dash_view_grid)),
     )
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceVariant,
+    Row(
+        Modifier.width(156.dp).clip(CircleShape).background(iosFill()).padding(3.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Row(
-            Modifier.selectableGroup().padding(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.xs),
-        ) {
-            choices.forEach { (value, iconAndLabel) ->
-                val selected = value == mode
-                Box(
-                    modifier = Modifier
-                        // The visual tab is the icon's own box; the *target* stays a full 48dp, so
-                        // the three stops do not shrink to the 40dp the old switcher used
-                        // (docs/UI_COUNCIL_REVIEW.md, D-1).
-                        .minimumInteractiveComponentSize()
-                        .clip(CircleShape)
-                        .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                        .selectable(selected = selected, role = Role.Tab) { onSelect(value) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        iconAndLabel.first,
-                        contentDescription = iconAndLabel.second,
-                        tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
+        choices.forEach { (value, iconAndLabel) ->
+            val selected = value == mode
+            IosSegment(
+                label = iconAndLabel.second,
+                icon = iconAndLabel.first,
+                selected = selected,
+                modifier = Modifier.weight(1f).selectable(selected = selected, role = Role.Tab) { onSelect(value) },
+            )
         }
     }
 }
@@ -1972,7 +1619,7 @@ private fun TaskTimelineItem(
             onPin = onPin,
             onToggleCountdown = onToggleCountdown,
             onLongPress = onLongPress,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).padding(bottom = if (isLast) 0.dp else MarbleSpacing.sm),
         )
     }
 }
@@ -1994,12 +1641,12 @@ private fun TaskGridCard(
         Color(task.colorArgb.toInt())
     }
     Card(
-        modifier = modifier.combinedClickable(onClick = onEdit, onLongClick = onLongPress, role = Role.Button),
-        shape = MaterialTheme.shapes.large,
+        modifier = modifier.clip(MaterialTheme.shapes.extraLarge).combinedClickable(onClick = onEdit, onLongClick = onLongPress, role = Role.Button),
+        shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(
-            containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+            containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
             Modifier.fillMaxWidth().padding(MarbleSpacing.md),
@@ -2075,10 +1722,7 @@ private fun CountdownRoad(
     val numeralMode = LocalNumeralMode.current
     // "Now" comes from the screen's ticking state, not a fresh clock read mid-composition (D-8).
     val nowEpoch = nowEpochMillis
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
+    IosGroup(modifier) {
         Box(Modifier.fillMaxWidth().padding(MarbleSpacing.lg)) {
             Box(
                 Modifier
@@ -2102,7 +1746,7 @@ private fun CountdownRoad(
                     onLongPress = {},
                 )
                 countdowns.forEach { task ->
-                    val days = (((task.dueAtEpochMillis ?: nowEpoch) - nowEpoch) / 86_400_000L).coerceAtLeast(0L)
+                    val days = calendarDaysUntil(task.dueAtEpochMillis ?: nowEpoch, nowEpoch)
                     RoadNode(
                         title = task.title,
                         detail = TextNormalizer.formatDigits(daysLeftLabel(days), numeralMode),
@@ -2115,6 +1759,12 @@ private fun CountdownRoad(
             }
         }
     }
+}
+
+/** Midnights between now and [due]: 23:00 to 01:00 is "tomorrow", although it is two hours away. */
+internal fun calendarDaysUntil(due: Long, now: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
+    fun day(millis: Long) = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
+    return ChronoUnit.DAYS.between(day(now), day(due)).coerceAtLeast(0L)
 }
 
 /** One stop on the countdown road: a node on the track with the title and the time left. */

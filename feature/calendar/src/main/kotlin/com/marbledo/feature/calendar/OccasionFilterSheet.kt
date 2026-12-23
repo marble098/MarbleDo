@@ -1,24 +1,21 @@
 package com.marbledo.feature.calendar
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.text.font.FontWeight
+import com.marbledo.core.designsystem.MarbleSpacing
+import com.marbledo.core.designsystem.IosSheetBody
+import com.marbledo.core.designsystem.IosSheetHeader
+import com.marbledo.core.designsystem.IosCheckRow
+import com.marbledo.core.designsystem.IosTextButton
+import com.marbledo.core.designsystem.IosSeparator
+import com.marbledo.core.designsystem.IosGroup
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import com.marbledo.core.designsystem.IosSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import com.marbledo.domain.model.OccasionCulture
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -33,26 +30,28 @@ internal fun OccasionFilterSheet(
     enabledCultures: Set<OccasionCulture> = OccasionCulture.all,
     onCulture: (OccasionCulture?) -> Unit = {},
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(stringResource(R.string.calendar_filters_title), style = MaterialTheme.typography.titleLarge)
-            Text(stringResource(R.string.calendar_filters_category), style = MaterialTheme.typography.titleSmall)
-            FilterChip(selected = category == null, onClick = { onCategory(null) }, label = { Text(stringResource(R.string.calendar_filter_all)) })
-            OccasionCategory.entries.filter { it in enabledCategories }.forEach { option ->
-                FilterChip(selected = category == option, onClick = { onCategory(option) }, label = { Text(stringResource(categoryLabelRes(option))) })
-            }
-            Text(stringResource(R.string.calendar_filters_calendar), style = MaterialTheme.typography.titleSmall)
-            FilterChip(selected = calendar == null, onClick = { onCalendar(null) }, label = { Text(stringResource(R.string.calendar_filter_all)) })
-            OccasionCalendar.entries.forEach { option ->
-                FilterChip(selected = calendar == option, onClick = { onCalendar(option) }, label = { Text(stringResource(calendarLabelRes(option))) })
-            }
-            Text(stringResource(R.string.culture_title), style = MaterialTheme.typography.titleSmall)
-            FilterChip(selected = culture == null, onClick = { onCulture(null) }, label = { Text(stringResource(R.string.calendar_filter_all)) })
-            OccasionCulture.entries.filter { it in enabledCultures }.forEach { option ->
-                FilterChip(selected = culture == option, onClick = { onCulture(option) }, label = { Text(stringResource(cultureLabelRes(option))) })
-            }
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.picker_confirm)) }
+    IosSheet(onDismissRequest = onDismiss) {
+        IosSheetHeader(
+            title = stringResource(R.string.calendar_filters_title),
+            modifier = Modifier.padding(horizontal = MarbleSpacing.sm),
+            trailing = { IosTextButton(onClick = onDismiss) { Text(stringResource(R.string.picker_confirm), fontWeight = FontWeight.SemiBold) } },
+        )
+        IosSheetBody {
+            FilterGroup(R.string.calendar_filters_category, OccasionCategory.entries.filter { it in enabledCategories }, category, ::categoryLabelRes, onCategory)
+            FilterGroup(R.string.calendar_filters_calendar, OccasionCalendar.entries, calendar, ::calendarLabelRes, onCalendar)
+            FilterGroup(R.string.culture_title, OccasionCulture.entries.filter { it in enabledCultures }, culture, ::cultureLabelRes, onCulture)
+        }
+    }
+}
+
+/** One filter as a block of rows with a tick; "all" is the first row and stands for no filter. */
+@Composable
+private fun <T> FilterGroup(title: Int, options: List<T>, selected: T?, label: (T) -> Int, onSelect: (T?) -> Unit) {
+    IosGroup(header = stringResource(title)) {
+        IosCheckRow(title = stringResource(R.string.calendar_filter_all), selected = selected == null, onSelect = { onSelect(null) })
+        options.forEach { option ->
+            IosSeparator()
+            IosCheckRow(title = stringResource(label(option)), selected = selected == option, onSelect = { onSelect(option) })
         }
     }
 }

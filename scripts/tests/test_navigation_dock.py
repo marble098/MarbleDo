@@ -16,6 +16,16 @@ class NavigationDockTests(unittest.TestCase):
         self.assertNotIn('glassBackdropSource(', shell)
         self.assertNotIn('TabBarAutoHide()', shell)
 
+    def test_the_rail_does_not_swallow_the_page(self):
+        """The rail has a minimum width and no maximum, so a child that fills the width stretches it.
+
+        On every screen of 600dp or more the logo column did exactly that and no page was visible.
+        """
+        shell = (ROOT / 'app/src/main/kotlin/com/marbledo/MarbleDoApp.kt').read_text()
+        rail = shell.split('NavigationRail(\n', 1)[1].split('Box(Modifier.weight(1f)', 1)[0]
+        self.assertNotIn('.fillMaxWidth()', rail)
+        self.assertNotIn('.fillMaxSize()', rail)
+
     def test_tabs_have_local_indicators_and_full_cell_selection(self):
         bar = (ROOT / 'core/designsystem/src/main/kotlin/com/marbledo/core/designsystem/FloatingGlassTabBar.kt').read_text()
         self.assertIn('scheme.surfaceContainerHigh', bar)

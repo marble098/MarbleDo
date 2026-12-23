@@ -58,7 +58,8 @@ class HabitCabinetTests(unittest.TestCase):
 
     def test_habits_that_still_need_the_user_come_first(self):
         self.assertIn('private fun byAttention(', self.source)
-        self.assertIn('compareByDescending<Habit> { isDoneToday(it, state) }', self.source)
+        # false sorts before true: what is not done yet leads.
+        self.assertIn('compareBy<Habit> { isDoneToday(it, state) }', self.source)
         self.assertIn('orderedBuild.forEachIndexed', self.body)
         self.assertIn('orderedQuit.forEachIndexed', self.body)
 

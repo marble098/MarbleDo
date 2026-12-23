@@ -1,57 +1,41 @@
 package com.marble098.marbledo
 
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.background
-import kotlin.math.roundToInt
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
-import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Savings
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,69 +49,112 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.ui.unit.sp
+import com.marbledo.core.designsystem.IosButton
+import com.marbledo.core.designsystem.IosButtonStyle
+import com.marbledo.core.designsystem.IosChip
+import com.marbledo.core.designsystem.IosCircleButton
+import com.marbledo.core.designsystem.IosColors
+import com.marbledo.core.designsystem.IosEmptyState
+import com.marbledo.core.designsystem.IosGroup
+import com.marbledo.core.designsystem.IosIconTile
+import com.marbledo.core.designsystem.IosLargeTitle
+import com.marbledo.core.designsystem.IosMenu
+import com.marbledo.core.designsystem.IosMenuItem
+import com.marbledo.core.designsystem.IosMetrics
+import com.marbledo.core.designsystem.IosProgressBar
+import com.marbledo.core.designsystem.IosRow
+import com.marbledo.core.designsystem.IosSearchField
+import com.marbledo.core.designsystem.IosSectionFooter
+import com.marbledo.core.designsystem.IosSectionHeader
+import com.marbledo.core.designsystem.IosSegmentedControl
+import com.marbledo.core.designsystem.IosSeparator
 import com.marbledo.core.designsystem.LocalNumeralMode
-import com.marbledo.core.designsystem.MarbleBox
-import com.marbledo.core.designsystem.MarbleBoxBorder
 import com.marbledo.core.designsystem.MarbleSpacing
-import com.marbledo.core.designsystem.MarbleTextStyles
+import com.marbledo.core.designsystem.iosPositive
+import com.marbledo.core.designsystem.iosWarning
 import com.marbledo.domain.model.AppSettings
 import com.marbledo.domain.model.CalendarDisplayMode
 import com.marbledo.domain.model.Check
 import com.marbledo.domain.model.Debt
 import com.marbledo.domain.model.NumeralMode
-import com.marbledo.domain.util.FinanceAmountParser
+import com.marbledo.domain.model.Task
 import com.marbledo.domain.util.FinanceDueState
 import com.marbledo.domain.util.FinanceInsights
+import com.marbledo.domain.util.FinanceMonth
+import com.marbledo.domain.util.FinanceOutlook
+import com.marbledo.domain.util.FinancePeople
+import com.marbledo.domain.util.FinancePerson
 import com.marbledo.domain.util.TextNormalizer
-import com.marbledo.feature.calendar.SchedulePickerDialog
-import com.marbledo.feature.calendar.SchedulePickerMode
-import com.marbledo.feature.calendar.formatScheduleSummary
+import com.marbledo.feature.calendar.calendarMonthNames
+import com.marbledo.feature.calendar.calendarMonthOf
+import com.marbledo.feature.calendar.calendarMonthStart
+import com.marbledo.feature.calendar.formatCalendarDate
+import com.marbledo.feature.calendar.plusCalendarMonths
 import java.math.BigDecimal
-import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.util.Locale
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.launch
 
 private enum class FinanceListKind { ALL, DEBTS, CHECKS }
 private enum class FinanceStatusFilter { ALL, OPEN, OVERDUE, SETTLED }
+private enum class FinanceDirection { ALL, PAY, RECEIVE }
 private enum class FinanceSort { DUE, AMOUNT, RECENT }
-private enum class FinanceEditorKind { DEBT, CHECK }
 
-private data class FinanceRecord(
+/** One line of the ledger: a debt and a cheque read the same way, so they share a row. */
+internal data class FinanceRecord(
     val id: Long,
     val isDebt: Boolean,
+    val isReceivable: Boolean,
     val title: String,
+    /** The full amount as it was written down. */
     val amount: Double,
+    val paidAmount: Double,
+    /** What is still open; the full amount for a settled record, which is what it was about. */
+    val shownAmount: Double,
     val currency: String,
     val dueAtEpochMillis: Long?,
     val settled: Boolean,
     val detail: String,
     val accountNumber: String,
     val description: String,
+) {
+    val key: String get() = if (isDebt) "debt:$id" else "check:$id"
+    val isPartlyPaid: Boolean get() = !settled && paidAmount > 0.0
+
+    fun dueDate(zone: ZoneId): LocalDate? = dueAtEpochMillis?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+}
+
+private fun Debt.toRecord() = FinanceRecord(
+    id = id, isDebt = true, isReceivable = isReceivable, title = title, amount = amount, paidAmount = paidAmount,
+    shownAmount = if (isPaid) amount else remainingAmount, currency = currency, dueAtEpochMillis = dueAtEpochMillis,
+    settled = isPaid, detail = creditor, accountNumber = "", description = description,
+)
+
+private fun Check.toRecord() = FinanceRecord(
+    id = id, isDebt = false, isReceivable = isReceivable, title = title, amount = amount, paidAmount = 0.0,
+    shownAmount = amount, currency = currency, dueAtEpochMillis = dueAtEpochMillis,
+    settled = isCleared, detail = bankName, accountNumber = accountNumber, description = description,
 )
 
 /**
- * The finance stop is a real local ledger, not a placeholder: balances are never mixed across
- * currencies, dates are grouped by the user's local day, and debts/cheques can be added, edited,
- * settled or removed without leaving the dashboard.
+ * The finance page: a local ledger of what the user owes and is owed. It opens with one sentence
+ * about where things stand, then what needs attention, the coming months, the people involved and
+ * the records themselves. Currencies are never added together.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FinanceMonitoringCard(
     debts: List<Debt>,
@@ -136,54 +163,33 @@ fun FinanceMonitoringCard(
     today: LocalDate,
     onCalendarDisplaySelected: (CalendarDisplayMode) -> Unit,
     onSaveDebt: suspend (Debt) -> Unit,
+    onSaveNewDebts: suspend (List<Debt>) -> Unit,
     onSaveCheck: suspend (Check) -> Unit,
     onDeleteDebt: suspend (Long) -> Unit,
     onDeleteCheck: suspend (Long) -> Unit,
     onToggleDebtPaid: suspend (Long) -> Unit,
     onToggleCheckCleared: suspend (Long) -> Unit,
+    onRecordPayment: suspend (Long, Double) -> Unit,
+    onAddTask: (Task) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val zone = remember { ZoneId.systemDefault() }
     val numeralMode = LocalNumeralMode.current
-    val colors = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val insights = remember(debts, checks, today, zone) { FinanceInsights.build(debts, checks, today, zone) }
+    val calendarMode = settings.countdownCalendar
+    val insights = remember(debts, checks, today, zone, calendarMode) {
+        // "This month" is the month of the calendar the dates are shown in.
+        val monthStart = calendarMonthStart(today, calendarMode, zone)
+        FinanceInsights.build(debts, checks, today, zone, monthStart, plusCalendarMonths(monthStart, 1, calendarMode, zone))
+    }
+    val outlook = remember(debts, checks, today, zone, calendarMode) {
+        FinanceOutlook.build(debts, checks, today, zone) { calendarMonthOf(it, calendarMode, zone) }
+    }
+    val people = remember(debts) { FinancePeople.build(debts) }
     val records = remember(debts, checks) {
-        buildList {
-            debts.forEach { debt ->
-                add(
-                    FinanceRecord(
-                        id = debt.id,
-                        isDebt = true,
-                        title = debt.title,
-                        amount = debt.amount,
-                        currency = debt.currency,
-                        dueAtEpochMillis = debt.dueAtEpochMillis,
-                        settled = debt.isPaid,
-                        detail = debt.creditor,
-                        accountNumber = "",
-                        description = debt.description,
-                    ),
-                )
-            }
-            checks.forEach { check ->
-                add(
-                    FinanceRecord(
-                        id = check.id,
-                        isDebt = false,
-                        title = check.title,
-                        amount = check.amount,
-                        currency = check.currency,
-                        dueAtEpochMillis = check.dueAtEpochMillis,
-                        settled = check.isCleared,
-                        detail = check.bankName,
-                        accountNumber = check.accountNumber,
-                        description = check.description,
-                    ),
-                )
-            }
-        }.sortedWith(
+        (debts.map(Debt::toRecord) + checks.map(Check::toRecord)).sortedWith(
             compareBy<FinanceRecord> { it.settled }
                 .thenBy { it.dueAtEpochMillis == null }
                 .thenBy { it.dueAtEpochMillis ?: Long.MAX_VALUE }
@@ -191,685 +197,592 @@ fun FinanceMonitoringCard(
         )
     }
 
-    var listKindName by rememberSaveable { mutableStateOf(FinanceListKind.ALL.name) }
-    var statusFilterName by rememberSaveable { mutableStateOf(FinanceStatusFilter.ALL.name) }
-    var sortName by rememberSaveable { mutableStateOf(FinanceSort.DUE.name) }
+    var listKind by rememberSaveable { mutableStateOf(FinanceListKind.ALL) }
+    var statusFilter by rememberSaveable { mutableStateOf(FinanceStatusFilter.ALL) }
+    var direction by rememberSaveable { mutableStateOf(FinanceDirection.ALL) }
+    var sort by rememberSaveable { mutableStateOf(FinanceSort.DUE) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var editorKindName by rememberSaveable { mutableStateOf<String?>(null) }
-    var editingDebtId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var editingCheckId by rememberSaveable { mutableStateOf<Long?>(null) }
-    val editingDebt = remember(debts, editingDebtId) { editingDebtId?.let { id -> debts.firstOrNull { it.id == id } } }
-    val editingCheck = remember(checks, editingCheckId) { editingCheckId?.let { id -> checks.firstOrNull { it.id == id } } }
     var showAllRecords by rememberSaveable { mutableStateOf(false) }
-    // A failed paid/cleared toggle used to vanish silently; the row now says so until the next try.
-    var toggleFailed by rememberSaveable { mutableStateOf(false) }
+    var openedKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var editor by rememberSaveable { mutableStateOf<String?>(null) }
+    // A failed change used to vanish silently; the ledger says so until the next try.
+    var changeFailed by rememberSaveable { mutableStateOf(false) }
 
-    val listKind = FinanceListKind.entries.firstOrNull { it.name == listKindName } ?: FinanceListKind.ALL
-    val statusFilter = FinanceStatusFilter.entries.firstOrNull { it.name == statusFilterName } ?: FinanceStatusFilter.ALL
-    val sort = FinanceSort.entries.firstOrNull { it.name == sortName } ?: FinanceSort.DUE
+    fun change(action: suspend () -> Unit) {
+        changeFailed = false
+        scope.launch { runCatching { action() }.onFailure { changeFailed = true } }
+    }
+    fun toggle(record: FinanceRecord) {
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        change { if (record.isDebt) onToggleDebtPaid(record.id) else onToggleCheckCleared(record.id) }
+    }
+    fun resetFilters(status: FinanceStatusFilter = FinanceStatusFilter.ALL, query: String = "") {
+        // Every filter goes back, so a shortcut never lands on a list that another filter emptied.
+        listKind = FinanceListKind.ALL
+        direction = FinanceDirection.ALL
+        statusFilter = status
+        searchQuery = query
+        showAllRecords = false
+    }
+
     val query = remember(searchQuery) { TextNormalizer.searchKey(searchQuery) }
-    val matchingRecords = remember(records, listKind, statusFilter, query, today, zone) {
-        records.filter { record ->
-            val typeMatches = when (listKind) {
-                FinanceListKind.ALL -> true
-                FinanceListKind.DEBTS -> record.isDebt
-                FinanceListKind.CHECKS -> !record.isDebt
-            }
-            val dueState = FinanceInsights.dueState(record.dueAtEpochMillis, record.settled, today, zone)
+    val matching = remember(records, listKind, statusFilter, direction, sort, query, today, zone) {
+        val filtered = records.filter { record ->
+            val kindMatches = listKind == FinanceListKind.ALL || record.isDebt == (listKind == FinanceListKind.DEBTS)
+            val directionMatches = direction == FinanceDirection.ALL || record.isReceivable == (direction == FinanceDirection.RECEIVE)
             val statusMatches = when (statusFilter) {
                 FinanceStatusFilter.ALL -> true
                 FinanceStatusFilter.OPEN -> !record.settled
-                FinanceStatusFilter.OVERDUE -> dueState == FinanceDueState.OVERDUE
+                FinanceStatusFilter.OVERDUE ->
+                    FinanceInsights.dueState(record.dueAtEpochMillis, record.settled, today, zone) == FinanceDueState.OVERDUE
                 FinanceStatusFilter.SETTLED -> record.settled
             }
             val text = TextNormalizer.searchKey(
-                listOf(record.title, record.detail, record.currency, record.description, record.accountNumber).joinToString(" "),
+                listOf(record.title, record.detail, record.description, record.accountNumber).joinToString(" "),
             )
-            typeMatches && statusMatches && (query.isBlank() || query in text)
+            kindMatches && directionMatches && statusMatches && (query.isBlank() || query in text)
         }
-    }
-    // Due date is the default order from `records`; the other two re-sort the filtered list. Settled
-    // items sink below open ones in the amount sort so the list still reads top-down.
-    val sortedRecords = remember(matchingRecords, sort) {
         when (sort) {
-            FinanceSort.DUE -> matchingRecords
-            FinanceSort.AMOUNT -> matchingRecords.sortedWith(
-                compareBy<FinanceRecord> { it.settled }.thenByDescending { it.amount },
-            )
-            FinanceSort.RECENT -> matchingRecords.sortedByDescending { it.id }
+            FinanceSort.DUE -> filtered
+            // Settled records sink below open ones, so the list still reads top-down.
+            FinanceSort.AMOUNT -> filtered.sortedWith(compareBy<FinanceRecord> { it.settled }.thenByDescending { it.shownAmount })
+            FinanceSort.RECENT -> filtered.sortedByDescending { it.id }
         }
     }
-    val visibleRecords = if (showAllRecords) sortedRecords else sortedRecords.take(5)
     val nextDue = remember(records, today, zone) {
-        records.asSequence()
-            .filter { !it.settled && it.dueAtEpochMillis != null }
-            .filter { FinanceInsights.dueState(it.dueAtEpochMillis, false, today, zone) != FinanceDueState.OVERDUE }
-            .minByOrNull { it.dueAtEpochMillis ?: Long.MAX_VALUE }
+        records.firstOrNull { record -> !record.settled && record.dueDate(zone)?.isBefore(today) == false }
     }
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(MarbleSpacing.md),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xxs)) {
-                Text(
-                    stringResource(R.string.finance_monitoring_title),
-                    style = MarbleTextStyles.screenTitle,
-                    color = colors.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    stringResource(R.string.finance_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(IosMetrics.groupGap)) {
+        IosLargeTitle(title = stringResource(R.string.finance_monitoring_title)) {
+            if (records.isNotEmpty()) {
+                IosCircleButton(
+                    icon = Icons.Outlined.IosShare,
+                    contentDescription = stringResource(R.string.finance_share),
+                    onClick = { shareFinanceSummary(context, insights, records, settings, numeralMode, today, zone) },
                 )
             }
-            Surface(
-                shape = CircleShape,
-                color = colors.surfaceContainerHigh,
-                contentColor = colors.onSurfaceVariant,
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.xs),
-                ) {
-                    Icon(Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(14.dp))
-                    Text(stringResource(R.string.finance_local_badge), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-
-        MarbleBox(padding = MarbleSpacing.sm, gap = MarbleSpacing.sm) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-        ) {
-            Button(
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    editingDebtId = null
-                    editingCheckId = null
-                    editorKindName = FinanceEditorKind.DEBT.name
-                },
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = MarbleSpacing.md, vertical = 12.dp),
-            ) {
-                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(MarbleSpacing.xs))
-                Text(stringResource(R.string.finance_add_debt), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            OutlinedButton(
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    editingDebtId = null
-                    editingCheckId = null
-                    editorKindName = FinanceEditorKind.CHECK.name
-                },
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = MarbleSpacing.md, vertical = 12.dp),
-            ) {
-                Icon(Icons.Outlined.ReceiptLong, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(MarbleSpacing.xs))
-                Text(stringResource(R.string.finance_add_check), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        }
-
-        FinanceOverviewPanel(insights, settings.languageTag, numeralMode)
-
-        if (records.isNotEmpty()) {
-            FinanceSettledProgress(
-                settled = records.count { it.settled },
-                total = records.size,
-                numeralMode = numeralMode,
-            )
-        }
-
-        if (insights.overdueCount > 0) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.large)
-                    .clickable(role = Role.Button) { statusFilterName = FinanceStatusFilter.OVERDUE.name },
-                shape = MaterialTheme.shapes.large,
-                color = colors.errorContainer,
-                contentColor = colors.onErrorContainer,
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = MarbleSpacing.lg, vertical = MarbleSpacing.md),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-                ) {
-                    Icon(Icons.Outlined.WarningAmber, contentDescription = null, modifier = Modifier.size(22.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            stringResource(R.string.finance_overdue_alert_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            TextNormalizer.formatDigits(
-                                stringResource(R.string.finance_overdue_alert_body, insights.overdueCount),
-                                numeralMode,
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Text(stringResource(R.string.finance_review), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                }
-            }
-        } else if (nextDue != null) {
-            FinanceNextDueCard(nextDue, today, zone, settings, numeralMode)
+            FinanceAddButton { kind -> editor = kind.name }
         }
 
         if (records.isEmpty()) {
-            FinanceEmptyState(
-                onAddDebt = {
-                    editingDebtId = null
-                    editingCheckId = null
-                    editorKindName = FinanceEditorKind.DEBT.name
-                },
-                onAddCheck = {
-                    editingDebtId = null
-                    editingCheckId = null
-                    editorKindName = FinanceEditorKind.CHECK.name
-                },
-            )
+            IosEmptyState(
+                icon = Icons.Outlined.AccountBalanceWallet,
+                iconColor = IosColors.Green,
+                title = stringResource(R.string.finance_empty_title),
+                body = stringResource(R.string.finance_empty_body),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
+                    IosButton(
+                        text = stringResource(R.string.finance_new_debt_owed),
+                        onClick = { editor = FinanceNew.DEBT_OWED.name },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    IosButton(
+                        text = stringResource(R.string.finance_new_debt_lent),
+                        onClick = { editor = FinanceNew.DEBT_LENT.name },
+                        style = IosButtonStyle.GRAY,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+            FinanceSummary(insights, records, settings.languageTag, numeralMode)
+
+            if (insights.overdueCount > 0 || nextDue != null || insights.settledThisMonthCount > 0) {
+                FinanceAttention(
+                    insights = insights,
+                    nextDue = nextDue,
+                    today = today,
+                    zone = zone,
+                    settings = settings,
+                    numeralMode = numeralMode,
+                    onShowOverdue = { resetFilters(FinanceStatusFilter.OVERDUE) },
+                    onOpen = { openedKey = it.key },
+                )
+            }
+            if (outlook.isNotEmpty()) FinanceOutlookGroup(outlook, calendarMode, settings.languageTag, numeralMode)
+            if (people.isNotEmpty()) {
+                FinancePeopleGroup(people, settings.languageTag, numeralMode) { resetFilters(query = it.name) }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(MarbleSpacing.md)) {
+                IosSectionHeader(stringResource(R.string.finance_activity_title)) {
                     Text(
-                        stringResource(R.string.finance_activity_title),
-                        style = MarbleTextStyles.sectionTitle,
+                        TextNormalizer.formatDigits(matching.size.toString(), numeralMode),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.xs)) {
+                    IosSearchField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it.take(80) },
+                        placeholder = stringResource(R.string.finance_search_hint),
+                        clearLabel = stringResource(R.string.finance_search_clear),
                         modifier = Modifier.weight(1f),
                     )
-                    Text(
-                        TextNormalizer.formatDigits(matchingRecords.size.toString(), numeralMode),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.onSurfaceVariant,
+                    FinanceFilterMenu(
+                        kind = listKind,
+                        sort = sort,
+                        onKind = { listKind = it; showAllRecords = false },
+                        onSort = { sort = it; showAllRecords = false },
                     )
                 }
-
-                MarbleBox(padding = MarbleSpacing.sm, gap = MarbleSpacing.sm) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it.take(80) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.finance_search_hint)) },
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                    shape = MaterialTheme.shapes.large,
+                IosSegmentedControl(
+                    options = listOf(
+                        stringResource(R.string.finance_filter_all),
+                        stringResource(R.string.finance_dir_pay),
+                        stringResource(R.string.finance_dir_receive),
+                    ),
+                    selectedIndex = direction.ordinal,
+                    onSelect = { direction = FinanceDirection.entries[it]; showAllRecords = false },
                 )
-
                 Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-                ) {
-                    FinanceListKind.entries.forEach { option ->
-                        FilterChip(
-                            selected = listKind == option,
-                            onClick = { listKindName = option.name; showAllRecords = false },
-                            label = { Text(stringResource(listKindLabel(option))) },
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
                 ) {
                     FinanceStatusFilter.entries.forEach { option ->
-                        FilterChip(
+                        IosChip(
                             selected = statusFilter == option,
-                            onClick = { statusFilterName = option.name; showAllRecords = false },
+                            onClick = { statusFilter = option; showAllRecords = false },
                             label = { Text(stringResource(statusFilterLabel(option))) },
                         )
                     }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-                ) {
-                    FinanceSort.entries.forEach { option ->
-                        FilterChip(
-                            selected = sort == option,
-                            onClick = { sortName = option.name; showAllRecords = false },
-                            label = { Text(stringResource(sortLabel(option))) },
-                        )
-                    }
-                }
-                }
-
-                if (toggleFailed) {
+                if (changeFailed) {
                     Text(
                         stringResource(R.string.finance_save_failed),
                         style = MaterialTheme.typography.bodySmall,
-                        color = colors.error,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = IosMetrics.inset),
                     )
                 }
-                if (matchingRecords.isEmpty()) {
-                    Surface(
-                        shape = MaterialTheme.shapes.large,
-                        color = colors.surfaceContainerLow,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            stringResource(R.string.finance_no_results),
-                            modifier = Modifier.padding(MarbleSpacing.lg),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurfaceVariant,
-                        )
-                    }
-                } else {
-                    visibleRecords.forEach { record ->
-                        FinanceRecordCard(
-                            record = record,
-                            today = today,
-                            zone = zone,
-                            settings = settings,
-                            numeralMode = numeralMode,
-                            onOpen = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                if (record.isDebt) {
-                                    editingDebtId = record.id
-                                    editingCheckId = null
-                                    editorKindName = FinanceEditorKind.DEBT.name
-                                } else {
-                                    editingCheckId = record.id
-                                    editingDebtId = null
-                                    editorKindName = FinanceEditorKind.CHECK.name
-                                }
-                            },
-                            onToggle = {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                toggleFailed = false
-                                scope.launch {
-                                    runCatching {
-                                        if (record.isDebt) onToggleDebtPaid(record.id)
-                                        else onToggleCheckCleared(record.id)
-                                    }.onFailure { toggleFailed = true }
-                                }
-                            },
-                        )
-                    }
-                    if (matchingRecords.size > 5) {
-                        TextButton(
-                            onClick = { showAllRecords = !showAllRecords },
-                            modifier = Modifier.align(Alignment.CenterHorizontally),
-                        ) {
-                            Text(
-                                stringResource(if (showAllRecords) R.string.finance_show_less else R.string.finance_show_all),
-                            )
-                        }
-                    }
-                }
+                FinanceLedger(
+                    records = matching,
+                    grouped = sort == FinanceSort.DUE,
+                    expanded = showAllRecords,
+                    onExpandedChange = { showAllRecords = it },
+                    today = today,
+                    zone = zone,
+                    settings = settings,
+                    numeralMode = numeralMode,
+                    onOpen = { openedKey = it.key },
+                    onToggle = ::toggle,
+                )
             }
         }
+        IosSectionFooter(stringResource(R.string.finance_local_only))
     }
 
-    val editorKind = editorKindName?.let { name -> FinanceEditorKind.entries.firstOrNull { it.name == name } }
-    if (editorKind != null) {
-        FinanceEditorSheet(
-            kind = editorKind,
-            debt = editingDebt,
-            check = editingCheck,
+    records.firstOrNull { it.key == openedKey }?.let { record ->
+        FinanceDetailSheet(
+            record = record,
+            today = today,
+            zone = zone,
             settings = settings,
-            onCalendarDisplaySelected = onCalendarDisplaySelected,
-            onSave = { debt, check ->
-                when {
-                    debt != null -> onSaveDebt(debt)
-                    check != null -> onSaveCheck(check)
-                }
-            },
-            onDelete = {
-                when {
-                    editingDebt != null -> onDeleteDebt(editingDebt.id)
-                    editingCheck != null -> onDeleteCheck(editingCheck.id)
-                    else -> Unit
-                }
-            },
-            onDismiss = {
-                editorKindName = null
-                editingDebtId = null
-                editingCheckId = null
-            },
+            onEdit = { openedKey = null; editor = record.key },
+            onToggle = { toggle(record) },
+            onRecordPayment = { amount -> onRecordPayment(record.id, amount) },
+            onAddTask = onAddTask,
+            onDelete = { if (record.isDebt) onDeleteDebt(record.id) else onDeleteCheck(record.id) },
+            onDismiss = { openedKey = null },
         )
     }
-}
 
-/**
- * How much of the ledger is settled, as a share of the records rather than of the amounts: a mix of
- * currencies has no meaningful sum. A plain bar, so the state reads at a glance.
- */
-@Composable
-private fun FinanceSettledProgress(settled: Int, total: Int, numeralMode: NumeralMode) {
-    val colors = MaterialTheme.colorScheme
-    val fraction = if (total <= 0) 0f else (settled.toFloat() / total).coerceIn(0f, 1f)
-    val percent = (fraction * 100).roundToInt()
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = colors.surfaceContainerLow,
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(MarbleSpacing.md),
-            verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.finance_progress_title),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.onSurface,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    TextNormalizer.formatDigits("$percent%", numeralMode),
-                    style = MarbleTextStyles.cardTitle,
-                    color = colors.secondary,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(10.dp)
-                    .clip(CircleShape)
-                    .background(colors.surfaceVariant),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(fraction)
-                        .fillMaxHeight()
-                        .clip(CircleShape)
-                        .background(colors.secondary),
-                )
-            }
-            Text(
-                TextNormalizer.formatDigits(stringResource(R.string.finance_progress_value, settled, total), numeralMode),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant,
+    editor?.let { target ->
+        val new = FinanceNew.entries.firstOrNull { it.name == target }
+        val debt = debts.firstOrNull { "debt:${it.id}" == target }
+        val check = checks.firstOrNull { "check:${it.id}" == target }
+        if (new != null || debt != null || check != null) {
+            FinanceEditorSheet(
+                new = new,
+                debt = debt,
+                check = check,
+                settings = settings,
+                knownPeople = people.map { it.name },
+                onCalendarDisplaySelected = onCalendarDisplaySelected,
+                onSaveDebts = { if (it.size == 1) onSaveDebt(it.single()) else onSaveNewDebts(it) },
+                onSaveCheck = onSaveCheck,
+                onDismiss = { editor = null },
             )
         }
     }
 }
 
+/** What the plus button can start. The direction is part of the choice, because it is the first thing the user knows. */
+internal enum class FinanceNew(val label: Int, val icon: ImageVector, val isDebt: Boolean, val isReceivable: Boolean) {
+    DEBT_OWED(R.string.finance_new_debt_owed, Icons.Outlined.AccountBalanceWallet, isDebt = true, isReceivable = false),
+    DEBT_LENT(R.string.finance_new_debt_lent, Icons.Outlined.Savings, isDebt = true, isReceivable = true),
+    CHECK_WRITTEN(R.string.finance_new_check_written, Icons.Outlined.ReceiptLong, isDebt = false, isReceivable = false),
+    CHECK_RECEIVED(R.string.finance_new_check_received, Icons.Outlined.ReceiptLong, isDebt = false, isReceivable = true),
+}
+
 @Composable
-private fun FinanceOverviewPanel(
+private fun FinanceAddButton(onAdd: (FinanceNew) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IosCircleButton(
+            icon = Icons.Outlined.Add,
+            contentDescription = stringResource(R.string.finance_add),
+            onClick = { open = true },
+            filled = true,
+        )
+        IosMenu(expanded = open, onDismissRequest = { open = false }) {
+            FinanceNew.entries.forEach { option ->
+                IosMenuItem(text = stringResource(option.label), icon = option.icon, onClick = { open = false; onAdd(option) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun FinanceFilterMenu(
+    kind: FinanceListKind,
+    sort: FinanceSort,
+    onKind: (FinanceListKind) -> Unit,
+    onSort: (FinanceSort) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IosCircleButton(
+            icon = Icons.Outlined.Tune,
+            contentDescription = stringResource(R.string.finance_filter_menu),
+            onClick = { open = true },
+            // Filled while the list is narrowed from here, so a short list explains itself.
+            filled = kind != FinanceListKind.ALL,
+        )
+        IosMenu(expanded = open, onDismissRequest = { open = false }) {
+            FinanceListKind.entries.forEach { option ->
+                IosMenuItem(stringResource(listKindLabel(option)), onClick = { open = false; onKind(option) }, selected = kind == option)
+            }
+            IosSeparator(startInset = 0.dp)
+            FinanceSort.entries.forEach { option ->
+                IosMenuItem(stringResource(sortLabel(option)), onClick = { open = false; onSort(option) }, selected = sort == option)
+            }
+        }
+    }
+}
+
+/** Where things stand, in one sentence and one number per currency, and what the number is made of. */
+@Composable
+private fun FinanceSummary(
     insights: FinanceInsights,
+    records: List<FinanceRecord>,
     languageTag: String,
     numeralMode: NumeralMode,
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = colors.primaryContainer,
-        contentColor = colors.onPrimaryContainer,
-        tonalElevation = 1.dp,
-    ) {
+    val settled = records.count { it.settled }
+    IosGroup {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(MarbleSpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(MarbleSpacing.md),
+            Modifier.fillMaxWidth().padding(horizontal = IosMetrics.inset, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xs),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
-                Surface(shape = CircleShape, color = colors.onPrimaryContainer.copy(alpha = 0.08f)) {
-                    Icon(
-                        Icons.Outlined.AccountBalanceWallet,
-                        contentDescription = null,
-                        tint = colors.onPrimaryContainer,
-                        modifier = Modifier.padding(10.dp).size(20.dp),
-                    )
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.finance_overview_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(stringResource(R.string.finance_currency_note), style = MaterialTheme.typography.bodySmall, color = colors.onPrimaryContainer.copy(alpha = 0.76f))
-                }
+            val open = insights.net.filterValues { it.signum() != 0 }
+            if (open.isEmpty()) {
+                Text(
+                    stringResource(if (insights.net.isEmpty()) R.string.finance_net_none else R.string.finance_net_even),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
             }
-            HorizontalDivider(color = colors.onPrimaryContainer.copy(alpha = 0.14f))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.md),
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xs)) {
-                    Text(stringResource(R.string.finance_open_debts), style = MaterialTheme.typography.labelMedium, color = colors.onPrimaryContainer.copy(alpha = 0.75f))
-                    FinanceCurrencyTotals(insights.outstandingDebts, languageTag, numeralMode, horizontal = false)
-                }
-                Surface(
-                    modifier = Modifier.width(1.dp).height(56.dp),
-                    color = colors.onPrimaryContainer.copy(alpha = 0.12f),
-                ) {}
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xs)) {
-                    Text(stringResource(R.string.finance_pending_checks), style = MaterialTheme.typography.labelMedium, color = colors.onPrimaryContainer.copy(alpha = 0.75f))
-                    FinanceCurrencyTotals(insights.pendingChecks, languageTag, numeralMode, horizontal = false)
-                }
-            }
-            HorizontalDivider(color = colors.onPrimaryContainer.copy(alpha = 0.14f))
-            Column(verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xs)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(R.string.finance_settled_this_month_title),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.onPrimaryContainer.copy(alpha = 0.75f),
-                        modifier = Modifier.weight(1f),
+            // A direction in words instead of a minus sign, which is easy to miss and moves in RTL.
+            open.entries.groupBy { it.value.signum() > 0 }.toSortedMap().forEach { (receiving, amounts) ->
+                Text(
+                    stringResource(if (receiving) R.string.finance_net_receive else R.string.finance_net_pay),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+                amounts.forEach { (currency, amount) ->
+                    BasicText(
+                        financeMoney(amount.abs(), currency, languageTag, numeralMode),
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            color = if (receiving) iosPositive() else colors.onSurface,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        maxLines = 1,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = 32.sp),
                     )
-                    Surface(shape = CircleShape, color = colors.onPrimaryContainer.copy(alpha = 0.10f)) {
-                        Text(
-                            if (insights.settledThisMonthCount > 0) {
-                                TextNormalizer.formatDigits(
-                                    stringResource(R.string.finance_settled_this_month_items, insights.settledThisMonthCount),
-                                    numeralMode,
-                                )
-                            } else {
-                                stringResource(R.string.finance_settled_this_month_empty)
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.onPrimaryContainer,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = MarbleSpacing.sm, vertical = MarbleSpacing.xs),
-                        )
-                    }
-                }
-                if (insights.settledThisMonthAmounts.isNotEmpty()) {
-                    FinanceCurrencyTotals(insights.settledThisMonthAmounts, languageTag, numeralMode, horizontal = true)
-                }
-            }
-            if (insights.overdueAmounts.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xs)) {
-                    Text(
-                        stringResource(R.string.finance_overdue_amount_title),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.onPrimaryContainer.copy(alpha = 0.75f),
-                    )
-                    FinanceCurrencyTotals(insights.overdueAmounts, languageTag, numeralMode, horizontal = true)
                 }
             }
         }
-    }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-    ) {
-        FinanceMetricCard(
-            label = stringResource(R.string.finance_metric_overdue),
-            value = insights.overdueCount,
-            icon = Icons.Outlined.WarningAmber,
-            accent = colors.error,
-            surface = colors.errorContainer,
-            content = colors.onErrorContainer,
-            modifier = Modifier.weight(1f),
-            numeralMode = numeralMode,
-        )
-        FinanceMetricCard(
-            label = stringResource(R.string.finance_metric_due_soon),
-            value = insights.dueTodayCount + insights.dueSoonCount,
-            icon = Icons.Outlined.CalendarMonth,
-            accent = colors.tertiary,
-            surface = colors.tertiaryContainer,
-            content = colors.onTertiaryContainer,
-            modifier = Modifier.weight(1f),
-            numeralMode = numeralMode,
-        )
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-    ) {
-        FinanceMetricCard(
-            label = stringResource(R.string.finance_metric_open_debts),
-            value = insights.openDebtCount,
-            icon = Icons.Outlined.AccountBalanceWallet,
-            accent = colors.primary,
-            surface = colors.primaryContainer,
-            content = colors.onPrimaryContainer,
-            modifier = Modifier.weight(1f),
-            numeralMode = numeralMode,
-        )
-        FinanceMetricCard(
-            label = stringResource(R.string.finance_metric_open_checks),
-            value = insights.openCheckCount,
-            icon = Icons.Outlined.ReceiptLong,
-            accent = colors.secondary,
-            surface = colors.secondaryContainer,
-            content = colors.onSecondaryContainer,
-            modifier = Modifier.weight(1f),
-            numeralMode = numeralMode,
-        )
+        IosSeparator()
+        if (insights.receivable.isEmpty()) {
+            FinanceAmountRow(R.string.finance_debts_title, Icons.Outlined.AccountBalanceWallet, IosColors.Indigo, insights.outstandingDebts, languageTag, numeralMode)
+            IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+            FinanceAmountRow(R.string.finance_checks_title, Icons.Outlined.ReceiptLong, IosColors.Blue, insights.pendingChecks, languageTag, numeralMode)
+        } else {
+            FinanceAmountRow(R.string.finance_to_pay, Icons.Outlined.ArrowUpward, IosColors.Orange, insights.payable, languageTag, numeralMode)
+            IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+            FinanceAmountRow(R.string.finance_to_receive, Icons.Outlined.ArrowDownward, IosColors.Green, insights.receivable, languageTag, numeralMode, iosPositive())
+        }
+        IosSeparator()
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = IosMetrics.inset, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.finance_progress_title), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Text(
+                    TextNormalizer.formatDigits(stringResource(R.string.finance_progress_value, settled, records.size), numeralMode),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+            // A share of the records, not of the amounts: a mix of currencies has no sum.
+            IosProgressBar(progress = settled.toFloat() / records.size, color = IosColors.Green)
+        }
     }
 }
 
 @Composable
-private fun FinanceCurrencyTotals(
+private fun FinanceAmountRow(
+    title: Int,
+    icon: ImageVector,
+    tile: Color,
     totals: Map<String, BigDecimal>,
     languageTag: String,
     numeralMode: NumeralMode,
-    horizontal: Boolean,
+    color: Color = MaterialTheme.colorScheme.onSurface,
 ) {
-    if (totals.isEmpty()) {
-        Text("—", style = MarbleTextStyles.cardTitle, color = MaterialTheme.colorScheme.onPrimaryContainer)
-        return
-    }
-    val rowModifier = if (horizontal) Modifier.horizontalScroll(rememberScrollState()) else Modifier
-    Column(modifier = rowModifier, verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xxs)) {
-        totals.forEach { (currency, amount) ->
-            Row(
-                modifier = Modifier.padding(end = if (horizontal) MarbleSpacing.sm else 0.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.xs),
-            ) {
-                Text(
-                    currencyName(currency),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.68f),
-                )
-                Text(
-                    formatFinanceAmount(amount, currency, languageTag, numeralMode),
-                    modifier = Modifier.weight(1f),
-                    style = MarbleTextStyles.cardTitle,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
+    IosRow(title = stringResource(title), icon = icon, iconColor = tile, trailing = { FinanceTotals(totals, languageTag, numeralMode, color) })
 }
 
+/** One line per currency at the end of a row. */
 @Composable
-private fun FinanceMetricCard(
-    label: String,
-    value: Int,
-    icon: ImageVector,
-    accent: Color,
-    surface: Color,
-    content: Color,
-    modifier: Modifier,
+private fun FinanceTotals(
+    totals: Map<String, BigDecimal>,
+    languageTag: String,
     numeralMode: NumeralMode,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+    style: TextStyle = MaterialTheme.typography.bodyLarge,
 ) {
-    Surface(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.large,
-        color = surface,
-        contentColor = content,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = MarbleSpacing.md, vertical = MarbleSpacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-        ) {
-            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xxs)) {
-                Text(TextNormalizer.formatDigits(value.toString(), numeralMode), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(label, style = MaterialTheme.typography.labelSmall, color = content.copy(alpha = 0.76f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
+    Column(Modifier.widthIn(max = 210.dp), horizontalAlignment = Alignment.End) {
+        if (totals.isEmpty()) Text("—", style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        totals.forEach { (currency, amount) ->
+            Text(
+                financeMoney(amount, currency, languageTag, numeralMode),
+                style = style,
+                fontWeight = FontWeight.SemiBold,
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
 
+/** What to look at now: the late records, the next date, and what this month already closed. */
 @Composable
-private fun FinanceNextDueCard(
-    record: FinanceRecord,
+private fun FinanceAttention(
+    insights: FinanceInsights,
+    nextDue: FinanceRecord?,
     today: LocalDate,
     zone: ZoneId,
     settings: AppSettings,
     numeralMode: NumeralMode,
+    onShowOverdue: () -> Unit,
+    onOpen: (FinanceRecord) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val due = record.dueAtEpochMillis?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() } ?: today
-    val dueLabel = when {
-        due == today -> stringResource(R.string.finance_due_today)
-        else -> TextNormalizer.formatDigits(
-            stringResource(R.string.finance_due_in_days, java.time.temporal.ChronoUnit.DAYS.between(today, due).toInt()),
-            numeralMode,
-        )
+    IosGroup {
+        var first = true
+        @Composable
+        fun Divider() {
+            if (!first) IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+            first = false
+        }
+        if (insights.overdueCount > 0) {
+            Divider()
+            IosRow(
+                title = stringResource(R.string.finance_metric_overdue),
+                subtitle = TextNormalizer.formatDigits(stringResource(R.string.finance_open_count, insights.overdueCount.toString()), numeralMode),
+                icon = Icons.Outlined.WarningAmber,
+                iconColor = IosColors.Red,
+                onClick = onShowOverdue,
+                chevron = true,
+                trailing = { FinanceTotals(insights.overdueAmounts, settings.languageTag, numeralMode, MaterialTheme.colorScheme.error) },
+            )
+        }
+        if (nextDue != null) {
+            Divider()
+            IosRow(
+                title = nextDue.title,
+                titleMaxLines = 1,
+                subtitle = stringResource(R.string.finance_next_due) + " · " + financeDueLabel(nextDue, today, zone, settings, numeralMode),
+                icon = Icons.Outlined.Event,
+                iconColor = IosColors.Orange,
+                onClick = { onOpen(nextDue) },
+                chevron = true,
+                trailing = {
+                    FinanceTotals(mapOf(nextDue.currency to BigDecimal.valueOf(nextDue.shownAmount)), settings.languageTag, numeralMode)
+                },
+            )
+        }
+        if (insights.settledThisMonthCount > 0) {
+            Divider()
+            IosRow(
+                title = stringResource(R.string.finance_settled_this_month_title),
+                subtitle = TextNormalizer.formatDigits(stringResource(R.string.finance_item_count, insights.settledThisMonthCount.toString()), numeralMode),
+                icon = Icons.Outlined.DoneAll,
+                iconColor = IosColors.Green,
+                trailing = { FinanceTotals(insights.settledThisMonthAmounts, settings.languageTag, numeralMode) },
+            )
+        }
     }
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = colors.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().border(1.dp, MarbleBoxBorder(colors.surfaceContainerLow), MaterialTheme.shapes.large),
-    ) {
-        Row(
-            modifier = Modifier.padding(MarbleSpacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-        ) {
-            Surface(shape = CircleShape, color = colors.tertiaryContainer) {
-                Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = colors.onTertiaryContainer, modifier = Modifier.padding(9.dp).size(18.dp))
+}
+
+/**
+ * The next months as rows with a bar. The bar compares months, so it is drawn only when they are all
+ * in one currency.
+ */
+@Composable
+private fun FinanceOutlookGroup(months: List<FinanceMonth>, calendarMode: CalendarDisplayMode, languageTag: String, numeralMode: NumeralMode) {
+    val currencies = months.flatMap { it.payable.keys + it.receivable.keys }.toSet()
+    val largest = months.maxOf { month -> (month.payable.values + month.receivable.values).maxOfOrNull { it.toDouble() } ?: 0.0 }
+    val showYear = months.map { it.year }.toSet().size > 1
+    IosGroup(header = stringResource(R.string.finance_outlook_title), footer = stringResource(R.string.finance_outlook_note)) {
+        months.forEachIndexed { index, month ->
+            if (index > 0) IosSeparator()
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = IosMetrics.inset, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
+                    Column(Modifier.weight(1f)) {
+                        val name = calendarMonthNames(calendarMode, languageTag).getOrElse(month.month) { "" }
+                        Text(
+                            if (showYear) TextNormalizer.formatDigits("$name ${month.year}", numeralMode) else name,
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        Text(
+                            TextNormalizer.formatDigits(stringResource(R.string.finance_item_count, month.count.toString()), numeralMode),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        if (month.payable.isNotEmpty()) FinanceTotals(month.payable, languageTag, numeralMode)
+                        if (month.receivable.isNotEmpty()) FinanceTotals(month.receivable, languageTag, numeralMode, iosPositive())
+                    }
+                }
+                if (currencies.size == 1 && largest > 0.0) {
+                    month.payable.values.firstOrNull()?.let { IosProgressBar((it.toDouble() / largest).toFloat(), color = IosColors.Orange) }
+                    month.receivable.values.firstOrNull()?.let { IosProgressBar((it.toDouble() / largest).toFloat(), color = IosColors.Green) }
+                }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xxs)) {
-                Text(stringResource(R.string.finance_next_due), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                Text(record.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(dueLabel, style = MaterialTheme.typography.labelSmall, color = colors.tertiary)
-            }
+        }
+    }
+}
+
+@Composable
+private fun FinancePeopleGroup(people: List<FinancePerson>, languageTag: String, numeralMode: NumeralMode, onOpen: (FinancePerson) -> Unit) {
+    IosGroup(header = stringResource(R.string.finance_people_title)) {
+        people.forEachIndexed { index, person ->
+            if (index > 0) IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+            IosRow(
+                title = person.name,
+                titleMaxLines = 1,
+                subtitle = TextNormalizer.formatDigits(stringResource(R.string.finance_open_count, person.openCount.toString()), numeralMode),
+                leading = {
+                    Box(Modifier.size(IosMetrics.tile).clip(CircleShape).background(IosColors.Gray), contentAlignment = Alignment.Center) {
+                        Text(
+                            person.name.first().uppercase(),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                        )
+                    }
+                },
+                onClick = { onOpen(person) },
+                chevron = true,
+                trailing = {
+                    Column(Modifier.widthIn(max = 200.dp), horizontalAlignment = Alignment.End) {
+                        person.balance.filterValues { it.signum() != 0 }.forEach { (currency, amount) ->
+                            val receiving = amount.signum() > 0
+                            Text(
+                                financeMoney(amount.abs(), currency, languageTag, numeralMode),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (receiving) iosPositive() else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                stringResource(if (receiving) R.string.finance_person_owes_you else R.string.finance_person_you_owe),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                },
+            )
+        }
+    }
+}
+
+/** The records. In date order they are split under the same headings a reader would use. */
+@Composable
+private fun FinanceLedger(
+    records: List<FinanceRecord>,
+    grouped: Boolean,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    today: LocalDate,
+    zone: ZoneId,
+    settings: AppSettings,
+    numeralMode: NumeralMode,
+    onOpen: (FinanceRecord) -> Unit,
+    onToggle: (FinanceRecord) -> Unit,
+) {
+    if (records.isEmpty()) {
+        IosGroup {
             Text(
-                formatFinanceAmount(record.amount, record.currency, settings.languageTag, numeralMode) + " " + currencyName(record.currency),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = colors.onSurface,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                stringResource(R.string.finance_no_results),
+                modifier = Modifier.fillMaxWidth().padding(MarbleSpacing.xl),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+        return
+    }
+    val visible = if (expanded) records else records.take(COLLAPSED_RECORDS)
+    val sections: List<Pair<Int?, List<FinanceRecord>>> = if (!grouped) {
+        listOf(null to visible)
+    } else {
+        visible.groupBy { record ->
+            when (FinanceInsights.dueState(record.dueAtEpochMillis, record.settled, today, zone)) {
+                FinanceDueState.OVERDUE -> R.string.finance_filter_overdue
+                FinanceDueState.DUE_TODAY, FinanceDueState.DUE_SOON -> R.string.finance_metric_due_soon
+                FinanceDueState.SCHEDULED -> R.string.finance_section_later
+                FinanceDueState.UNDATED -> R.string.finance_no_date
+                FinanceDueState.SETTLED -> R.string.finance_filter_settled
+            }
+        }.toList()
+    }
+    sections.forEach { (heading, rows) ->
+        IosGroup(header = heading?.let { TextNormalizer.formatDigits(stringResource(it), numeralMode) }) {
+            rows.forEachIndexed { index, record ->
+                if (index > 0) IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+                FinanceRecordRow(record, today, zone, settings, numeralMode, onOpen = { onOpen(record) }, onToggle = { onToggle(record) })
+            }
+        }
+    }
+    if (records.size > COLLAPSED_RECORDS) {
+        IosGroup {
+            IosRow(
+                title = stringResource(if (expanded) R.string.finance_show_less else R.string.finance_show_all),
+                titleColor = MaterialTheme.colorScheme.primary,
+                value = TextNormalizer.formatDigits(records.size.toString(), numeralMode),
+                onClick = { onExpandedChange(!expanded) },
             )
         }
     }
 }
 
 @Composable
-private fun FinanceRecordCard(
+private fun FinanceRecordRow(
     record: FinanceRecord,
     today: LocalDate,
     zone: ZoneId,
@@ -879,513 +792,119 @@ private fun FinanceRecordCard(
     onToggle: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val dueState = FinanceInsights.dueState(record.dueAtEpochMillis, record.settled, today, zone)
-    val accent = when (dueState) {
-        FinanceDueState.OVERDUE -> colors.error
-        FinanceDueState.DUE_TODAY, FinanceDueState.DUE_SOON -> colors.tertiary
-        FinanceDueState.SETTLED -> colors.secondary
-        else -> colors.primary
-    }
-    val statusSurface = when (dueState) {
-        FinanceDueState.OVERDUE -> colors.errorContainer
-        FinanceDueState.DUE_TODAY, FinanceDueState.DUE_SOON -> colors.tertiaryContainer
-        FinanceDueState.SETTLED -> colors.secondaryContainer
-        else -> colors.surfaceVariant
-    }
-    val statusContent = when (dueState) {
-        FinanceDueState.OVERDUE -> colors.onErrorContainer
-        FinanceDueState.DUE_TODAY, FinanceDueState.DUE_SOON -> colors.onTertiaryContainer
-        FinanceDueState.SETTLED -> colors.onSecondaryContainer
-        else -> colors.onSurfaceVariant
-    }
-    val dueLabel = when (dueState) {
-        FinanceDueState.SETTLED -> stringResource(R.string.finance_status_settled)
-        FinanceDueState.OVERDUE -> {
-            val date = record.dueAtEpochMillis?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
-            val dateText = date?.let { formatScheduleSummary(it, null, settings.countdownCalendar, settings.languageTag, numeralMode, zone) }
-                ?: stringResource(R.string.finance_no_date)
-            stringResource(R.string.finance_status_overdue_since, dateText)
-        }
-        FinanceDueState.DUE_TODAY -> stringResource(R.string.finance_due_today)
-        FinanceDueState.DUE_SOON -> {
-            val date = record.dueAtEpochMillis?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() } ?: today
-            TextNormalizer.formatDigits(
-                stringResource(R.string.finance_due_in_days, java.time.temporal.ChronoUnit.DAYS.between(today, date).toInt()),
-                numeralMode,
-            )
-        }
-        FinanceDueState.SCHEDULED -> record.dueAtEpochMillis?.let { millis ->
-            formatScheduleSummary(Instant.ofEpochMilli(millis).atZone(zone).toLocalDate(), null, settings.countdownCalendar, settings.languageTag, numeralMode, zone)
-        } ?: stringResource(R.string.finance_no_date)
-        FinanceDueState.UNDATED -> stringResource(R.string.finance_no_date)
-    }
-    val typeLabel = stringResource(if (record.isDebt) R.string.finance_debts_title else R.string.finance_checks_title)
-    val actionDescription = stringResource(
-        if (record.settled) R.string.finance_mark_open else R.string.finance_mark_settled,
-    )
-    val accountLabel = record.accountNumber.takeIf { it.isNotBlank() }?.let(::maskAccountNumber)
-    Card(
-        modifier = Modifier
+    val state = FinanceInsights.dueState(record.dueAtEpochMillis, record.settled, today, zone)
+    val toggleLabel = stringResource(if (record.settled) R.string.finance_mark_open else R.string.finance_mark_settled)
+    Row(
+        Modifier
             .fillMaxWidth()
-            .border(
-                1.dp,
-                MarbleBoxBorder(if (record.settled) colors.surfaceContainerLow else colors.surface),
-                MaterialTheme.shapes.large,
-            )
-            .clickable(role = Role.Button, onClick = onOpen),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = if (record.settled) colors.surfaceContainerLow else colors.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            .clickable(role = Role.Button, onClick = onOpen)
+            .heightIn(min = 64.dp)
+            .padding(start = IosMetrics.inset, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(IosMetrics.tileGap),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = MarbleSpacing.md, top = MarbleSpacing.md, end = MarbleSpacing.xs, bottom = MarbleSpacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-        ) {
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = accent.copy(alpha = 0.12f),
-            ) {
-                Icon(
-                    if (record.isDebt) Icons.Outlined.AccountBalanceWallet else Icons.Outlined.AccountBalance,
-                    contentDescription = typeLabel,
-                    tint = accent,
-                    modifier = Modifier.padding(10.dp).size(20.dp),
-                )
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xxs)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.xs)) {
-                    Text(record.title, style = MarbleTextStyles.itemTitle, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Surface(shape = CircleShape, color = statusSurface) {
-                        Text(
-                            dueLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = statusContent,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        )
-                    }
-                }
-                val secondary = listOfNotNull(
-                    record.detail.takeIf { it.isNotBlank() },
-                    accountLabel,
-                    record.description.takeIf { it.isNotBlank() },
-                ).take(2).joinToString(" · ")
-                if (secondary.isNotBlank()) {
-                    Text(secondary, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.xs)) {
-                    Text(
-                        formatFinanceAmount(record.amount, record.currency, settings.languageTag, numeralMode),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = accent,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(currencyName(record.currency), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-                    Text("·", color = colors.outline)
-                    Text(typeLabel, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            IconButton(
-                onClick = onToggle,
-                modifier = Modifier.semantics { contentDescription = actionDescription },
-            ) {
-                Icon(
-                    if (record.settled) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                    contentDescription = null,
-                    tint = if (record.settled) colors.secondary else colors.outline,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun FinanceEmptyState(onAddDebt: () -> Unit, onAddCheck: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = colors.surfaceContainerLow,
-        contentColor = colors.onSurface,
-        tonalElevation = 1.dp,
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(MarbleSpacing.xl),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-        ) {
-            Surface(shape = CircleShape, color = colors.primaryContainer) {
-                Icon(Icons.Outlined.AccountBalanceWallet, contentDescription = null, tint = colors.onPrimaryContainer, modifier = Modifier.padding(14.dp).size(26.dp))
-            }
-            Text(stringResource(R.string.finance_empty_title), style = MarbleTextStyles.sectionTitle, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            Text(
-                stringResource(R.string.finance_empty_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
-                Button(onClick = onAddDebt) { Text(stringResource(R.string.finance_add_debt)) }
-                OutlinedButton(onClick = onAddCheck) { Text(stringResource(R.string.finance_add_check)) }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun FinanceEditorSheet(
-    kind: FinanceEditorKind,
-    debt: Debt?,
-    check: Check?,
-    settings: AppSettings,
-    onCalendarDisplaySelected: (CalendarDisplayMode) -> Unit,
-    onSave: suspend (Debt?, Check?) -> Unit,
-    onDelete: suspend () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val zone = remember { ZoneId.systemDefault() }
-    val numeralMode = LocalNumeralMode.current
-    val editorKey = when {
-        debt != null -> "debt:${debt.id}:${debt.updatedAtEpochMillis}"
-        check != null -> "check:${check.id}:${check.updatedAtEpochMillis}"
-        else -> "new:${kind.name}"
-    }
-    var title by rememberSaveable(editorKey) { mutableStateOf(debt?.title ?: check?.title.orEmpty()) }
-    var amountText by rememberSaveable(editorKey) {
-        mutableStateOf((debt?.amount ?: check?.amount)?.let(::amountInputText).orEmpty())
-    }
-    var currency by rememberSaveable(editorKey) { mutableStateOf(debt?.currency ?: check?.currency ?: "IRT") }
-    var detail by rememberSaveable(editorKey) { mutableStateOf(debt?.creditor ?: check?.bankName.orEmpty()) }
-    var accountNumber by rememberSaveable(editorKey) { mutableStateOf(check?.accountNumber.orEmpty()) }
-    var description by rememberSaveable(editorKey) { mutableStateOf(debt?.description ?: check?.description.orEmpty()) }
-    val initialDueDate = remember(editorKey, zone) {
-        (debt?.dueAtEpochMillis ?: check?.dueAtEpochMillis)?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString() }
-    }
-    var dueDateIso by rememberSaveable(editorKey) { mutableStateOf(initialDueDate) }
-    var showDatePicker by rememberSaveable { mutableStateOf(false) }
-    var showDeleteConfirmation by rememberSaveable { mutableStateOf(false) }
-    var isSaving by rememberSaveable { mutableStateOf(false) }
-    var showSaveError by rememberSaveable { mutableStateOf(false) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
-    val existingCurrency = debt?.currency ?: check?.currency
-    val currencyOptions = remember(existingCurrency) {
-        // Toman is the only Iranian currency: legacy Rial records arrive already folded into
-        // Toman by the repository, so Rial is gone from the picker for good.
-        (listOf("IRT", "USD", "EUR") + listOfNotNull(existingCurrency))
-            .distinct()
-    }
-    val amount = remember(amountText) { FinanceAmountParser.parse(amountText) }
-    val canSave = title.isNotBlank() && amount != null && !isSaving
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        modifier = Modifier.imePadding(),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = MarbleSpacing.lg)
-                .padding(bottom = MarbleSpacing.xl),
-            verticalArrangement = Arrangement.spacedBy(MarbleSpacing.md),
-        ) {
+        IosIconTile(record.kindIcon(), record.kindColor())
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
-                Surface(shape = CircleShape, color = if (kind == FinanceEditorKind.DEBT) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.tertiaryContainer) {
-                    Icon(
-                        if (kind == FinanceEditorKind.DEBT) Icons.Outlined.AccountBalanceWallet else Icons.Outlined.ReceiptLong,
-                        contentDescription = null,
-                        tint = if (kind == FinanceEditorKind.DEBT) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.padding(10.dp).size(22.dp),
-                    )
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        stringResource(
-                            when (kind) {
-                                FinanceEditorKind.DEBT -> if (debt == null) R.string.finance_add_debt else R.string.finance_edit_debt
-                                FinanceEditorKind.CHECK -> if (check == null) R.string.finance_add_check else R.string.finance_edit_check
-                            },
-                        ),
-                        style = MarbleTextStyles.sectionTitle,
-                    )
-                    Text(stringResource(R.string.finance_editor_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-
-            OutlinedTextField(
-                value = title,
-                onValueChange = { title = it.take(80) },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.finance_title_label)) },
-                singleLine = true,
-                shape = MaterialTheme.shapes.large,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-                verticalAlignment = Alignment.Top,
-            ) {
-                OutlinedTextField(
-                    value = amountText,
-                    onValueChange = { amountText = it.take(24).filter { char -> char.isDigit() || char in "۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩.,٬٫'’ " } },
+                Text(
+                    record.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (record.settled) colors.onSurfaceVariant else colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
-                    label = { Text(stringResource(R.string.finance_amount_label)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    // Banking apps group the typed number three digits at a time while the field
-                    // keeps the raw text the parser reads, so the caret never lies.
-                    visualTransformation = remember(numeralMode) { FinanceAmountGroupingTransformation(numeralMode) },
-                    isError = amountText.isNotBlank() && amount == null,
-                    supportingText = if (amountText.isNotBlank() && amount == null) {
-                        { Text(stringResource(R.string.finance_invalid_amount)) }
-                    } else {
-                        { Text(stringResource(R.string.finance_amount_hint)) }
-                    },
-                    shape = MaterialTheme.shapes.large,
                 )
-                // The resting label is aligned with the text row of the field beside it, not with
-                // a guessed top padding, so it stays centred when the font scale changes.
-                Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    Text(
-                        currencyName(currency),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-            ) {
-                currencyOptions.forEach { code ->
-                    FilterChip(
-                        selected = currency == code,
-                        onClick = { currency = code },
-                        label = {
-                            Text(
-                                listOfNotNull(
-                                    currencyLabel(code)?.let { stringResource(it) },
-                                    code.takeIf { code != "IRT" },
-                                ).joinToString(" · "),
-                            )
-                        },
-                    )
-                }
-            }
-
-            OutlinedTextField(
-                value = detail,
-                onValueChange = { detail = it.take(80) },
-                modifier = Modifier.fillMaxWidth(),
-                label = {
-                    Text(stringResource(if (kind == FinanceEditorKind.DEBT) R.string.finance_counterparty else R.string.finance_bank_name))
-                },
-                singleLine = true,
-                shape = MaterialTheme.shapes.large,
-            )
-            if (kind == FinanceEditorKind.CHECK) {
-                OutlinedTextField(
-                    value = accountNumber,
-                    onValueChange = { accountNumber = it.take(40) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.finance_account_number)) },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.large,
+                Text(
+                    financeMoney(record.shownAmount, record.currency, settings.languageTag, numeralMode),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = when {
+                        record.settled -> colors.onSurfaceVariant
+                        record.isReceivable -> iosPositive()
+                        else -> colors.onSurface
+                    },
+                    maxLines = 1,
                 )
             }
-            OutlinedTextField(
-                value = description,
-                onValueChange = { description = it.take(240) },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.finance_description)) },
-                minLines = 2,
-                maxLines = 4,
-                shape = MaterialTheme.shapes.large,
-            )
-
-            val date = dueDateIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-            val dateText = date?.let {
-                formatScheduleSummary(it, null, settings.countdownCalendar, settings.languageTag, numeralMode, zone)
-            } ?: stringResource(R.string.finance_due_not_set)
-            Surface(
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, MarbleBoxBorder(MaterialTheme.colorScheme.surfaceContainerLow), MaterialTheme.shapes.large)
-                    .clickable(role = Role.Button) { showDatePicker = true },
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = MarbleSpacing.md, vertical = MarbleSpacing.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-                ) {
-                    Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.finance_due_date), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(dateText, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
-                    if (date != null) {
-                        TextButton(onClick = { dueDateIso = null }) { Text(stringResource(R.string.finance_clear_date)) }
-                    }
-                }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
+                Text(
+                    listOf(stringResource(record.kindLabel()), record.detail).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    financeDueLabel(record, today, zone, settings, numeralMode),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = financeStateColor(state),
+                    maxLines = 1,
+                )
             }
-
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = MarbleSpacing.md, vertical = MarbleSpacing.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-                ) {
-                    Icon(Icons.Outlined.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.finance_local_storage_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-
-            if (showSaveError) {
-                Text(stringResource(R.string.finance_save_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (debt != null || check != null) {
-                    TextButton(
-                        onClick = { showDeleteConfirmation = true },
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    ) {
-                        Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(MarbleSpacing.xs))
-                        Text(stringResource(R.string.finance_delete))
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = onDismiss, enabled = !isSaving) { Text(stringResource(R.string.settings_close)) }
-                Button(
-                    onClick = {
-                        val parsedAmount = amount ?: return@Button
-                        if (title.isBlank()) return@Button
-                        val dueAt = dueDateIso?.let { LocalDate.parse(it).atStartOfDay(zone).toInstant().toEpochMilli() }
-                        isSaving = true
-                        showSaveError = false
-                        scope.launch {
-                            runCatching {
-                                val now = System.currentTimeMillis()
-                                if (kind == FinanceEditorKind.DEBT) {
-                                    onSave(
-                                        Debt(
-                                            id = debt?.id ?: 0L,
-                                            title = title.trim(),
-                                            amount = parsedAmount,
-                                            currency = currency,
-                                            dueAtEpochMillis = dueAt,
-                                            isPaid = debt?.isPaid ?: false,
-                                            creditor = detail.trim(),
-                                            description = description.trim(),
-                                            createdAtEpochMillis = debt?.createdAtEpochMillis ?: now,
-                                            updatedAtEpochMillis = now,
-                                        ),
-                                        null,
-                                    )
-                                } else {
-                                    onSave(
-                                        null,
-                                        Check(
-                                            id = check?.id ?: 0L,
-                                            title = title.trim(),
-                                            amount = parsedAmount,
-                                            currency = currency,
-                                            dueAtEpochMillis = dueAt,
-                                            isCleared = check?.isCleared ?: false,
-                                            bankName = detail.trim(),
-                                            accountNumber = accountNumber.trim(),
-                                            description = description.trim(),
-                                            createdAtEpochMillis = check?.createdAtEpochMillis ?: now,
-                                            updatedAtEpochMillis = now,
-                                        ),
-                                    )
-                                }
-                            }.onSuccess {
-                                onDismiss()
-                            }.onFailure {
-                                isSaving = false
-                                showSaveError = true
-                            }
-                        }
-                    },
-                    enabled = canSave,
-                ) {
-                    if (isSaving) {
-                        Text(stringResource(R.string.finance_saving))
-                    } else {
-                        Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(MarbleSpacing.xs))
-                        Text(stringResource(R.string.finance_save))
-                    }
-                }
+            if (record.isPartlyPaid) {
+                IosProgressBar(
+                    progress = (record.paidAmount / record.amount).toFloat(),
+                    color = IosColors.Green,
+                    height = 4.dp,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
             }
         }
+        IconButton(onClick = onToggle, modifier = Modifier.semantics { contentDescription = toggleLabel }) {
+            Icon(
+                if (record.settled) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                contentDescription = null,
+                tint = if (record.settled) IosColors.Green else colors.outline,
+                modifier = Modifier.size(25.dp),
+            )
+        }
     }
+}
 
-    if (showDatePicker) {
-        SchedulePickerDialog(
-            title = stringResource(R.string.finance_due_date),
-            mode = SchedulePickerMode.DATE_ONLY,
-            initialDate = dueDateIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
-            initialTime = null,
-            languageTag = settings.languageTag,
-            numeralMode = numeralMode,
-            weekStartsSaturday = settings.weekStartsSaturday,
-            calendarMode = settings.countdownCalendar,
-            onCalendarModeChange = onCalendarDisplaySelected,
-            onConfirm = { selectedDate, _ ->
-                dueDateIso = selectedDate.toString()
-                showDatePicker = false
-            },
-            onClear = {
-                dueDateIso = null
-                showDatePicker = false
-            },
-            onDismiss = { showDatePicker = false },
-            allowAnyTime = false,
-        )
-    }
+@Composable
+internal fun financeStateColor(state: FinanceDueState): Color = when (state) {
+    FinanceDueState.OVERDUE -> MaterialTheme.colorScheme.error
+    FinanceDueState.DUE_TODAY, FinanceDueState.DUE_SOON -> iosWarning()
+    FinanceDueState.SETTLED -> iosPositive()
+    FinanceDueState.SCHEDULED, FinanceDueState.UNDATED -> MaterialTheme.colorScheme.onSurfaceVariant
+}
 
-    if (showDeleteConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirmation = false },
-            icon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-            title = { Text(stringResource(R.string.finance_delete)) },
-            text = { Text(stringResource(R.string.finance_delete_confirmation)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteConfirmation = false
-                        scope.launch {
-                            runCatching { onDelete() }
-                                .onSuccess { onDismiss() }
-                                .onFailure { showSaveError = true }
-                        }
-                    },
-                ) { Text(stringResource(R.string.finance_delete), color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirmation = false }) { Text(stringResource(R.string.settings_close)) }
-            },
-        )
+/** The date as a reader says it: a distance within a week, a full date further away. */
+@Composable
+internal fun financeDueLabel(record: FinanceRecord, today: LocalDate, zone: ZoneId, settings: AppSettings, numeralMode: NumeralMode): String {
+    if (record.settled) return stringResource(R.string.finance_status_settled)
+    val due = record.dueDate(zone) ?: return stringResource(R.string.finance_no_date)
+    val days = ChronoUnit.DAYS.between(today, due).toInt()
+    val text = when {
+        days == 0 -> stringResource(R.string.notification_when_today)
+        days == 1 -> stringResource(R.string.notification_when_tomorrow)
+        days == -1 -> stringResource(R.string.notification_when_yesterday)
+        days in 2..7 -> stringResource(R.string.notification_when_in_days, days.toString())
+        days in -30..-2 -> stringResource(R.string.notification_when_days_ago, (-days).toString())
+        else -> return formatCalendarDate(due, settings.countdownCalendar, settings.languageTag, numeralMode, zone)
     }
+    return TextNormalizer.formatDigits(text, numeralMode)
+}
+
+internal fun FinanceRecord.kindIcon(): ImageVector = when {
+    !isDebt -> Icons.Outlined.ReceiptLong
+    isReceivable -> Icons.Outlined.Savings
+    else -> Icons.Outlined.AccountBalanceWallet
+}
+
+internal fun FinanceRecord.kindColor(): Color = when {
+    settled -> IosColors.Gray
+    isReceivable -> IosColors.Green
+    isDebt -> IosColors.Indigo
+    else -> IosColors.Blue
+}
+
+internal fun FinanceRecord.kindLabel(): Int = when {
+    isDebt && isReceivable -> R.string.finance_new_debt_lent
+    isDebt -> R.string.finance_new_debt_owed
+    isReceivable -> R.string.finance_new_check_received
+    else -> R.string.finance_new_check_written
 }
 
 private fun listKindLabel(kind: FinanceListKind): Int = when (kind) {
@@ -1407,69 +926,55 @@ private fun statusFilterLabel(filter: FinanceStatusFilter): Int = when (filter) 
     FinanceStatusFilter.SETTLED -> R.string.finance_filter_settled
 }
 
-private fun currencyLabel(currency: String): Int? = when (currency) {
-    "IRT" -> R.string.finance_currency_irt
-    "USD" -> R.string.finance_currency_usd
-    "EUR" -> R.string.finance_currency_eur
-    else -> null
-}
+/** An amount with the name of its currency: "۱٬۲۰۰٬۰۰۰ تومان". */
+@Composable
+internal fun financeMoney(amount: BigDecimal, currency: String, languageTag: String, numeralMode: NumeralMode): String =
+    "${formatFinanceAmount(amount, currency, languageTag, numeralMode)} ${currencyName(currency)}"
 
-private fun formatFinanceAmount(amount: BigDecimal, currency: String, languageTag: String, numeralMode: NumeralMode): String {
-    val formatter = NumberFormat.getNumberInstance(Locale.forLanguageTag(languageTag)).apply {
-        // Banking style: every three digits get a grouping mark, from the left of the number.
-        isGroupingUsed = true
-        minimumFractionDigits = 0
-        maximumFractionDigits = if (currency == "IRT") 0 else 2
-    }
-    return TextNormalizer.formatDigits(formatter.format(amount), numeralMode)
-}
-
-private fun formatFinanceAmount(amount: Double, currency: String, languageTag: String, numeralMode: NumeralMode): String =
-    formatFinanceAmount(BigDecimal.valueOf(amount), currency, languageTag, numeralMode)
-
-private fun amountInputText(amount: Double): String = BigDecimal.valueOf(amount).stripTrailingZeros().toPlainString()
-
-private fun maskAccountNumber(value: String): String =
-    if (value.length <= 4) "••••" else "•••• ${value.takeLast(4)}"
+@Composable
+internal fun financeMoney(amount: Double, currency: String, languageTag: String, numeralMode: NumeralMode): String =
+    financeMoney(BigDecimal.valueOf(amount), currency, languageTag, numeralMode)
 
 /**
  * The currency's localized name — codes like "IRT" read as English in a Persian ledger.
  *
- * A name is the whole label here: Toman is the app's only Iranian currency (legacy Rial records
- * are folded into Toman by the repository), and the shaded "تومان (IRT)" form repeated the same
- * fact in two scripts next to an amount that was already denominated in Toman. The picker still
- * shows the code for foreign currencies, where USD and EUR genuinely need disambiguating.
+ * A name is the whole label: Toman is the app's only Iranian currency (legacy Rial records are
+ * folded into Toman by the repository), so a code beside it would say the same thing twice.
  */
 @Composable
 private fun currencyName(currency: String): String =
-    currencyLabel(currency)?.let { stringResource(it) } ?: currency
+    financeCurrencyRes(currency)?.let { stringResource(it) } ?: currency
 
-/**
- * Shows a typed amount the way banking apps do — one grouping mark every three digits of the
- * integer part, counted from the left — while the field keeps the raw text the parser reads,
- * so editing and the caret keep working.
- */
-private class FinanceAmountGroupingTransformation(
-    private val numeralMode: NumeralMode,
-) : VisualTransformation {
-    override fun filter(text: AnnotatedString): TransformedText {
-        val display = FinanceAmountParser.groupedDisplay(text.text, numeralMode)
-        return TransformedText(
-            text = AnnotatedString(display.text),
-            offsetMapping = object : OffsetMapping {
-                override fun originalToTransformed(offset: Int): Int =
-                    display.boundary.getOrElse(offset) { display.text.length }
-
-                override fun transformedToOriginal(offset: Int): Int {
-                    var low = 0
-                    var high = display.boundary.size - 1
-                    while (low < high) {
-                        val mid = (low + high + 1) ushr 1
-                        if (display.boundary[mid] <= offset) low = mid else high = mid - 1
-                    }
-                    return low
-                }
-            },
-        )
-    }
+/** A plain text summary for a message or a note: the totals, then the open records in date order. */
+private fun shareFinanceSummary(
+    context: Context,
+    insights: FinanceInsights,
+    records: List<FinanceRecord>,
+    settings: AppSettings,
+    numeralMode: NumeralMode,
+    today: LocalDate,
+    zone: ZoneId,
+) {
+    fun money(amount: BigDecimal, currency: String) =
+        "${formatFinanceAmount(amount, currency, settings.languageTag, numeralMode)} ${financeCurrencyRes(currency)?.let(context::getString) ?: currency}"
+    fun totals(label: Int, values: Map<String, BigDecimal>) = values.takeIf { it.isNotEmpty() }
+        ?.let { "${context.getString(label)}: ${it.map { (currency, amount) -> money(amount, currency) }.joinToString("، ".takeIf { settings.languageTag == "fa" } ?: ", ")}" }
+    val title = context.getString(R.string.finance_share_title)
+    val text = buildList {
+        add("$title · ${formatCalendarDate(today, settings.countdownCalendar, settings.languageTag, numeralMode, zone)}")
+        add("")
+        totals(R.string.finance_to_pay, insights.payable)?.let(::add)
+        totals(R.string.finance_to_receive, insights.receivable)?.let(::add)
+        totals(R.string.finance_overdue_amount_title, insights.overdueAmounts)?.let(::add)
+        add("")
+        records.filterNot { it.settled }.take(SHARED_RECORDS).forEach { record ->
+            val due = record.dueDate(zone)?.let { formatCalendarDate(it, settings.countdownCalendar, settings.languageTag, numeralMode, zone) }
+            add("• " + listOfNotNull(record.title, money(BigDecimal.valueOf(record.shownAmount), record.currency), due).joinToString(" · "))
+        }
+    }.joinToString("\n").trim()
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, text)
+    runCatching { context.startActivity(Intent.createChooser(send, title)) }
 }
+
+private const val COLLAPSED_RECORDS = 6
+private const val SHARED_RECORDS = 30

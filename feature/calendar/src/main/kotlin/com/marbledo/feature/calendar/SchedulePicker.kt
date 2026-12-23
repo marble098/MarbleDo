@@ -1,5 +1,24 @@
 package com.marbledo.feature.calendar
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.marbledo.core.designsystem.iosIsDark
+import com.marbledo.core.designsystem.LocalNumeralMode
+import com.marbledo.core.designsystem.IosWheel
+import com.marbledo.core.designsystem.IosFilledButton
+import com.marbledo.core.designsystem.IosGrayButton
+import com.marbledo.core.designsystem.IosSwitch
+import com.marbledo.core.designsystem.IosSegmentedControl
+import com.marbledo.core.designsystem.IosTextButton
+import com.marbledo.core.designsystem.IosColors
+import com.marbledo.core.designsystem.IosRow
+import com.marbledo.core.designsystem.IosGroup
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -7,11 +26,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -22,15 +39,13 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.marbledo.core.designsystem.IosChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
-import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -127,26 +142,23 @@ fun SchedulePickerDialog(
     ) {
         Surface(
             modifier = modifier.fillMaxWidth(0.94f).widthIn(max = 440.dp),
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 3.dp,
+            shape = RoundedCornerShape(34.dp),
+            color = if (iosIsDark()) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shadowElevation = 18.dp,
         ) {
             Column(
                 Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
 
                 if (showDate) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        CalendarDisplayMode.entries.forEach { option ->
-                            FilterChip(
-                                selected = calendarMode == option,
-                                onClick = { onCalendarModeChange(option) },
-                                label = { Text(calendarModeLabel(option)) },
-                            )
-                        }
-                    }
+                    IosSegmentedControl(
+                        options = CalendarDisplayMode.entries.map { calendarModeLabel(it) },
+                        selectedIndex = calendarMode.ordinal,
+                        onSelect = { onCalendarModeChange(CalendarDisplayMode.entries[it]) },
+                    )
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = {
@@ -155,15 +167,17 @@ fun SchedulePickerDialog(
                             Icon(
                                 if (rtl) Icons.Outlined.ChevronRight else Icons.Outlined.ChevronLeft,
                                 contentDescription = stringResource(R.string.calendar_previous_month),
+                                tint = MaterialTheme.colorScheme.primary,
                             )
                         }
                         Text(
                             monthTitle,
-                            style = MarbleTextStyles.itemTitle,
+                            style = MaterialTheme.typography.titleMedium,
                             textAlign = TextAlign.Center,
                             modifier = Modifier
                                 .weight(1f)
-                                .clickable { showMonthPicker = !showMonthPicker }
+                                .clip(CircleShape)
+                                .clickable(role = Role.Button) { showMonthPicker = !showMonthPicker }
                                 .padding(vertical = 8.dp),
                         )
                         IconButton(onClick = {
@@ -172,6 +186,7 @@ fun SchedulePickerDialog(
                             Icon(
                                 if (rtl) Icons.Outlined.ChevronLeft else Icons.Outlined.ChevronRight,
                                 contentDescription = stringResource(R.string.calendar_next_month),
+                                tint = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
@@ -195,7 +210,7 @@ fun SchedulePickerDialog(
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 rowNames.forEachIndexed { column, name ->
                                     val monthIndex = rowIndex * 4 + column
-                                    FilterChip(
+                                    IosChip(
                                         selected = monthIndex == viewFields.month,
                                         onClick = {
                                             SchedulingCalendar.dateOf(
@@ -222,7 +237,7 @@ fun SchedulePickerDialog(
                             today = today,
                             onSelect = { date -> selectedIso = date.toString() },
                         )
-                        TextButton(
+                        IosTextButton(
                             onClick = {
                                 selectedIso = today.toString()
                                 viewIso = today.toString()
@@ -235,37 +250,34 @@ fun SchedulePickerDialog(
                 }
 
                 if (showTime) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            stringResource(R.string.picker_time),
-                            style = MarbleTextStyles.itemTitle,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (allowAnyTime) {
-                            FilterChip(
-                                selected = !hasTime,
-                                onClick = { hasTime = !hasTime },
-                                label = { Text(stringResource(R.string.picker_all_day)) },
-                            )
+                    if (allowAnyTime) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .toggleable(value = !hasTime, role = Role.Switch) { hasTime = !it }
+                                .heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(stringResource(R.string.picker_all_day), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            IosSwitch(checked = !hasTime, onCheckedChange = null)
                         }
                     }
                     if (hasTime) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            FilterChip(
-                                selected = !keyboardTime,
-                                onClick = { keyboardTime = false },
-                                label = { Text(stringResource(R.string.picker_dial)) },
-                            )
-                            FilterChip(
-                                selected = keyboardTime,
-                                onClick = { keyboardTime = true },
-                                label = { Text(stringResource(R.string.picker_keyboard)) },
-                            )
-                        }
+                        IosSegmentedControl(
+                            options = listOf(stringResource(R.string.picker_dial), stringResource(R.string.picker_keyboard)),
+                            selectedIndex = if (keyboardTime) 1 else 0,
+                            onSelect = { keyboardTime = it == 1 },
+                        )
                         if (keyboardTime) {
                             TimeInput(state = timeState, modifier = Modifier.fillMaxWidth())
                         } else {
-                            TimePicker(state = timeState, modifier = Modifier.fillMaxWidth())
+                            TimeWheels(
+                                hour = timeState.hour,
+                                minute = timeState.minute,
+                                numeralMode = numeralMode,
+                                onHour = { timeState.hour = it },
+                                onMinute = { timeState.minute = it },
+                            )
                         }
                     }
                 }
@@ -277,28 +289,46 @@ fun SchedulePickerDialog(
                 }
                 Text(
                     stringResource(R.string.picker_selected, summary),
-                    style = MarbleTextStyles.metaLabel,
-                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    if (onClear != null) {
-                        TextButton(onClick = onClear) { Text(stringResource(R.string.picker_clear)) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    IosGrayButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.picker_cancel), maxLines = 1)
                     }
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.picker_cancel)) }
-                    Spacer(Modifier.size(6.dp))
-                    Button(onClick = { onConfirm(selectedDate, effectiveTime) }) {
-                        Text(stringResource(R.string.picker_confirm))
+                    IosFilledButton(onClick = { onConfirm(selectedDate, effectiveTime) }, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.picker_confirm), maxLines = 1)
                     }
+                }
+                if (onClear != null) {
+                    IosTextButton(
+                        onClick = onClear,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    ) { Text(stringResource(R.string.picker_clear)) }
                 }
             }
         }
     }
 }
 
+/** Hours and minutes side by side. A clock reads left to right in Persian too. */
+@Composable
+private fun TimeWheels(hour: Int, minute: Int, numeralMode: NumeralMode, onHour: (Int) -> Unit, onMinute: (Int) -> Unit) {
+    val hours = remember(numeralMode) { (0..23).map { TextNormalizer.formatDigits(it.toString().padStart(2, '0'), numeralMode) } }
+    val minutes = remember(numeralMode) { (0..59).map { TextNormalizer.formatDigits(it.toString().padStart(2, '0'), numeralMode) } }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            IosWheel(hours, hour, onHour, label = stringResource(R.string.picker_hour), modifier = Modifier.width(84.dp))
+            Text(":", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 8.dp))
+            IosWheel(minutes, minute, onMinute, label = stringResource(R.string.picker_minute), modifier = Modifier.width(84.dp))
+        }
+    }
+}
+
 /**
- * A single text field-like button that shows a schedule and opens [SchedulePickerDialog] when tapped.
+ * The row that shows a schedule and opens [SchedulePickerDialog] when tapped.
  * Kept here so every feature presents schedules the same way.
  */
 @Composable
@@ -307,36 +337,22 @@ fun SchedulePickerField(
     value: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth().clickable(onClick = onClick, role = Role.Button),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Icon(
-                Icons.Outlined.Schedule,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
-            )
-            Column(Modifier.weight(1f)) {
-                Text(label, style = MarbleTextStyles.metaLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(value, style = MarbleTextStyles.itemTitle)
-            }
-        }
-    }
+) = IosGroup(modifier) {
+    IosRow(
+        title = label,
+        subtitle = value,
+        icon = Icons.Outlined.Schedule,
+        iconColor = IosColors.Red,
+        chevron = true,
+        onClick = onClick,
+    )
 }
 
 @Composable
 private fun YearStep(years: Int, onStep: (Int) -> Unit) {
     val label = (if (years > 0) "+" else "−") + kotlin.math.abs(years).toString()
-    TextButton(onClick = { onStep(years * 12) }) {
-        Text(label, style = MarbleTextStyles.metaLabel)
+    IosTextButton(onClick = { onStep(years * 12) }) {
+        Text(TextNormalizer.formatDigits(label, LocalNumeralMode.current), style = MaterialTheme.typography.bodyLarge)
     }
 }
 

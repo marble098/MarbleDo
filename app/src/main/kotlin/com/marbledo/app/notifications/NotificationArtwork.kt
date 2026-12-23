@@ -387,10 +387,12 @@ object NotificationArtwork {
     const val BAND_CAP_DP = 20f
 
     /**
-     * One cap of the banner band: a [BAND_CAP_DP]-wide strip whose *outer* top corner is rounded
-     * at the card radius. Tall on purpose — the ImageView draws it unscaled from the top and clips
-     * the rest, so the corner stays a circle at any band height. [leading] is the cap on the left
-     * edge of the screen; the right one is its mirror.
+     * One cap of the banner band: a [BAND_CAP_DP]-wide strip whose *outer* top corner is rounded at
+     * the card radius. [leading] is the cap on the left edge of the screen; the right one is its mirror.
+     *
+     * The bitmap is [BAND_CAP_HEIGHT_DP] tall, the height of the taller band, and drawn unscaled from
+     * the top. It must never be taller than that: an ImageView reports the size of its bitmap when it
+     * is measured, and a 160 dp cap once stretched the whole banner to 160 dp of solid accent.
      */
     fun bandCap(context: Context, accentColor: Int, leading: Boolean): Bitmap? = runCatching {
         val metrics = context.resources.displayMetrics
@@ -424,8 +426,8 @@ object NotificationArtwork {
         bitmap
     }.getOrNull()
 
-    /** Taller than any band the layouts can produce; the ImageView clips the excess. */
-    private const val BAND_CAP_HEIGHT_DP = 160f
+    /** The taller of the two bands: `BAND_HEIGHT` in scripts/generate_notification_layouts.py. */
+    const val BAND_CAP_HEIGHT_DP = 38f
 
     /**
      * A vector drawable recoloured to [color] and returned as a bitmap.

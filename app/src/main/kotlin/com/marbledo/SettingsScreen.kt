@@ -1,21 +1,68 @@
 package com.marble098.marbledo
 
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material3.SwitchDefaults
+import kotlin.math.roundToInt
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyListScope
+import com.marbledo.core.designsystem.MarbleMotion
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.AnimatedContent
+import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.NightsStay
+import androidx.compose.material.icons.outlined.Numbers
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Animation
+import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.outlined.DoNotDisturbOn
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.BatteryChargingFull
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.ViewAgenda
+import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material.icons.outlined.Star
+import com.marbledo.core.designsystem.IosSectionHeader
+import com.marbledo.core.designsystem.IosIconTile
+import com.marbledo.core.designsystem.iosPositive
+import com.marbledo.core.designsystem.iosFill
+import com.marbledo.core.designsystem.IosTextButton
+import com.marbledo.core.designsystem.IosSwitchRow
+import com.marbledo.core.designsystem.IosStepper
+import com.marbledo.core.designsystem.IosSeparator
+import com.marbledo.core.designsystem.IosSectionFooter
+import com.marbledo.core.designsystem.IosSearchField
+import com.marbledo.core.designsystem.IosRow
+import com.marbledo.core.designsystem.IosPageHeader
+import com.marbledo.core.designsystem.IosMetrics
+import com.marbledo.core.designsystem.IosMenuRow
+import com.marbledo.core.designsystem.IosLargeTitle
+import com.marbledo.core.designsystem.IosGroup
+import com.marbledo.core.designsystem.IosColors
+import com.marbledo.core.designsystem.IosCheckRow
+import com.marbledo.core.designsystem.IosAlert
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.luminance
 import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,45 +76,25 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Alarm
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -89,13 +116,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -156,658 +180,93 @@ fun SettingsScreen(
     onCheckUpdates: () -> Unit,
     modifier: Modifier = Modifier,
     tasks: List<Task> = emptyList(),
+    dayExtras: PersistentCalendarNotification.DayExtras = PersistentCalendarNotification.DayExtras(),
 ) {
-    var themeMenu by remember { mutableStateOf(false) }
-    var languageMenu by remember { mutableStateOf(false) }
-    var numeralMenu by remember { mutableStateOf(false) }
-    var countdownCalendarMenu by remember { mutableStateOf(false) }
-    var statusCalendarMenu by remember { mutableStateOf(false) }
-    var leadMenu by remember { mutableStateOf(false) }
-    var occasionHourMenu by remember { mutableStateOf(false) }
-    var quietEdge by remember { mutableStateOf<QuietEdge?>(null) }
     val context = LocalContext.current
     val lastBackup by produceState<LastBackup?>(initialValue = null) {
         value = LastBackup(withContext(Dispatchers.IO) { AutomaticBackupStatus.latestBackupMillis(context) })
     }
+    var page by rememberSaveable { mutableStateOf(SettingsPage.ROOT) }
+    var query by rememberSaveable { mutableStateOf("") }
     var showCountdownThemeGallery by rememberSaveable { mutableStateOf(false) }
-    var showBatteryHelp by remember { mutableStateOf(false) }
-    var selectedCategory by rememberSaveable { mutableStateOf(SettingsCategoryFilter.ALL) }
     val listedCatalog = remember(occasionState.catalog, settings.educationModeEnabled) {
         if (settings.educationModeEnabled) occasionState.catalog else occasionState.catalog.copy(
             occasions = occasionState.catalog.occasions.filter { it.category != OccasionCategory.EDUCATIONAL },
         )
     }
+    val rootList = rememberLazyListState()
+    BackHandler(enabled = page != SettingsPage.ROOT) { page = SettingsPage.ROOT }
 
-    // Lazy so off-screen sections (the notification preview builds bitmaps, the icon picker
-    // builds twelve) are only composed when scrolled to (docs/UI_COUNCIL_REVIEW.md, S-1).
-    LazyColumn(
-        modifier = modifier.fillMaxSize().background(iosGroupedBackground()),
-        contentPadding = PaddingValues(
-            start = MarbleSpacing.lg,
-            end = MarbleSpacing.lg,
-            top = MarbleSpacing.md,
-            bottom = MarbleSpacing.md + LocalGlassNavInset.current,
-        ),
-        verticalArrangement = Arrangement.spacedBy(MarbleSpacing.md),
-    ) {
-        item {
-            SettingsCommandCard(
-                settings = settings,
-                selectedCategory = selectedCategory,
-                onSelectCategory = { selectedCategory = it },
-            )
-        }
-
-        if (selectedCategory == SettingsCategoryFilter.ALL || selectedCategory == SettingsCategoryFilter.APPEARANCE) {
-        item { Column(verticalArrangement = Arrangement.spacedBy(MarbleSpacing.md)) {
-        SettingsSection(
-            title = stringResource(R.string.settings_appearance),
-            icon = Icons.Outlined.Palette,
-            showHeader = selectedCategory == SettingsCategoryFilter.ALL,
+    // A row pushes its page in from the trailing edge, and back slides it out again.
+    val towardsEnd = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
+    val slide = MarbleMotion.spatial<androidx.compose.ui.unit.IntOffset>()
+    AnimatedContent(
+        targetState = page,
+        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        label = "settingsPage",
+        transitionSpec = {
+            if (settings.reduceMotion) {
+                EnterTransition.None togetherWith ExitTransition.None
+            } else {
+                val forward = targetState != SettingsPage.ROOT
+                val enter = slideInHorizontally(slide) { width -> if (forward) width * towardsEnd else -width * towardsEnd / 3 }
+                val exit = slideOutHorizontally(slide) { width -> if (forward) -width * towardsEnd / 3 else width * towardsEnd }
+                (enter togetherWith exit).apply { targetContentZIndex = if (forward) 1f else 0f }
+            }.using(SizeTransform(clip = false))
+        },
+    ) { current ->
+        SettingsPageList(
+            state = if (current == SettingsPage.ROOT) rootList else rememberLazyListState(),
         ) {
-            SettingMenuRow(
-                label = stringResource(R.string.settings_theme),
-                value = themeLabel(settings.themeMode),
-                icon = Icons.Outlined.Palette,
-                expanded = themeMenu,
-                onExpandedChange = { themeMenu = it },
-            ) {
-                AppThemeMode.entries.filter { it != AppThemeMode.DYNAMIC || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S }.forEach { item ->
-                    DropdownMenuItem(
-                        text = { ThemeMenuLabel(item) },
-                        onClick = { onUpdate(settings.copy(themeMode = item)); themeMenu = false },
+            if (current != SettingsPage.ROOT) {
+                item(key = "header") {
+                    IosPageHeader(
+                        title = stringResource(current.title),
+                        backLabel = stringResource(R.string.settings_back),
+                        onBack = { page = SettingsPage.ROOT },
                     )
                 }
             }
-            SettingsDivider()
-            SettingMenuRow(
-                label = stringResource(R.string.settings_language),
-                value = if (settings.languageTag == "fa") stringResource(R.string.language_persian) else stringResource(R.string.language_english),
-                icon = Icons.Outlined.Language,
-                expanded = languageMenu,
-                onExpandedChange = { languageMenu = it },
-            ) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.language_persian)) }, onClick = { onUpdate(settings.copy(languageTag = "fa")); languageMenu = false })
-                DropdownMenuItem(text = { Text(stringResource(R.string.language_english)) }, onClick = { onUpdate(settings.copy(languageTag = "en")); languageMenu = false })
-            }
-            SettingsDivider()
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(stringResource(R.string.settings_countdown_theme), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                    Text(
-                        stringResource(R.string.settings_countdown_theme_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier.minimumInteractiveComponentSize().clip(CircleShape).clickable(role = Role.Button) { showCountdownThemeGallery = true },
-                ) {
-                    Text(
-                        countdownThemeLabel(CountdownTheme.from(settings.countdownTheme)),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                    )
-                }
-            }
-            SettingsDivider()
-            SettingMenuRow(
-                label = stringResource(R.string.settings_numerals),
-                value = numeralLabel(settings.numeralMode),
-                icon = Icons.Outlined.Language,
-                expanded = numeralMenu,
-                onExpandedChange = { numeralMenu = it },
-            ) {
-                NumeralMode.entries.forEach { item ->
-                    DropdownMenuItem(text = { Text(numeralLabel(item)) }, onClick = { onUpdate(settings.copy(numeralMode = item)); numeralMenu = false })
-                }
-            }
-            SettingsDivider()
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    TextNormalizer.formatDigits(stringResource(R.string.settings_font_scale, (settings.fontScale * 100).toInt()), settings.numeralMode),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = { onUpdate(settings.copy(fontScale = (settings.fontScale - 0.1f).coerceAtLeast(0.8f))) },
-                        ) {
-                            Icon(Icons.Outlined.Remove, contentDescription = stringResource(R.string.settings_font_smaller), modifier = Modifier.size(20.dp))
-                        }
-                        IconButton(
-                            onClick = { onUpdate(settings.copy(fontScale = (settings.fontScale + 0.1f).coerceAtMost(1.5f))) },
-                        ) {
-                            Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.settings_font_larger), modifier = Modifier.size(20.dp))
-                        }
-                    }
-                }
-            }
-            SettingsDivider()
-            SettingSwitchRow(
-                text = stringResource(R.string.settings_reduce_motion),
-                checked = settings.reduceMotion,
-                onCheckedChange = { onUpdate(settings.copy(reduceMotion = it)) },
-            )
-        }
-
-        SettingsSection(title = stringResource(R.string.settings_home_widget), icon = Icons.Outlined.Home) {
-            Text(
-                stringResource(R.string.settings_home_widget_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(10.dp))
-            OutlinedButton(onClick = onAddWidget, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.settings_add_widget))
-            }
-        }
-        } }
-        }
-
-        if (selectedCategory == SettingsCategoryFilter.ALL || selectedCategory == SettingsCategoryFilter.CALENDAR) {
-        item { Column(verticalArrangement = Arrangement.spacedBy(MarbleSpacing.md)) {
-        SettingsSection(
-            title = stringResource(R.string.settings_calendar),
-            icon = Icons.Outlined.CalendarMonth,
-            showHeader = selectedCategory == SettingsCategoryFilter.ALL,
-        ) {
-            SettingMenuRow(
-                label = stringResource(R.string.settings_countdown_calendar),
-                value = countdownCalendarLabel(settings.countdownCalendar),
-                icon = Icons.Outlined.CalendarMonth,
-                expanded = countdownCalendarMenu,
-                onExpandedChange = { countdownCalendarMenu = it },
-            ) {
-                CalendarDisplayMode.entries.forEach { mode ->
-                    DropdownMenuItem(
-                        text = { Text(countdownCalendarLabel(mode)) },
-                        onClick = { onUpdate(settings.copy(countdownCalendar = mode)); countdownCalendarMenu = false },
-                    )
-                }
-            }
-            SettingsDivider()
-            SettingSwitchRow(
-                text = stringResource(R.string.settings_saturday_start),
-                checked = settings.weekStartsSaturday,
-                onCheckedChange = { onUpdate(settings.copy(weekStartsSaturday = it)) },
-            )
-            SettingsDivider()
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    TextNormalizer.formatDigits(stringResource(R.string.settings_lunar_offset, settings.lunarOffsetDays), settings.numeralMode),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = { onUpdate(settings.copy(lunarOffsetDays = (settings.lunarOffsetDays - 1).coerceAtLeast(-2))) },
-                        ) {
-                            Icon(Icons.Outlined.Remove, contentDescription = stringResource(R.string.settings_decrease), modifier = Modifier.size(20.dp))
-                        }
-                        IconButton(
-                            onClick = { onUpdate(settings.copy(lunarOffsetDays = (settings.lunarOffsetDays + 1).coerceAtMost(2))) },
-                        ) {
-                            Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.settings_increase), modifier = Modifier.size(20.dp))
-                        }
-                    }
-                }
-            }
-            SettingsDivider()
-            SettingSwitchRow(
-                text = stringResource(R.string.settings_calendar_notifications),
-                checked = settings.calendarNotificationsEnabled,
-                onCheckedChange = { onUpdate(settings.copy(calendarNotificationsEnabled = it)) },
-            )
-            SettingSwitchRow(stringResource(R.string.settings_official_events), settings.officialEventsEnabled) { onUpdate(settings.copy(officialEventsEnabled = it)) }
-            SettingSwitchRow(stringResource(R.string.settings_national_events), settings.nationalEventsEnabled) { onUpdate(settings.copy(nationalEventsEnabled = it)) }
-            SettingSwitchRow(stringResource(R.string.settings_religious_events), settings.religiousEventsEnabled) { onUpdate(settings.copy(religiousEventsEnabled = it)) }
-            SettingSwitchRow(stringResource(R.string.settings_personal_events), settings.personalEventsEnabled) { onUpdate(settings.copy(personalEventsEnabled = it)) }
-            SettingSwitchRow(stringResource(R.string.settings_international_events), settings.internationalEventsEnabled) { onUpdate(settings.copy(internationalEventsEnabled = it)) }
-            SettingsDivider()
-            OccasionCultureSelector(settings.occasionCultureIds) { onUpdate(settings.copy(occasionCultureIds = it)) }
-            SettingsDivider()
-            SettingSwitchRow(stringResource(R.string.settings_thursday_weekend), settings.thursdayWeekendEnabled) { onUpdate(settings.copy(thursdayWeekendEnabled = it)) }
-            SettingsDivider()
-            SettingSwitchRow(
-                text = stringResource(R.string.settings_education_mode),
-                subtitle = stringResource(R.string.settings_education_hint),
-                checked = settings.educationModeEnabled,
-                onCheckedChange = { onUpdate(settings.copy(educationModeEnabled = it)) },
-            )
-        }
-
-        SettingsSection(title = stringResource(R.string.settings_occasion_sources), icon = Icons.Outlined.Language) {
-            Text(
-                occasionStatusText(occasionState, settings.numeralMode),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                stringResource(
-                    if (occasionState.hasOfficialLunarAnchors) R.string.settings_occasion_anchors_official
-                    else R.string.settings_occasion_anchors_estimated,
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                stringResource(R.string.settings_occasion_sources_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (occasionState.crossCheck.feeds > 0) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    TextNormalizer.formatDigits(
-                        stringResource(
-                            R.string.settings_occasion_crosscheck,
-                            occasionState.crossCheck.confirmed.size,
-                            occasionState.crossCheck.communityOnly.size,
-                        ),
-                        settings.numeralMode,
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (occasionState.sourceStatus.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                occasionState.sourceStatus.forEach { source ->
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(source.id, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                        Text(
-                            "${stringResource(tierLabelRes(source.tier))} · ${stringResource(sourceRoleLabelRes(source))}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = when {
-                                !source.ok -> MaterialTheme.colorScheme.error
-                                source.role == OccasionSourceStatus.ROLE_STANDBY -> MaterialTheme.colorScheme.onSurfaceVariant
-                                else -> MaterialTheme.colorScheme.primary
-                            },
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = onRefreshOccasions,
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !occasionState.isRefreshing,
-            ) {
-                Text(stringResource(R.string.settings_occasions_update_now))
-            }
-        }
-
-        SettingsSection(title = stringResource(R.string.settings_occasion_reminder), icon = Icons.Outlined.Refresh) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        stringResource(R.string.settings_occasion_reminder),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Text(
-                        stringResource(R.string.settings_occasion_reminder_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
-                    Text(
-                        TextNormalizer.formatDigits(
-                            stringResource(R.string.settings_occasion_favorites, settings.favoriteOccasionIds.size),
-                            settings.numeralMode,
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    )
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OCCASION_REMINDER_OPTIONS.forEach { days ->
-                    FilterChip(
-                        selected = settings.occasionReminderLeadDays == days,
-                        onClick = { onUpdate(settings.copy(occasionReminderLeadDays = days)) },
-                        label = {
-                            Text(
-                                if (days == 0) stringResource(R.string.settings_reminder_lead_off)
-                                else TextNormalizer.formatDigits(
-                                    stringResource(R.string.settings_occasion_reminder_value, days),
-                                    settings.numeralMode,
-                                ),
-                            )
-                        },
-                    )
-                }
-            }
-        }
-        } }
-        }
-
-        // Notification controls stay grouped, but the live card preview sits outside the nested
-        // settings panel so it can use more of the page width.
-        if (selectedCategory == SettingsCategoryFilter.ALL || selectedCategory == SettingsCategoryFilter.NOTIFICATIONS) {
-        item { Column(verticalArrangement = Arrangement.spacedBy(MarbleSpacing.md)) {
-        SettingsSection(
-            title = stringResource(R.string.settings_notifications),
-            icon = Icons.Outlined.NotificationsActive,
-            showHeader = selectedCategory == SettingsCategoryFilter.ALL,
-        ) {
-            val statusState = remember(settings.persistentDateNotificationEnabled, notificationsGranted) {
-                PersistentCalendarNotification.statusIconState(context, settings.persistentDateNotificationEnabled)
-            }
-            val statusError = statusState == PersistentCalendarNotification.StatusIconState.PERMISSION_MISSING ||
-                statusState == PersistentCalendarNotification.StatusIconState.BLOCKED
-
-            // 1. Toggle + integrated subtitle + clean minimal status badge pill
-            SettingSwitchRow(
-                text = stringResource(R.string.settings_persistent_date_notification),
-                subtitle = stringResource(R.string.settings_persistent_date_notification_hint),
-                checked = settings.persistentDateNotificationEnabled,
-                onCheckedChange = { enabled ->
-                    onUpdate(settings.copy(persistentDateNotificationEnabled = enabled))
-                    if (enabled && !notificationsGranted) onRequestNotifications()
-                },
-            )
-            Spacer(Modifier.height(6.dp))
-            NotificationStatusBadge(
-                text = stringResource(statusStateTextRes(statusState)),
-                state = statusState,
-                isError = statusError,
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                stringResource(R.string.settings_notification_design),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(8.dp))
-            NotificationDesignSelector(
-                selectedDesign = settings.notificationDesign,
-                onSelectDesign = { design -> onUpdate(settings.copy(notificationDesign = design)) },
-            )
-
-            Spacer(Modifier.height(10.dp))
-            SettingsDivider()
-            Spacer(Modifier.height(4.dp))
-
-            // 2b. One switch per channel. The three reminder kinds arrive with different volume
-            // and different urgency, so switching one off must not silence the others — which is
-            // exactly what the old single "task reminders" channel did.
-            SettingSwitchRow(
-                text = stringResource(R.string.settings_overdue_notifications),
-                subtitle = stringResource(R.string.settings_overdue_notifications_hint),
-                checked = settings.overdueNotificationsEnabled,
-                onCheckedChange = { onUpdate(settings.copy(overdueNotificationsEnabled = it)) },
-            )
-            SettingSwitchRow(
-                text = stringResource(R.string.settings_today_reminders),
-                subtitle = stringResource(R.string.settings_today_reminders_hint),
-                checked = settings.todayRemindersEnabled,
-                onCheckedChange = { onUpdate(settings.copy(todayRemindersEnabled = it)) },
-            )
-            SettingSwitchRow(
-                text = stringResource(R.string.settings_occasion_channel),
-                subtitle = stringResource(R.string.settings_occasion_channel_hint),
-                checked = settings.calendarNotificationsEnabled,
-                onCheckedChange = { onUpdate(settings.copy(calendarNotificationsEnabled = it)) },
-            )
-            if (settings.calendarNotificationsEnabled) {
-                // The briefing is once a day and the user chose the morning; a fixed hour would
-                // make the switch a half-truth.
-                SettingMenuRow(
-                    label = stringResource(R.string.notification_occasion_hour_title),
-                    value = TextNormalizer.formatDigits(
-                        stringResource(R.string.notification_occasion_hour_value, settings.occasionNotificationHour.toString()),
-                        settings.numeralMode,
-                    ),
-                    icon = Icons.Outlined.Alarm,
-                    expanded = occasionHourMenu,
-                    onExpandedChange = { occasionHourMenu = it },
-                ) {
-                    OCCASION_HOUR_OPTIONS.forEach { hour ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    TextNormalizer.formatDigits(
-                                        stringResource(R.string.notification_occasion_hour_value, hour.toString()),
-                                        settings.numeralMode,
-                                    ),
-                                )
-                            },
-                            onClick = { onUpdate(settings.copy(occasionNotificationHour = hour)); occasionHourMenu = false },
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(10.dp))
-            SettingsDivider()
-            Spacer(Modifier.height(4.dp))
-
-            // 3. Status bar calendar + icon style picker
-            SettingMenuRow(
-                label = stringResource(R.string.settings_status_calendar),
-                value = countdownCalendarLabel(settings.statusBarCalendar),
-                icon = Icons.Outlined.CalendarMonth,
-                expanded = statusCalendarMenu,
-                onExpandedChange = { statusCalendarMenu = it },
-            ) {
-                CalendarDisplayMode.entries.forEach { mode ->
-                    DropdownMenuItem(
-                        text = { Text(countdownCalendarLabel(mode)) },
-                        onClick = { onUpdate(settings.copy(statusBarCalendar = mode)); statusCalendarMenu = false },
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    stringResource(R.string.settings_status_icon_style),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                )
-                Text(
-                    stringResource(R.string.settings_status_icon_style_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            StatusIconStylePicker(
-                selected = settings.statusBarIconStyle,
-                numeralMode = settings.numeralMode,
-                onSelect = { onUpdate(settings.copy(statusBarIconStyle = it)) },
-            )
-
-            Spacer(Modifier.height(12.dp))
-            SettingsDivider()
-            Spacer(Modifier.height(4.dp))
-
-            // 4. Reminder lead & Quiet hours with side-by-side time tiles
-            SettingMenuRow(
-                label = stringResource(R.string.settings_reminder_lead),
-                value = leadLabel(settings.reminderLeadMinutes, settings.numeralMode),
-                icon = Icons.Outlined.Alarm,
-                expanded = leadMenu,
-                onExpandedChange = { leadMenu = it },
-            ) {
-                REMINDER_LEAD_OPTIONS.forEach { minutes ->
-                    DropdownMenuItem(
-                        text = { Text(leadLabel(minutes, settings.numeralMode)) },
-                        onClick = { onUpdate(settings.copy(reminderLeadMinutes = minutes)); leadMenu = false },
-                    )
-                }
-            }
-            SettingsDivider()
-            SettingSwitchRow(
-                text = stringResource(R.string.settings_quiet_hours),
-                subtitle = stringResource(R.string.settings_quiet_hint),
-                checked = settings.quietHoursEnabled,
-                onCheckedChange = { onUpdate(settings.copy(quietHoursEnabled = it)) },
-            )
-            if (settings.quietHoursEnabled) {
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    val startFormatted = formatMinute(settings.quietStartMinute, settings.numeralMode)
-                    val endFormatted = formatMinute(settings.quietEndMinute, settings.numeralMode)
-                    QuietTimeTile(
-                        label = stringResource(R.string.settings_quiet_start_title),
-                        summary = stringResource(R.string.settings_quiet_start, startFormatted),
-                        value = startFormatted,
-                        onClick = { quietEdge = QuietEdge.START },
-                        modifier = Modifier.weight(1f),
-                    )
-                    QuietTimeTile(
-                        label = stringResource(R.string.settings_quiet_end_title),
-                        summary = stringResource(R.string.settings_quiet_end, endFormatted),
-                        value = endFormatted,
-                        onClick = { quietEdge = QuietEdge.END },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-            quietEdge?.let { edge ->
-                val currentMinute = if (edge == QuietEdge.START) settings.quietStartMinute else settings.quietEndMinute
-                SchedulePickerDialog(
-                    title = stringResource(
-                        if (edge == QuietEdge.START) R.string.settings_quiet_start_title else R.string.settings_quiet_end_title,
-                    ),
-                    mode = SchedulePickerMode.TIME_ONLY,
-                    initialDate = null,
-                    initialTime = LocalTime.of(currentMinute.coerceIn(0, 1439) / 60, currentMinute.coerceIn(0, 1439) % 60),
-                    languageTag = settings.languageTag,
-                    numeralMode = settings.numeralMode,
-                    weekStartsSaturday = settings.weekStartsSaturday,
-                    calendarMode = settings.countdownCalendar,
-                    onCalendarModeChange = {},
-                    onConfirm = { _, time ->
-                        val picked = time?.let { it.hour * 60 + it.minute } ?: currentMinute
-                        onUpdate(
-                            if (edge == QuietEdge.START) settings.copy(quietStartMinute = picked) else settings.copy(quietEndMinute = picked),
-                        )
-                        quietEdge = null
-                    },
-                    onDismiss = { quietEdge = null },
-                    allowAnyTime = false,
-                )
-            }
-            if (!notificationsGranted || !exactAlarmGranted) {
-                Spacer(Modifier.height(10.dp))
-                SettingsDivider()
-                Spacer(Modifier.height(6.dp))
-                if (!notificationsGranted) {
-                    SettingsActionRow(stringResource(R.string.settings_request_notifications), onRequestNotifications)
-                }
-                if (!exactAlarmGranted) {
-                    SettingsActionRow(stringResource(R.string.settings_request_exact_alarm), onRequestExactAlarm)
-                }
-            }
-        }
-        if (settings.persistentDateNotificationEnabled) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    stringResource(R.string.settings_notification_preview),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                NotificationLivePreviewCard(
-                    context = context,
+            when (current) {
+                SettingsPage.ROOT -> settingsRoot(
                     settings = settings,
-                    tasks = tasks,
-                    catalog = listedCatalog,
+                    notificationsGranted = notificationsGranted,
+                    exactAlarmGranted = exactAlarmGranted,
+                    query = query,
+                    onQueryChange = { query = it },
+                    onOpen = { page = it },
+                    onOpenCountdownThemes = { showCountdownThemeGallery = true },
+                    onAddWidget = onAddWidget,
+                    onRequestNotifications = onRequestNotifications,
+                    onRequestExactAlarm = onRequestExactAlarm,
                 )
-            }
-        }
-        } }
-        }
-
-        if (selectedCategory == SettingsCategoryFilter.ALL || selectedCategory == SettingsCategoryFilter.BACKUP) {
-        item { Column(verticalArrangement = Arrangement.spacedBy(MarbleSpacing.md)) {
-        SettingsSection(
-            title = stringResource(R.string.settings_backup),
-            icon = Icons.Outlined.Backup,
-            showHeader = selectedCategory == SettingsCategoryFilter.ALL,
-        ) {
-            Text(
-                stringResource(R.string.settings_local_only),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            lastBackup?.let { loaded ->
-                Spacer(Modifier.height(4.dp))
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                ) {
-                    Text(
-                        loaded.millis?.let { stringResource(R.string.settings_last_backup, localizedTaskDateTime(it, allDay = false)) }
-                            ?: stringResource(R.string.settings_last_backup_none),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
+                SettingsPage.APPEARANCE -> item { AppearancePage(settings, onUpdate) }
+                SettingsPage.NOTIFICATIONS -> item {
+                    NotificationsPage(settings, notificationsGranted, exactAlarmGranted, onUpdate, onRequestNotifications, onRequestExactAlarm)
                 }
-            }
-            Spacer(Modifier.height(10.dp))
-            Button(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_export)) }
-            Spacer(Modifier.height(6.dp))
-            OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_import)) }
-            TextButton(onClick = onRestoreAutomatic, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_restore_automatic)) }
-            Text(
-                stringResource(R.string.settings_drive_optional),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        SettingsSection(title = stringResource(R.string.settings_privacy), icon = Icons.Outlined.PrivacyTip) {
-            Text(
-                stringResource(R.string.settings_privacy_body),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(8.dp))
-            SettingsDivider()
-            SettingsActionRow(stringResource(R.string.settings_battery_guide_title), onClick = { showBatteryHelp = true })
-            SettingsActionRow(stringResource(R.string.settings_update), onCheckUpdates)
-        }
-        } }
-        }
-
-        item {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(
-                    stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
+                // Items of their own: the preview and the icon picker build bitmaps, so each is only
+                // composed when it is scrolled to (docs/UI_COUNCIL_REVIEW.md, S-1).
+                SettingsPage.NOTIFICATION_LOOK -> {
+                    item { NotificationDesignBlock(settings, onUpdate) }
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
+                            IosSectionHeader(stringResource(R.string.settings_notification_preview))
+                            NotificationLivePreviewCard(
+                                context = context,
+                                settings = settings,
+                                tasks = tasks,
+                                catalog = listedCatalog,
+                                extras = dayExtras,
+                            )
+                        }
+                    }
+                    item { StatusBarBlock(settings, onUpdate) }
+                }
+                SettingsPage.CALENDAR -> item { CalendarPage(settings, onUpdate) }
+                SettingsPage.OCCASIONS -> item { OccasionsPage(settings, onUpdate) }
+                SettingsPage.SOURCES -> item { SourcesPage(settings, occasionState, onRefreshOccasions) }
+                SettingsPage.BACKUP -> item { BackupPage(lastBackup, onExport, onImport, onRestoreAutomatic) }
+                SettingsPage.ABOUT -> item { AboutPage(onCheckUpdates) }
             }
         }
     }
@@ -821,69 +280,761 @@ fun SettingsScreen(
             onDismiss = { showCountdownThemeGallery = false },
         )
     }
+}
 
-    if (showBatteryHelp) {
-        AlertDialog(
-            onDismissRequest = { showBatteryHelp = false },
-            title = { Text(stringResource(R.string.settings_battery_guide_title)) },
-            text = { Text(stringResource(R.string.settings_battery_guide)) },
-            confirmButton = { TextButton(onClick = { showBatteryHelp = false }) { Text(stringResource(R.string.settings_close)) } },
+/**
+ * The pages of Settings. [ROOT] is the list everything hangs from, as in the iPhone's own Settings:
+ * a row shows its current value and pushes the page that changes it.
+ */
+private enum class SettingsPage(val title: Int) {
+    ROOT(R.string.settings_title),
+    APPEARANCE(R.string.settings_appearance),
+    NOTIFICATIONS(R.string.settings_notifications),
+    NOTIFICATION_LOOK(R.string.settings_notification_design),
+    CALENDAR(R.string.settings_calendar),
+    OCCASIONS(R.string.settings_occasions_page),
+    SOURCES(R.string.settings_occasion_sources),
+    BACKUP(R.string.settings_backup),
+    ABOUT(R.string.settings_about),
+}
+
+/** What the search field finds: the name of a setting and the page it lives on. */
+private val SETTINGS_INDEX: List<Pair<Int, SettingsPage>> = listOf(
+    R.string.settings_theme to SettingsPage.APPEARANCE,
+    R.string.settings_language to SettingsPage.APPEARANCE,
+    R.string.settings_numerals to SettingsPage.APPEARANCE,
+    R.string.settings_font_size to SettingsPage.APPEARANCE,
+    R.string.settings_reduce_motion to SettingsPage.APPEARANCE,
+    R.string.settings_persistent_date_notification to SettingsPage.NOTIFICATIONS,
+    R.string.settings_overdue_notifications to SettingsPage.NOTIFICATIONS,
+    R.string.settings_today_reminders to SettingsPage.NOTIFICATIONS,
+    R.string.settings_occasion_channel to SettingsPage.NOTIFICATIONS,
+    R.string.settings_reminder_lead to SettingsPage.NOTIFICATIONS,
+    R.string.settings_quiet_hours to SettingsPage.NOTIFICATIONS,
+    R.string.settings_battery_guide_title to SettingsPage.NOTIFICATIONS,
+    R.string.settings_notification_design to SettingsPage.NOTIFICATION_LOOK,
+    R.string.settings_notification_preview to SettingsPage.NOTIFICATION_LOOK,
+    R.string.settings_status_calendar to SettingsPage.NOTIFICATION_LOOK,
+    R.string.settings_status_icon_style to SettingsPage.NOTIFICATION_LOOK,
+    R.string.settings_countdown_calendar to SettingsPage.CALENDAR,
+    R.string.settings_saturday_start to SettingsPage.CALENDAR,
+    R.string.settings_thursday_weekend to SettingsPage.CALENDAR,
+    R.string.settings_lunar_offset_title to SettingsPage.CALENDAR,
+    R.string.settings_education_mode to SettingsPage.CALENDAR,
+    R.string.settings_official_events to SettingsPage.OCCASIONS,
+    R.string.settings_national_events to SettingsPage.OCCASIONS,
+    R.string.settings_religious_events to SettingsPage.OCCASIONS,
+    R.string.settings_personal_events to SettingsPage.OCCASIONS,
+    R.string.settings_international_events to SettingsPage.OCCASIONS,
+    R.string.settings_occasion_reminder to SettingsPage.OCCASIONS,
+    R.string.settings_occasion_sources to SettingsPage.SOURCES,
+    R.string.settings_export to SettingsPage.BACKUP,
+    R.string.settings_import to SettingsPage.BACKUP,
+    R.string.settings_restore_automatic to SettingsPage.BACKUP,
+    R.string.settings_privacy to SettingsPage.ABOUT,
+    R.string.settings_update to SettingsPage.ABOUT,
+)
+
+@Composable
+private fun SettingsPageList(state: LazyListState, content: LazyListScope.() -> Unit) {
+    LazyColumn(
+        state = state,
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(
+            start = MarbleSpacing.lg,
+            end = MarbleSpacing.lg,
+            top = MarbleSpacing.md,
+            bottom = MarbleSpacing.lg + LocalGlassNavInset.current,
+        ),
+        verticalArrangement = Arrangement.spacedBy(IosMetrics.groupGap),
+        content = content,
+    )
+}
+
+private fun LazyListScope.settingsRoot(
+    settings: AppSettings,
+    notificationsGranted: Boolean,
+    exactAlarmGranted: Boolean,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onOpen: (SettingsPage) -> Unit,
+    onOpenCountdownThemes: () -> Unit,
+    onAddWidget: () -> Unit,
+    onRequestNotifications: () -> Unit,
+    onRequestExactAlarm: () -> Unit,
+) {
+    item(key = "title") {
+        Column(verticalArrangement = Arrangement.spacedBy(MarbleSpacing.md)) {
+            IosLargeTitle(title = stringResource(R.string.settings_title))
+            IosSearchField(
+                value = query,
+                onValueChange = onQueryChange,
+                placeholder = stringResource(R.string.settings_search),
+                clearLabel = stringResource(R.string.dash_clear_search),
+            )
+        }
+    }
+    if (query.isNotBlank()) {
+        item(key = "results") {
+            val key = TextNormalizer.searchKey(query)
+            val found = SETTINGS_INDEX.map { (label, page) -> stringResource(label) to page }
+                .filter { (label, page) -> key in TextNormalizer.searchKey(label) || key in TextNormalizer.searchKey(stringResource(page.title)) }
+            if (found.isEmpty()) {
+                IosSectionFooter(stringResource(R.string.settings_search_none))
+            } else {
+                IosGroup {
+                    found.forEachIndexed { index, (label, page) ->
+                        if (index > 0) IosSeparator()
+                        IosRow(title = label, subtitle = stringResource(page.title), chevron = true, onClick = { onOpen(page) })
+                    }
+                }
+            }
+        }
+        return
+    }
+    item(key = "app") {
+        IosGroup {
+            IosRow(
+                title = stringResource(R.string.app_name),
+                titleStyle = MaterialTheme.typography.titleLarge,
+                subtitle = stringResource(R.string.settings_app_card_hint),
+                leading = { AppIcon() },
+                chevron = true,
+                onClick = { onOpen(SettingsPage.ABOUT) },
+            )
+        }
+    }
+    if (!notificationsGranted || !exactAlarmGranted) {
+        item(key = "permissions") { PermissionBlock(notificationsGranted, exactAlarmGranted, onRequestNotifications, onRequestExactAlarm) }
+    }
+    item(key = "notifications") {
+        IosGroup {
+            IosRow(
+                title = stringResource(R.string.settings_notifications),
+                icon = Icons.Outlined.NotificationsActive,
+                iconColor = IosColors.Red,
+                value = stringResource(if (settings.persistentDateNotificationEnabled && notificationsGranted) R.string.settings_value_on else R.string.settings_value_off),
+                chevron = true,
+                onClick = { onOpen(SettingsPage.NOTIFICATIONS) },
+            )
+            IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+            IosRow(
+                title = stringResource(R.string.settings_notification_design),
+                icon = Icons.Outlined.ViewAgenda,
+                iconColor = IosColors.Indigo,
+                chevron = true,
+                onClick = { onOpen(SettingsPage.NOTIFICATION_LOOK) },
+            )
+        }
+    }
+    item(key = "look") {
+        IosGroup {
+            IosRow(
+                title = stringResource(R.string.settings_appearance),
+                icon = Icons.Outlined.Palette,
+                iconColor = IosColors.Blue,
+                value = themeLabel(settings.themeMode),
+                chevron = true,
+                onClick = { onOpen(SettingsPage.APPEARANCE) },
+            )
+            IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+            IosRow(
+                title = stringResource(R.string.settings_countdown_theme),
+                icon = Icons.Outlined.Timer,
+                iconColor = IosColors.Orange,
+                value = countdownThemeLabel(CountdownTheme.from(settings.countdownTheme)),
+                chevron = true,
+                onClick = onOpenCountdownThemes,
+            )
+            IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+            IosRow(
+                title = stringResource(R.string.settings_home_widget),
+                subtitle = stringResource(R.string.settings_home_widget_hint),
+                icon = Icons.Outlined.Widgets,
+                iconColor = IosColors.Teal,
+                chevron = true,
+                onClickLabel = stringResource(R.string.settings_add_widget),
+                onClick = onAddWidget,
+            )
+        }
+    }
+    item(key = "calendar") {
+        IosGroup {
+            IosRow(
+                title = stringResource(R.string.settings_calendar),
+                icon = Icons.Outlined.CalendarMonth,
+                iconColor = IosColors.Red,
+                value = countdownCalendarLabel(settings.countdownCalendar),
+                chevron = true,
+                onClick = { onOpen(SettingsPage.CALENDAR) },
+            )
+            IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+            IosRow(
+                title = stringResource(R.string.settings_occasions_page),
+                icon = Icons.Outlined.Star,
+                iconColor = IosColors.Yellow,
+                value = TextNormalizer.formatDigits(settings.favoriteOccasionIds.size.toString(), settings.numeralMode)
+                    .takeIf { settings.favoriteOccasionIds.isNotEmpty() },
+                chevron = true,
+                onClick = { onOpen(SettingsPage.OCCASIONS) },
+            )
+            IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+            IosRow(
+                title = stringResource(R.string.settings_occasion_sources),
+                icon = Icons.Outlined.Public,
+                iconColor = IosColors.Blue,
+                chevron = true,
+                onClick = { onOpen(SettingsPage.SOURCES) },
+            )
+        }
+    }
+    item(key = "data") {
+        IosGroup {
+            IosRow(
+                title = stringResource(R.string.settings_backup),
+                icon = Icons.Outlined.Backup,
+                iconColor = IosColors.Green,
+                chevron = true,
+                onClick = { onOpen(SettingsPage.BACKUP) },
+            )
+            IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+            IosRow(
+                title = stringResource(R.string.settings_about),
+                icon = Icons.Outlined.Info,
+                iconColor = IosColors.Gray,
+                value = TextNormalizer.formatDigits(BuildConfig.VERSION_NAME, settings.numeralMode),
+                chevron = true,
+                onClick = { onOpen(SettingsPage.ABOUT) },
+            )
+        }
+    }
+}
+
+/** The launcher icon, drawn from its own layers because an adaptive icon has no painter. */
+@Composable
+private fun AppIcon() {
+    Box(Modifier.size(56.dp).clip(RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
+        Image(painterResource(R.drawable.ic_launcher_background), contentDescription = null, modifier = Modifier.fillMaxSize().scale(1.5f))
+        Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.fillMaxSize().scale(1.5f))
+    }
+}
+
+/** What the phone has not allowed yet, said once at the top instead of deep inside a page. */
+@Composable
+private fun PermissionBlock(
+    notificationsGranted: Boolean,
+    exactAlarmGranted: Boolean,
+    onRequestNotifications: () -> Unit,
+    onRequestExactAlarm: () -> Unit,
+) {
+    IosGroup {
+        if (!notificationsGranted) {
+            IosRow(
+                title = stringResource(R.string.settings_request_notifications),
+                titleColor = MaterialTheme.colorScheme.primary,
+                icon = Icons.Outlined.NotificationsActive,
+                iconColor = IosColors.Red,
+                chevron = true,
+                onClick = onRequestNotifications,
+            )
+        }
+        if (!notificationsGranted && !exactAlarmGranted) IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+        if (!exactAlarmGranted) {
+            IosRow(
+                title = stringResource(R.string.settings_request_exact_alarm),
+                titleColor = MaterialTheme.colorScheme.primary,
+                icon = Icons.Outlined.Alarm,
+                iconColor = IosColors.Orange,
+                chevron = true,
+                onClick = onRequestExactAlarm,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsBlocks(content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(IosMetrics.groupGap), content = content)
+
+@Composable
+private fun AppearancePage(settings: AppSettings, onUpdate: (AppSettings) -> Unit) = SettingsBlocks {
+    IosGroup {
+        IosMenuRow(
+            title = stringResource(R.string.settings_theme),
+            options = AppThemeMode.entries.filter { it != AppThemeMode.DYNAMIC || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S },
+            selected = settings.themeMode,
+            label = { themeLabel(it) },
+            swatch = { themeSwatch(it) },
+            onSelect = { onUpdate(settings.copy(themeMode = it)) },
+            icon = Icons.Outlined.Palette,
+            iconColor = IosColors.Blue,
+        )
+    }
+    IosGroup {
+        IosMenuRow(
+            title = stringResource(R.string.settings_language),
+            options = listOf("fa", "en"),
+            selected = settings.languageTag,
+            label = { stringResource(if (it == "fa") R.string.language_persian else R.string.language_english) },
+            onSelect = { onUpdate(settings.copy(languageTag = it)) },
+            icon = Icons.Outlined.Language,
+            iconColor = IosColors.Indigo,
+        )
+        IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+        IosMenuRow(
+            title = stringResource(R.string.settings_numerals),
+            options = NumeralMode.entries,
+            selected = settings.numeralMode,
+            label = { numeralLabel(it) },
+            onSelect = { onUpdate(settings.copy(numeralMode = it)) },
+            icon = Icons.Outlined.Numbers,
+            iconColor = IosColors.Teal,
+        )
+    }
+    IosGroup {
+        IosRow(
+            title = stringResource(R.string.settings_font_size),
+            subtitle = TextNormalizer.formatDigits(stringResource(R.string.settings_percent, (settings.fontScale * 100).roundToInt()), settings.numeralMode),
+            icon = Icons.Outlined.TextFields,
+            iconColor = IosColors.Orange,
+            trailing = {
+                IosStepper(
+                    value = (settings.fontScale * 10).roundToInt(),
+                    onValueChange = { onUpdate(settings.copy(fontScale = it / 10f)) },
+                    range = 8..15,
+                    decreaseLabel = stringResource(R.string.settings_font_smaller),
+                    increaseLabel = stringResource(R.string.settings_font_larger),
+                )
+            },
+        )
+        IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+        IosSwitchRow(
+            title = stringResource(R.string.settings_reduce_motion),
+            checked = settings.reduceMotion,
+            onCheckedChange = { onUpdate(settings.copy(reduceMotion = it)) },
+            icon = Icons.Outlined.Animation,
+            iconColor = IosColors.Green,
         )
     }
 }
 
-private enum class SettingsCategoryFilter {
-    ALL,
-    APPEARANCE,
-    NOTIFICATIONS,
-    CALENDAR,
-    BACKUP,
+@Composable
+private fun NotificationsPage(
+    settings: AppSettings,
+    notificationsGranted: Boolean,
+    exactAlarmGranted: Boolean,
+    onUpdate: (AppSettings) -> Unit,
+    onRequestNotifications: () -> Unit,
+    onRequestExactAlarm: () -> Unit,
+) = SettingsBlocks {
+    val context = LocalContext.current
+    var quietEdge by remember { mutableStateOf<QuietEdge?>(null) }
+    var showBatteryHelp by remember { mutableStateOf(false) }
+    val statusState = remember(settings.persistentDateNotificationEnabled, notificationsGranted) {
+        PersistentCalendarNotification.statusIconState(context, settings.persistentDateNotificationEnabled)
+    }
+    if (!notificationsGranted || !exactAlarmGranted) {
+        PermissionBlock(notificationsGranted, exactAlarmGranted, onRequestNotifications, onRequestExactAlarm)
+    }
+    IosGroup(footer = stringResource(statusStateTextRes(statusState))) {
+        IosSwitchRow(
+            title = stringResource(R.string.settings_persistent_date_notification),
+            subtitle = stringResource(R.string.settings_persistent_date_notification_hint),
+            checked = settings.persistentDateNotificationEnabled,
+            onCheckedChange = { enabled ->
+                onUpdate(settings.copy(persistentDateNotificationEnabled = enabled))
+                if (enabled && !notificationsGranted) onRequestNotifications()
+            },
+            icon = Icons.Outlined.CalendarMonth,
+            iconColor = IosColors.Red,
+        )
+    }
+    // One switch per channel. The three reminder kinds arrive with different volume and different
+    // urgency, so switching one off must not silence the others — which is exactly what the old
+    // single "task reminders" channel did.
+    IosGroup {
+        IosSwitchRow(
+            title = stringResource(R.string.settings_overdue_notifications),
+            subtitle = stringResource(R.string.settings_overdue_notifications_hint),
+            checked = settings.overdueNotificationsEnabled,
+            onCheckedChange = { onUpdate(settings.copy(overdueNotificationsEnabled = it)) },
+            icon = Icons.Outlined.History,
+            iconColor = IosColors.Orange,
+        )
+        IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+        IosSwitchRow(
+            title = stringResource(R.string.settings_today_reminders),
+            subtitle = stringResource(R.string.settings_today_reminders_hint),
+            checked = settings.todayRemindersEnabled,
+            onCheckedChange = { onUpdate(settings.copy(todayRemindersEnabled = it)) },
+            icon = Icons.Outlined.NotificationsActive,
+            iconColor = IosColors.Blue,
+        )
+        IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+        IosSwitchRow(
+            title = stringResource(R.string.settings_occasion_channel),
+            subtitle = stringResource(R.string.settings_occasion_channel_hint),
+            checked = settings.calendarNotificationsEnabled,
+            onCheckedChange = { onUpdate(settings.copy(calendarNotificationsEnabled = it)) },
+            icon = Icons.Outlined.Star,
+            iconColor = IosColors.Yellow,
+        )
+        if (settings.calendarNotificationsEnabled) {
+            // The briefing is once a day and the user chose the morning; a fixed hour would
+            // make the switch a half-truth.
+            IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+            IosMenuRow(
+                title = stringResource(R.string.notification_occasion_hour_title),
+                options = OCCASION_HOUR_OPTIONS,
+                selected = settings.occasionNotificationHour,
+                label = { hour ->
+                    TextNormalizer.formatDigits(stringResource(R.string.notification_occasion_hour_value, hour.toString()), settings.numeralMode)
+                },
+                onSelect = { hour -> onUpdate(settings.copy(occasionNotificationHour = hour)) },
+                icon = Icons.Outlined.Schedule,
+                iconColor = IosColors.Indigo,
+            )
+        }
+    }
+    IosGroup {
+        IosMenuRow(
+            title = stringResource(R.string.settings_reminder_lead),
+            options = REMINDER_LEAD_OPTIONS,
+            selected = settings.reminderLeadMinutes,
+            label = { leadLabel(it, settings.numeralMode) },
+            onSelect = { onUpdate(settings.copy(reminderLeadMinutes = it)) },
+            icon = Icons.Outlined.Alarm,
+            iconColor = IosColors.Green,
+        )
+    }
+    IosGroup(footer = stringResource(R.string.settings_quiet_hint)) {
+        IosSwitchRow(
+            title = stringResource(R.string.settings_quiet_hours),
+            checked = settings.quietHoursEnabled,
+            onCheckedChange = { onUpdate(settings.copy(quietHoursEnabled = it)) },
+            icon = Icons.Outlined.DoNotDisturbOn,
+            iconColor = IosColors.Indigo,
+        )
+        if (settings.quietHoursEnabled) {
+            IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+            IosRow(
+                title = stringResource(R.string.settings_quiet_start_title),
+                value = formatMinute(settings.quietStartMinute, settings.numeralMode),
+                chevron = true,
+                onClick = { quietEdge = QuietEdge.START },
+            )
+            IosSeparator()
+            IosRow(
+                title = stringResource(R.string.settings_quiet_end_title),
+                value = formatMinute(settings.quietEndMinute, settings.numeralMode),
+                chevron = true,
+                onClick = { quietEdge = QuietEdge.END },
+            )
+        }
+    }
+    IosGroup {
+        IosRow(
+            title = stringResource(R.string.settings_battery_guide_title),
+            icon = Icons.Outlined.BatteryChargingFull,
+            iconColor = IosColors.Green,
+            chevron = true,
+            onClick = { showBatteryHelp = true },
+        )
+    }
+    quietEdge?.let { edge ->
+        val currentMinute = if (edge == QuietEdge.START) settings.quietStartMinute else settings.quietEndMinute
+        SchedulePickerDialog(
+            title = stringResource(
+                if (edge == QuietEdge.START) R.string.settings_quiet_start_title else R.string.settings_quiet_end_title,
+            ),
+            mode = SchedulePickerMode.TIME_ONLY,
+            initialDate = null,
+            initialTime = LocalTime.of(currentMinute.coerceIn(0, 1439) / 60, currentMinute.coerceIn(0, 1439) % 60),
+            languageTag = settings.languageTag,
+            numeralMode = settings.numeralMode,
+            weekStartsSaturday = settings.weekStartsSaturday,
+            calendarMode = settings.countdownCalendar,
+            onCalendarModeChange = {},
+            onConfirm = { _, time ->
+                val picked = time?.let { it.hour * 60 + it.minute } ?: currentMinute
+                onUpdate(
+                    if (edge == QuietEdge.START) settings.copy(quietStartMinute = picked) else settings.copy(quietEndMinute = picked),
+                )
+                quietEdge = null
+            },
+            onDismiss = { quietEdge = null },
+            allowAnyTime = false,
+        )
+    }
+    if (showBatteryHelp) {
+        IosAlert(
+            onDismissRequest = { showBatteryHelp = false },
+            title = { Text(stringResource(R.string.settings_battery_guide_title)) },
+            text = { Text(stringResource(R.string.settings_battery_guide)) },
+            confirmButton = { IosTextButton(onClick = { showBatteryHelp = false }) { Text(stringResource(R.string.settings_close)) } },
+        )
+    }
 }
 
 @Composable
-@Suppress("UNUSED_PARAMETER")
-private fun SettingsCommandCard(
-    settings: AppSettings,
-    selectedCategory: SettingsCategoryFilter,
-    onSelectCategory: (SettingsCategoryFilter) -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    // iOS large title: a big bold heading, a grey subtitle, then the groups scroll underneath.
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp, bottom = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+private fun NotificationDesignBlock(settings: AppSettings, onUpdate: (AppSettings) -> Unit) {
+    IosGroup {
+        NotificationDesignSelector(
+            selectedDesign = settings.notificationDesign,
+            onSelectDesign = { design -> onUpdate(settings.copy(notificationDesign = design)) },
+        )
+    }
+}
+
+@Composable
+private fun StatusBarBlock(settings: AppSettings, onUpdate: (AppSettings) -> Unit) = SettingsBlocks {
+    IosGroup(header = stringResource(R.string.settings_status_bar)) {
+        IosMenuRow(
+            title = stringResource(R.string.settings_status_calendar),
+            options = CalendarDisplayMode.entries,
+            selected = settings.statusBarCalendar,
+            label = { countdownCalendarLabel(it) },
+            onSelect = { onUpdate(settings.copy(statusBarCalendar = it)) },
+            icon = Icons.Outlined.CalendarMonth,
+            iconColor = IosColors.Red,
+        )
+    }
+    IosGroup(
+        header = stringResource(R.string.settings_status_icon_style),
+        footer = stringResource(R.string.settings_status_icon_style_hint),
+        contentPadding = PaddingValues(IosMetrics.inset),
+    ) {
+        StatusIconStylePicker(
+            selected = settings.statusBarIconStyle,
+            numeralMode = settings.numeralMode,
+            onSelect = { onUpdate(settings.copy(statusBarIconStyle = it)) },
+        )
+    }
+}
+
+@Composable
+private fun CalendarPage(settings: AppSettings, onUpdate: (AppSettings) -> Unit) = SettingsBlocks {
+    IosGroup {
+        IosMenuRow(
+            title = stringResource(R.string.settings_countdown_calendar),
+            options = CalendarDisplayMode.entries,
+            selected = settings.countdownCalendar,
+            label = { countdownCalendarLabel(it) },
+            onSelect = { onUpdate(settings.copy(countdownCalendar = it)) },
+            icon = Icons.Outlined.CalendarMonth,
+            iconColor = IosColors.Red,
+        )
+    }
+    IosGroup {
+        IosSwitchRow(
+            title = stringResource(R.string.settings_saturday_start),
+            checked = settings.weekStartsSaturday,
+            onCheckedChange = { onUpdate(settings.copy(weekStartsSaturday = it)) },
+            icon = Icons.Outlined.Event,
+            iconColor = IosColors.Blue,
+        )
+        IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+        IosSwitchRow(
+            title = stringResource(R.string.settings_thursday_weekend),
+            checked = settings.thursdayWeekendEnabled,
+            onCheckedChange = { onUpdate(settings.copy(thursdayWeekendEnabled = it)) },
+            icon = Icons.Outlined.Event,
+            iconColor = IosColors.Green,
+        )
+        IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+        IosRow(
+            title = stringResource(R.string.settings_lunar_offset_title),
+            // Isolated left to right, so the minus sign stays in front of its number in Persian.
+            subtitle = TextNormalizer.formatDigits(stringResource(R.string.settings_lunar_offset_value, "\u2066${settings.lunarOffsetDays}\u2069"), settings.numeralMode),
+            icon = Icons.Outlined.NightsStay,
+            iconColor = IosColors.Indigo,
+            trailing = {
+                IosStepper(
+                    value = settings.lunarOffsetDays,
+                    onValueChange = { onUpdate(settings.copy(lunarOffsetDays = it)) },
+                    range = -2..2,
+                    decreaseLabel = stringResource(R.string.settings_decrease),
+                    increaseLabel = stringResource(R.string.settings_increase),
+                )
+            },
+        )
+    }
+    IosGroup {
+        IosSwitchRow(
+            title = stringResource(R.string.settings_education_mode),
+            subtitle = stringResource(R.string.settings_education_hint),
+            checked = settings.educationModeEnabled,
+            onCheckedChange = { onUpdate(settings.copy(educationModeEnabled = it)) },
+            icon = Icons.Outlined.School,
+            iconColor = IosColors.Brown,
+        )
+    }
+}
+
+@Composable
+private fun OccasionsPage(settings: AppSettings, onUpdate: (AppSettings) -> Unit) = SettingsBlocks {
+    IosGroup(header = stringResource(R.string.settings_occasion_categories)) {
+        IosSwitchRow(stringResource(R.string.settings_official_events), settings.officialEventsEnabled, { onUpdate(settings.copy(officialEventsEnabled = it)) })
+        IosSeparator()
+        IosSwitchRow(stringResource(R.string.settings_national_events), settings.nationalEventsEnabled, { onUpdate(settings.copy(nationalEventsEnabled = it)) })
+        IosSeparator()
+        IosSwitchRow(stringResource(R.string.settings_religious_events), settings.religiousEventsEnabled, { onUpdate(settings.copy(religiousEventsEnabled = it)) })
+        IosSeparator()
+        IosSwitchRow(stringResource(R.string.settings_personal_events), settings.personalEventsEnabled, { onUpdate(settings.copy(personalEventsEnabled = it)) })
+        IosSeparator()
+        IosSwitchRow(stringResource(R.string.settings_international_events), settings.internationalEventsEnabled, { onUpdate(settings.copy(internationalEventsEnabled = it)) })
+    }
+    OccasionCultureSelector(settings.occasionCultureIds) { onUpdate(settings.copy(occasionCultureIds = it)) }
+    IosGroup(
+        header = stringResource(R.string.settings_occasion_reminder),
+        footer = stringResource(R.string.settings_occasion_reminder_hint),
+        headerTrailing = {
+            Text(
+                TextNormalizer.formatDigits(stringResource(R.string.settings_occasion_favorites, settings.favoriteOccasionIds.size), settings.numeralMode),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+    ) {
+        OCCASION_REMINDER_OPTIONS.forEachIndexed { index, days ->
+            if (index > 0) IosSeparator()
+            IosCheckRow(
+                title = if (days == 0) {
+                    stringResource(R.string.settings_reminder_lead_off)
+                } else {
+                    TextNormalizer.formatDigits(stringResource(R.string.settings_occasion_reminder_value, days), settings.numeralMode)
+                },
+                selected = settings.occasionReminderLeadDays == days,
+                onSelect = { onUpdate(settings.copy(occasionReminderLeadDays = days)) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SourcesPage(settings: AppSettings, occasionState: OccasionState, onRefreshOccasions: () -> Unit) = SettingsBlocks {
+    IosGroup(
+        footer = stringResource(
+            if (occasionState.hasOfficialLunarAnchors) R.string.settings_occasion_anchors_official
+            else R.string.settings_occasion_anchors_estimated,
+        ),
     ) {
         Text(
-            stringResource(R.string.settings_title),
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold,
-            color = colors.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            occasionStatusText(occasionState, settings.numeralMode),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(IosMetrics.inset),
         )
-        Text(
-            "${themeLabel(settings.themeMode)} • ${numeralLabel(settings.numeralMode)}",
-            style = MaterialTheme.typography.bodyMedium,
-            color = IosGrey,
+        IosSeparator()
+        IosRow(
+            title = stringResource(R.string.settings_occasions_update_now),
+            titleColor = MaterialTheme.colorScheme.primary,
+            enabled = !occasionState.isRefreshing,
+            onClick = onRefreshOccasions,
         )
-        val tabs = listOf(
-            SettingsCategoryFilter.ALL to stringResource(R.string.dash_filter_all),
-            SettingsCategoryFilter.APPEARANCE to stringResource(R.string.settings_appearance),
-            SettingsCategoryFilter.NOTIFICATIONS to stringResource(R.string.settings_notifications),
-            SettingsCategoryFilter.CALENDAR to stringResource(R.string.settings_calendar),
-            SettingsCategoryFilter.BACKUP to stringResource(R.string.settings_backup),
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            tabs.forEach { (category, label) ->
-                FilterChip(
-                    selected = selectedCategory == category,
-                    onClick = { onSelectCategory(category) },
-                    label = { Text(label) },
+    }
+    if (occasionState.sourceStatus.isNotEmpty()) {
+        IosGroup(footer = stringResource(R.string.settings_occasion_sources_hint)) {
+            occasionState.sourceStatus.forEachIndexed { index, source ->
+                if (index > 0) IosSeparator()
+                IosRow(
+                    title = source.id,
+                    subtitle = stringResource(tierLabelRes(source.tier)),
+                    value = stringResource(sourceRoleLabelRes(source)),
+                    valueColor = when {
+                        !source.ok -> MaterialTheme.colorScheme.error
+                        source.role == OccasionSourceStatus.ROLE_STANDBY -> MaterialTheme.colorScheme.onSurfaceVariant
+                        else -> iosPositive()
+                    },
                 )
             }
+        }
+    }
+    if (occasionState.crossCheck.feeds > 0) {
+        IosSectionFooter(
+            TextNormalizer.formatDigits(
+                stringResource(
+                    R.string.settings_occasion_crosscheck,
+                    occasionState.crossCheck.confirmed.size,
+                    occasionState.crossCheck.communityOnly.size,
+                ),
+                settings.numeralMode,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun BackupPage(lastBackup: LastBackup?, onExport: () -> Unit, onImport: () -> Unit, onRestoreAutomatic: () -> Unit) = SettingsBlocks {
+    IosGroup(footer = stringResource(R.string.settings_drive_optional)) {
+        IosRow(
+            title = stringResource(R.string.settings_export),
+            icon = Icons.Outlined.FileUpload,
+            iconColor = IosColors.Blue,
+            chevron = true,
+            onClick = onExport,
+        )
+        IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+        IosRow(
+            title = stringResource(R.string.settings_import),
+            icon = Icons.Outlined.FileDownload,
+            iconColor = IosColors.Green,
+            chevron = true,
+            onClick = onImport,
+        )
+    }
+    IosGroup(
+        footer = lastBackup?.let { loaded ->
+            loaded.millis?.let { stringResource(R.string.settings_last_backup, localizedTaskDateTime(it, allDay = false)) }
+                ?: stringResource(R.string.settings_last_backup_none)
+        },
+    ) {
+        IosRow(
+            title = stringResource(R.string.settings_restore_automatic),
+            icon = Icons.Outlined.History,
+            iconColor = IosColors.Orange,
+            chevron = true,
+            onClick = onRestoreAutomatic,
+        )
+    }
+    IosSectionFooter(stringResource(R.string.settings_local_only))
+}
+
+@Composable
+private fun AboutPage(onCheckUpdates: () -> Unit) = SettingsBlocks {
+    Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xs),
+    ) {
+        AppIcon()
+        Text(
+            stringResource(R.string.app_name),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(top = MarbleSpacing.sm),
+        )
+        Text(
+            stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    IosGroup {
+        IosRow(
+            title = stringResource(R.string.settings_update),
+            icon = Icons.Outlined.SystemUpdate,
+            iconColor = IosColors.Blue,
+            chevron = true,
+            onClick = onCheckUpdates,
+        )
+    }
+    IosGroup(header = stringResource(R.string.settings_privacy)) {
+        Row(
+            Modifier.fillMaxWidth().padding(IosMetrics.inset),
+            horizontalArrangement = Arrangement.spacedBy(IosMetrics.tileGap),
+        ) {
+            IosIconTile(Icons.Outlined.PrivacyTip, IosColors.Gray)
+            Text(stringResource(R.string.settings_privacy_body), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         }
     }
 }
@@ -904,24 +1055,18 @@ private fun NotificationDesignSelector(
     // now have — and every tile keeps a full-size touch target.
     LazyRow(
         modifier = Modifier.fillMaxWidth().selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = IosMetrics.inset, vertical = MarbleSpacing.md),
+        horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
     ) {
         items(options) { (design, labelRes) ->
             val selected = selectedDesign == design
-            val shape = MaterialTheme.shapes.medium
+            val shape = MaterialTheme.shapes.large
             Column(
                 modifier = Modifier
                     .width(144.dp)
                     .clip(shape)
-                    .background(
-                        if (selected) colors.primaryContainer.copy(alpha = 0.65f)
-                        else colors.surfaceVariant.copy(alpha = 0.45f),
-                    )
-                    .border(
-                        width = if (selected) 2.dp else 1.dp,
-                        color = if (selected) colors.primary else colors.outline.copy(alpha = 0.16f),
-                        shape = shape,
-                    )
+                    .background(iosFill())
+                    .then(if (selected) Modifier.border(2.dp, colors.primary, shape) else Modifier)
                     .selectable(selected = selected, role = Role.RadioButton) { onSelectDesign(design) }
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -961,7 +1106,7 @@ private fun NotificationDesignSelector(
 private fun DesignSchematic(look: NotificationLook) {
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.small
-    Surface(shape = shape, color = colors.surface.copy(alpha = 0.88f), modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = shape, color = colors.surface, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (look.band) {
                 Box(
@@ -1061,6 +1206,7 @@ private fun NotificationLivePreviewCard(
     settings: AppSettings,
     tasks: List<Task>,
     catalog: com.marbledo.feature.calendar.OccasionCatalog,
+    extras: PersistentCalendarNotification.DayExtras,
 ) {
     val configuration = LocalConfiguration.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -1074,8 +1220,8 @@ private fun NotificationLivePreviewCard(
             }
         }
     }
-    val content = remember(settings, tasks, catalog, now, configuration) {
-        PersistentCalendarNotification.buildContent(context, settings, tasks, catalog, now)
+    val content = remember(settings, tasks, catalog, now, configuration, extras) {
+        PersistentCalendarNotification.buildContent(context, settings, tasks, catalog, now, extras)
     }
     val shade = remember(settings.themeMode, configuration) {
         notificationPalette(context, settings.themeMode)
@@ -1168,118 +1314,110 @@ private fun NotificationLivePreviewCard(
     }
 
     /**
-     * One task as one horizontal row: the title keeps the width, the time sits in a fixed column.
-     *
-     * The column is a width, not a weight, so both rows and every design line their times up under
-     * each other — the mirror of the generated layouts' `TASK_META_WIDTH`.
+     * One line of the card: the text keeps the width and *when* sits at the end of the row, as wide
+     * as its own words, exactly like the generated layouts.
      */
     @Composable
-    fun TaskRow(
-        title: String,
+    fun CardLine(
+        text: String,
         meta: String?,
-        titleStyle: TextStyle,
-        maxLines: Int,
-        topPadding: Dp = 0.dp,
+        style: TextStyle,
+        metaColor: Color,
+        maxLines: Int = 1,
+        icon: Int? = null,
+        iconTint: Color = cardAccent,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = topPadding),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            if (icon != null) {
+                Icon(painterResource(icon), contentDescription = null, tint = iconTint, modifier = Modifier.size(16.dp))
+            }
             Text(
-                title,
-                style = titleStyle,
+                text,
+                style = style,
                 color = cardInk,
                 maxLines = maxLines,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(3f),
+                modifier = Modifier.weight(1f),
             )
             if (meta != null) {
                 Text(
                     meta,
                     style = MarbleTextStyles.microLabel,
-                    color = cardMuted,
+                    color = metaColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.width(76.dp),
+                    modifier = Modifier.widthIn(max = 104.dp),
                 )
             }
         }
     }
+
+    fun whenColor(late: Boolean): Color = if (late) Color(shade.overdue) else cardMuted
 
     @Composable
     fun TaskRows() {
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             if (content.hasTask) {
-                Text(
-                    content.tasksLabel,
-                    style = MarbleTextStyles.metaLabel,
-                    fontWeight = FontWeight.Bold,
-                    color = cardAccent,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        content.tasksLabel,
+                        style = MarbleTextStyles.metaLabel,
+                        fontWeight = FontWeight.Bold,
+                        color = cardAccent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    content.tasksSummary?.let {
+                        Text(it, style = MarbleTextStyles.microLabel, color = cardMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
-            TaskRow(
-                title = content.taskTitle ?: content.emptyTaskText,
+            CardLine(
+                text = content.taskTitle ?: content.emptyTaskText,
                 meta = content.taskMetaLine,
-                titleStyle = MarbleTextStyles.itemTitle,
+                style = MarbleTextStyles.itemTitle,
+                metaColor = whenColor(content.taskOverdue),
                 maxLines = 2,
             )
             content.secondTaskTitle?.let { second ->
-                TaskRow(
-                    title = second,
+                CardLine(
+                    text = second,
                     meta = content.secondTaskMetaLine,
-                    titleStyle = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    topPadding = 6.dp,
-                )
-            }
-            content.moreTasksLine?.let { more ->
-                Text(
-                    more,
-                    style = MarbleTextStyles.microLabel,
-                    color = cardMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    metaColor = whenColor(content.secondTaskOverdue),
                 )
             }
         }
     }
 
+    /** The rest of the day: at most two lines, and nothing at all when there is nothing to say. */
     @Composable
-    fun Occasions() {
-        if (!content.hasOccasions) return
+    fun Digest() {
+        if (!content.hasDigest) return
+        val style = MaterialTheme.typography.bodySmall
         HorizontalDivider(color = cardHairline, modifier = Modifier.padding(top = 8.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_notification_occasion_star),
-                contentDescription = null,
-                tint = Color(shade.occasion),
-                modifier = Modifier.size(13.dp),
-            )
-            Text(
-                content.occasionsLabel,
-                style = MarbleTextStyles.metaLabel,
-                fontWeight = FontWeight.Bold,
-                color = Color(shade.occasion),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Column(Modifier.padding(top = 7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            if (content.hasOccasions) {
+                CardLine(
+                    content.occasionsLine, content.occasionsMeta, style, Color(shade.occasion),
+                    icon = R.drawable.ic_notification_occasion_star, iconTint = Color(shade.occasion),
+                )
+            }
+            if (content.hasPayment) {
+                CardLine(
+                    content.paymentLine, content.paymentMeta, style, whenColor(content.paymentOverdue),
+                    icon = R.drawable.ic_notification_payment,
+                )
+            }
+            if (content.hasHabits) {
+                CardLine(content.habitsLine, content.habitsMeta, style, cardMuted, icon = R.drawable.ic_notification_habit)
+            }
         }
-        Text(
-            content.occasionsLine,
-            style = MaterialTheme.typography.bodySmall,
-            color = cardMuted,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 4.dp),
-        )
     }
 
     CompositionLocalProvider(LocalLayoutDirection provides previewDirection) {
@@ -1313,7 +1451,7 @@ private fun NotificationLivePreviewCard(
                     // vertical rule are gone: the panel read as a box stuck onto the card and the
                     // rule fell on the first letter of the title in RTL.
                     Box(Modifier.fillMaxWidth().padding(top = 6.dp)) { TaskRows() }
-                    Occasions()
+                    Digest()
                 }
             }
         }
@@ -1322,103 +1460,6 @@ private fun NotificationLivePreviewCard(
         stringResource(R.string.notification_preview_hint),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-@Composable
-private fun NotificationStatusBadge(
-    text: String,
-    state: PersistentCalendarNotification.StatusIconState,
-    isError: Boolean,
-) {
-    val dotColor = when {
-        isError -> MaterialTheme.colorScheme.error
-        state == PersistentCalendarNotification.StatusIconState.ACTIVE -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.outline
-    }
-    val containerColor = when {
-        isError -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f)
-        state == PersistentCalendarNotification.StatusIconState.ACTIVE -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-    }
-    val contentColor = when {
-        isError -> MaterialTheme.colorScheme.onErrorContainer
-        state == PersistentCalendarNotification.StatusIconState.ACTIVE -> MaterialTheme.colorScheme.onPrimaryContainer
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = containerColor,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor))
-            Text(
-                text,
-                style = MaterialTheme.typography.labelMedium,
-                color = contentColor,
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun QuietTimeTile(
-    label: String,
-    summary: String,
-    value: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-        modifier = modifier
-            .clip(MaterialTheme.shapes.medium)
-            .clickable(role = Role.Button, onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    summary,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Text(
-                value,
-                style = MarbleTextStyles.itemTitle,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-    }
-}
-
-@Composable
-private fun SettingsDivider() {
-    // Inset past the 29 dp icon tile and its 12 dp gap, as iOS separators are.
-    HorizontalDivider(
-        modifier = Modifier.padding(start = 41.dp),
-        thickness = 0.5.dp,
-        color = iosSeparatorColor(),
     )
 }
 
@@ -1452,196 +1493,9 @@ private fun occasionStatusText(state: OccasionState, numeralMode: NumeralMode): 
         state.isRefreshing -> stringResource(R.string.settings_occasions_updating)
         state.lastRefreshWasOffline -> stringResource(R.string.settings_occasions_offline)
         state.lastError -> stringResource(R.string.settings_occasions_failed)
-        stamp != null -> stringResource(R.string.settings_occasions_updated_at, PersianDateUtils.gregorianDate(stamp, locale))
+        stamp != null -> stringResource(R.string.settings_occasions_updated_at, PersianDateUtils.fullDate(stamp, if (locale.language == "fa") "fa" else "en", numeralMode))
         else -> stringResource(R.string.settings_occasions_updated_never)
     }.let { TextNormalizer.formatDigits(it, numeralMode) }
-}
-
-// ---- iOS Settings look ------------------------------------------------------------------
-// The grouped page: a tinted background, white (or #1C1C1E in dark) rounded groups, 29 dp coloured
-// icon tiles, hairline separators inset past the tile, a chevron on every value and a grey section
-// header above each group. The colours switch with the app's dark flag, not the system's.
-
-private val IosBlue = Color(0xFF007AFF)
-private val IosGreen = Color(0xFF34C759)
-private val IosGrey = Color(0xFF8E8E93)
-
-@Composable
-private fun iosIsDark(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
-
-@Composable
-private fun iosGroupedBackground(): Color = if (iosIsDark()) Color(0xFF000000) else Color(0xFFF2F2F7)
-
-@Composable
-private fun iosGroupColor(): Color = if (iosIsDark()) Color(0xFF1C1C1E) else Color(0xFFFFFFFF)
-
-@Composable
-private fun iosSeparatorColor(): Color = if (iosIsDark()) Color(0xFF38383A) else Color(0xFFC6C6C8)
-
-/** iOS gives every row its own tile colour; the tile follows the row's icon. */
-private fun iosTileColor(icon: androidx.compose.ui.graphics.vector.ImageVector): Color =
-    when (icon.name.substringAfterLast('.')) {
-        "Palette" -> Color(0xFFFF9500)
-        "Language" -> Color(0xFF007AFF)
-        "NotificationsActive", "Alarm" -> Color(0xFFFF3B30)
-        "CalendarMonth", "Home" -> Color(0xFF5856D6)
-        "Backup", "Refresh" -> Color(0xFF34C759)
-        "PrivacyTip" -> Color(0xFF8E8E93)
-        "AutoAwesome", "Tune" -> Color(0xFFAF52DE)
-        else -> Color(0xFF007AFF)
-    }
-
-@Composable
-private fun IosIconTile(icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    Box(
-        modifier = Modifier
-            .size(29.dp)
-            .clip(RoundedCornerShape(7.dp))
-            .background(iosTileColor(icon)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-    }
-}
-
-@Composable
-@Suppress("UNUSED_PARAMETER")
-private fun SettingsSection(
-    title: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    showHeader: Boolean = true,
-    content: @Composable () -> Unit,
-) {
-    // One iOS group: a grey header above a rounded white card. The header sits outside the card,
-    // as it does in Settings, and the icon lives on the rows rather than the header.
-    Column(Modifier.fillMaxWidth()) {
-        if (showHeader) {
-            Text(
-                title,
-                style = MaterialTheme.typography.labelLarge,
-                color = IosGrey,
-                modifier = Modifier.padding(start = 32.dp, end = 16.dp, bottom = 6.dp).semantics { heading() },
-            )
-        }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(iosGroupColor())
-                .padding(horizontal = 16.dp, vertical = 2.dp),
-        ) {
-            content()
-        }
-    }
-}
-
-@Composable
-private fun SettingSwitchRow(
-    text: String,
-    checked: Boolean,
-    subtitle: String? = null,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    // One toggle target: the row carries the Switch role and the visual Switch is decorative.
-    // A clickable row plus a separately toggleable Switch gave TalkBack two stops (S-2).
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(text, style = MaterialTheme.typography.bodyLarge)
-            if (!subtitle.isNullOrBlank()) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = IosGrey)
-            }
-        }
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(
-                checkedTrackColor = IosGreen,
-                checkedBorderColor = IosGreen,
-            ),
-        )
-    }
-}
-
-@Composable
-private fun SettingsActionRow(text: String, onClick: () -> Unit, enabled: Boolean = true) {
-    // An iOS action row: the label in the ink colour, the verb in system blue on the trailing edge.
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (enabled) MaterialTheme.colorScheme.onSurface else IosGrey,
-        )
-        Text(
-            stringResource(R.string.settings_action),
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (enabled) IosBlue else IosGrey,
-        )
-    }
-}
-
-@Composable
-private fun SettingMenuRow(
-    label: String,
-    value: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
-    menuItems: @Composable () -> Unit,
-) {
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button) { onExpandedChange(true) }
-            .padding(vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IosIconTile(icon)
-        Text(
-            label,
-            modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
-            style = MaterialTheme.typography.bodyLarge,
-        )
-        Box {
-            // Display only: the row is the single click target that opens the menu (S-4). The value
-            // and a chevron read as "current value, tap to change", as they do in iOS.
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    value,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = IosGrey,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Icon(
-                    Icons.Outlined.ChevronRight,
-                    contentDescription = null,
-                    tint = IosGrey,
-                    modifier = Modifier
-                        .size(18.dp)
-                        .scale(scaleX = if (rtl) -1f else 1f, scaleY = 1f),
-                )
-            }
-            DropdownMenu(expanded = expanded, onDismissRequest = { onExpandedChange(false) }) { menuItems() }
-        }
-    }
 }
 
 @Composable
@@ -1661,26 +1515,16 @@ private fun themeLabel(mode: AppThemeMode): String = when (mode) {
  * The dot next to a theme name, in the colour that theme actually paints.
  *
  * The old dot was a hand-written table copied out of an earlier palette, so several of them no
- * longer matched the theme they named — Rose's dot was a muted plum the current scheme does not
- * contain at all, and Dark and AMOLED shared one indigo. Resolving the real palette means the dot
- * cannot drift again.
+ * longer matched the theme they named. Resolving the real palette means the dot cannot drift again.
  */
 @Composable
-private fun ThemeMenuLabel(mode: AppThemeMode) {
+private fun themeSwatch(mode: AppThemeMode): Color {
+    if (mode == AppThemeMode.DYNAMIC) return MaterialTheme.colorScheme.primary
     val context = LocalContext.current
-    val swatch = when (mode) {
-        AppThemeMode.DYNAMIC -> MaterialTheme.colorScheme.primary
-        else -> {
-            // The dot is a *colour sample*, so it has to be painted on a plate it can be seen on.
-            // A light theme's primary over a dark menu row is a dot that vanishes.
-            val dark = MarblePalettes.isDark(mode.name, isSystemInDarkTheme())
-            remember(mode, dark, context) { Color(MarblePalettes.resolve(mode, dark, context).primary) }
-        }
-    }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(18.dp).background(swatch, CircleShape))
-        Text(themeLabel(mode))
-    }
+    // The dot is a *colour sample*, so it has to be painted on a plate it can be seen on.
+    // A light theme's primary over a dark menu row is a dot that vanishes.
+    val dark = MarblePalettes.isDark(mode.name, isSystemInDarkTheme())
+    return remember(mode, dark, context) { Color(MarblePalettes.resolve(mode, dark, context).primary) }
 }
 
 @Composable
@@ -1740,22 +1584,12 @@ private fun StatusIconStyleCard(
     val bitmap = remember(context, style, digits) {
         NotificationArtwork.statusBitmap(context, digits, NotificationMood.OCCASION, style, NotificationArtwork.PREVIEW_ICON_DP)
     }
-    val shape = MaterialTheme.shapes.medium
+    val shape = MaterialTheme.shapes.large
     Column(
         modifier = modifier
             .clip(shape)
-            .background(
-                // A themed tint, not a 55% wash of the surface variant: the wash disappeared on
-                // the AMOLED and glass schemes, so the options stopped looking like options.
-                if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.surfaceContainerHigh,
-            )
-            .border(
-                width = if (isSelected) 2.dp else 1.dp,
-                color = if (isSelected) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.outlineVariant,
-                shape = shape,
-            )
+            .background(iosFill())
+            .then(if (isSelected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
             .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(style) }
             .padding(vertical = 10.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

@@ -12,12 +12,12 @@ import com.marbledo.domain.model.AppThemeMode
  * The one place that turns [PersistentCalendarNotification.NotificationBoxContent] into the
  * framework-decorated rows of the ongoing notification.
  *
- * The card has two sections in priority order — the **task** the user has to act on, then the
- * **occasions** that are merely interesting, hidden whole on an empty day — and a header with the
- * Jalali date and a **state** ("۳ عقب‌افتاده" / "امروز"). Which elements dress that skeleton is
- * decided by the [NotificationLook] the user picked, and this builder only ever touches the ids
- * that look declares: a `RemoteViews` action on a missing id aborts the whole apply and takes the
- * row, status-bar icon included, off the screen.
+ * The card is a header with the date and a **state** ("۳ عقب‌افتاده" / "امروز"), the **tasks** with
+ * when each one is due, and a short **digest** of the rest of the day whose rows are hidden one by
+ * one when there is nothing to say. Which elements dress that skeleton is decided by the
+ * [NotificationLook] the user picked, and this builder only ever touches the ids that look
+ * declares: a `RemoteViews` action on a missing id aborts the whole apply and takes the row,
+ * status-bar icon included, off the screen.
  *
  * **Colour is decided in one place.** A custom `RemoteViews` card is drawn inside SystemUI's
  * shade, which follows the wallpaper or the device theme, so the card paints its own plate and
@@ -138,7 +138,7 @@ internal object CalendarNotificationViews {
             setTextViewText(R.id.notification_task_title, content.taskTitle ?: content.emptyTaskText)
             setTextColor(R.id.notification_task_title, colors.text.toInt())
             setTextViewText(R.id.notification_task_meta, content.taskMetaLine.orEmpty())
-            setTextColor(R.id.notification_task_meta, colors.muted.toInt())
+            setTextColor(R.id.notification_task_meta, if (content.taskOverdue) colors.overdue.toInt() else colors.muted.toInt())
             setViewVisibility(R.id.notification_task_meta, if (content.taskMetaLine == null) View.GONE else View.VISIBLE)
 
             if (!expanded) return@apply
@@ -151,21 +151,39 @@ internal object CalendarNotificationViews {
             setTextColor(R.id.notification_task_second_title, colors.text.toInt())
             setViewVisibility(R.id.notification_task_second_title, if (content.secondTaskTitle == null) View.GONE else View.VISIBLE)
             setTextViewText(R.id.notification_task_second_meta, content.secondTaskMetaLine.orEmpty())
-            setTextColor(R.id.notification_task_second_meta, colors.muted.toInt())
+            setTextColor(R.id.notification_task_second_meta, if (content.secondTaskOverdue) colors.overdue.toInt() else colors.muted.toInt())
             setViewVisibility(R.id.notification_task_second_meta, if (content.secondTaskMetaLine == null) View.GONE else View.VISIBLE)
-            setTextViewText(R.id.notification_task_more, content.moreTasksLine.orEmpty())
-            setTextColor(R.id.notification_task_more, colors.muted.toInt())
-            setViewVisibility(R.id.notification_task_more, if (content.moreTasksLine == null) View.GONE else View.VISIBLE)
+            setTextViewText(R.id.notification_tasks_summary, content.tasksSummary.orEmpty())
+            setTextColor(R.id.notification_tasks_summary, colors.muted.toInt())
+            setViewVisibility(R.id.notification_tasks_summary, if (content.hasTask && content.tasksSummary != null) View.VISIBLE else View.GONE)
 
-            // ---- priority 2: the occasions, hidden whole on an empty day ----------------------
-            setViewVisibility(R.id.notification_occasions_container, if (content.hasOccasions) View.VISIBLE else View.GONE)
-            setImageViewResource(R.id.notification_occasions_divider, hairlineRes(colors.isDark))
-            setViewVisibility(R.id.notification_occasions_divider, if (content.occasionsDivider) View.VISIBLE else View.GONE)
-            setTextViewText(R.id.notification_occasions_label, content.occasionsLabel)
-            setTextColor(R.id.notification_occasions_label, colors.occasion.toInt())
-            setTextViewText(R.id.notification_occasions_text, content.occasionsLine)
-            setTextColor(R.id.notification_occasions_text, colors.muted.toInt())
+            // ---- priority 2: the digest, hidden row by row and whole on an empty day --------------
+            setViewVisibility(R.id.notification_digest_container, if (content.hasDigest) View.VISIBLE else View.GONE)
+            setImageViewResource(R.id.notification_digest_divider, hairlineRes(colors.isDark))
+
+            setViewVisibility(R.id.notification_occasions_row, if (content.hasOccasions) View.VISIBLE else View.GONE)
             setTintedIcon(context, R.id.notification_occasions_icon, R.drawable.ic_notification_occasion_star, colors.occasion.toInt())
+            setTextViewText(R.id.notification_occasions_text, content.occasionsLine)
+            setTextColor(R.id.notification_occasions_text, colors.text.toInt())
+            setTextViewText(R.id.notification_occasions_meta, content.occasionsMeta.orEmpty())
+            setTextColor(R.id.notification_occasions_meta, colors.occasion.toInt())
+            setViewVisibility(R.id.notification_occasions_meta, if (content.occasionsMeta == null) View.GONE else View.VISIBLE)
+
+            setViewVisibility(R.id.notification_payment_row, if (content.hasPayment) View.VISIBLE else View.GONE)
+            setTintedIcon(context, R.id.notification_payment_icon, R.drawable.ic_notification_payment, accent)
+            setTextViewText(R.id.notification_payment_text, content.paymentLine)
+            setTextColor(R.id.notification_payment_text, colors.text.toInt())
+            setTextViewText(R.id.notification_payment_meta, content.paymentMeta.orEmpty())
+            setTextColor(R.id.notification_payment_meta, if (content.paymentOverdue) colors.overdue.toInt() else colors.muted.toInt())
+            setViewVisibility(R.id.notification_payment_meta, if (content.paymentMeta == null) View.GONE else View.VISIBLE)
+
+            setViewVisibility(R.id.notification_habits_row, if (content.hasHabits) View.VISIBLE else View.GONE)
+            setTintedIcon(context, R.id.notification_habits_icon, R.drawable.ic_notification_habit, accent)
+            setTextViewText(R.id.notification_habits_text, content.habitsLine)
+            setTextColor(R.id.notification_habits_text, colors.text.toInt())
+            setTextViewText(R.id.notification_habits_meta, content.habitsMeta.orEmpty())
+            setTextColor(R.id.notification_habits_meta, colors.muted.toInt())
+            setViewVisibility(R.id.notification_habits_meta, if (content.habitsMeta == null) View.GONE else View.VISIBLE)
         }
     }
 

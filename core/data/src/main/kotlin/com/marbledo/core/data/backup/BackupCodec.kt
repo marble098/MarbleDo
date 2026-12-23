@@ -33,11 +33,15 @@ data class BackupEnvelope(
     /** Habits are stored from schema 2 onwards; older backups simply have none. */
     val habits: List<Habit> = emptyList(),
     val habitEntries: List<HabitEntry> = emptyList(),
-    /** Finance records are included from schema 3 onwards; older backups restore as an empty ledger. */
+    /**
+     * Finance records are included from schema 3 onwards; older backups restore as an empty ledger.
+     * Schema 4 adds money owed to the user and part payments. The number went up so that an older
+     * version of the app names the version it cannot read instead of failing on an unknown field.
+     */
     val debts: List<Debt> = emptyList(),
     val checks: List<Check> = emptyList(),
 ) {
-    companion object { const val CURRENT_SCHEMA = 3 }
+    companion object { const val CURRENT_SCHEMA = 4 }
 }
 
 object BackupCodec {
@@ -133,7 +137,7 @@ object BackupCodec {
         require(envelope.schemaVersion == headerSchema && envelope.schemaVersion in 1..BackupEnvelope.CURRENT_SCHEMA) { "Unsupported or inconsistent backup schema" }
         require(envelope.tasks.all { it.title.isNotBlank() }) { "Backup contains a task without a title" }
         require(envelope.habits.all { it.name.isNotBlank() }) { "Backup contains a habit without a name" }
-        require(envelope.debts.all { it.title.isNotBlank() && it.amount.isFinite() && it.amount >= 0.0 }) {
+        require(envelope.debts.all { it.title.isNotBlank() && it.amount.isFinite() && it.amount >= 0.0 && it.paidAmount.isFinite() && it.paidAmount >= 0.0 }) {
             "Backup contains an invalid debt"
         }
         require(envelope.checks.all { it.title.isNotBlank() && it.amount.isFinite() && it.amount >= 0.0 }) {

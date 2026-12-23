@@ -78,18 +78,23 @@ object PersianDateUtils {
             timeZone = IcuTimeZone.getTimeZone(zone.id)
         }.format(Date(epochMillis))
 
-    /** Example: `۱۲ آبان ۱۴۰۵  ·  2026/11/03  ·  ۲۳ ربیع‌الثانی ۱۴۴۸`. */
+    /**
+     * Example: `۱۲ آبان ۱۴۰۵  ·  ۳ نوامبر ۲۰۲۶  ·  ۲۳ ربیع‌الثانی ۱۴۴۸`. All three are written in the app's
+     * language: the phone's own locale put "Nov 3, 2026" inside a right-to-left line, which shuffled
+     * the parts of the date.
+     */
     fun tripleDate(
         epochMillis: Long,
         languageTag: String,
         numeralMode: NumeralMode,
         lunarOffsetDays: Int = 0,
-        locale: Locale = Locale.getDefault(),
         zone: ZoneId = ZoneId.systemDefault(),
         lunarAnchors: LunarAnchors? = null,
     ): String {
         val persian = fullDate(epochMillis, languageTag, NumeralMode.LATIN, zone)
-        val gregorian = gregorianDate(epochMillis, locale, zone)
+        val day = java.time.Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalDate()
+        val month = gregorianMonthNames(languageTag)[day.monthValue - 1]
+        val gregorian = if (languageTag == "fa") "${day.dayOfMonth} $month ${day.year}" else "${month.take(3)} ${day.dayOfMonth}, ${day.year}"
         val lunar = lunarDate(epochMillis, languageTag, NumeralMode.LATIN, lunarOffsetDays, zone, lunarAnchors)
         return TextNormalizer.formatDigits("$persian  ·  $gregorian  ·  $lunar", numeralMode)
     }

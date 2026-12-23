@@ -155,6 +155,14 @@ class HabitAnalyticsTest {
     }
 
     @Test
+    fun `the note about a close milestone counts the days left, not the milestone`() {
+        val stats = HabitAnalytics.stats(habit, entries("2026-10-09", "2026-10-10"), today)
+        val note = HabitAnalytics.insights(habit, stats).first { it.key == HabitInsightKey.MILESTONE_CLOSE }
+        assertEquals(stats.daysToNextMilestone, note.value)
+        assertTrue(note.value < requireNotNull(stats.nextMilestone))
+    }
+
+    @Test
     fun `score rewards consistency, run length and direction`() {
         assertEquals(100, HabitAnalytics.score(1f, 21, 1f))
         assertEquals(0, HabitAnalytics.score(0f, 0, -1f))
