@@ -126,7 +126,7 @@ class HomeLayoutTests(unittest.TestCase):
         header = header[:header.index('\n}\n')]
         self.assertIn('R.string.dash_progress_done_total', header)
         self.assertIn('R.string.dash_new_task', header)
-        self.assertIn('fillMaxWidth(fraction)', header)
+        self.assertIn('IosProgressBar(', header)
 
     def test_the_empty_list_offers_one_way_out(self):
         self.assertIn('R.string.dash_add_first_task', self.source)

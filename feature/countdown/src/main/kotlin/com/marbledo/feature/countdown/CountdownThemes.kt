@@ -133,21 +133,21 @@ fun countdownThemeLabel(theme: CountdownTheme): String = stringResource(countdow
 @Composable
 fun countdownThemeCaption(theme: CountdownTheme): String = stringResource(countdownThemeCaptionRes(theme))
 
-/** Signature gradient of a theme, used by pickers and swatches. */
+/** The colours of a theme in one gradient, for tiles and swatches. All of them carry a white glyph. */
 @Composable
 fun countdownThemeBrush(theme: CountdownTheme): Brush = when (theme) {
     CountdownTheme.MARBLE_ORB -> Brush.linearGradient(listOf(Color(0xFF8E7BFF), Color(0xFF2B2350)))
-    CountdownTheme.AURORA_VEIL -> Brush.linearGradient(listOf(Color(0xFF1B3A63), Color(0xFF2FB8A6), Color(0xFF7B5BD6)))
-    CountdownTheme.NEON_GRID -> Brush.linearGradient(listOf(Color(0xFF7A2BFF), Color(0xFF0BD3E0)))
-    CountdownTheme.FLIP_STUDIO -> Brush.linearGradient(listOf(Color(0xFFE8E4F6), Color(0xFFB9AEE8)))
-    CountdownTheme.GLASS_LAYERS -> Brush.linearGradient(listOf(Color(0xFF8FD4FF), Color(0xFFC3A8FF), Color(0xFF6E63C8)))
-    CountdownTheme.ORBITAL_RINGS -> Brush.linearGradient(listOf(Color(0xFF0B1030), Color(0xFF5CE1E6)))
-    CountdownTheme.TERMINAL_MATRIX -> Brush.linearGradient(listOf(Color(0xFF06210F), Color(0xFF63FF9B)))
-    CountdownTheme.LIQUID_TIDE -> Brush.linearGradient(listOf(Color(0xFF9BE8DA), Color(0xFF1E7EA8)))
-    CountdownTheme.PAPER_TYPE -> Brush.linearGradient(listOf(Color(0xFFF7F0E4), Color(0xFFD9C7A7)))
-    CountdownTheme.STELLAR_NIGHT -> Brush.linearGradient(listOf(Color(0xFF0A0E27), Color(0xFF6D5BD0)))
-    CountdownTheme.MOMENT_BLOCKS -> Brush.linearGradient(listOf(Color(0xFFFFB25E), Color(0xFFFF6E8A), Color(0xFF6D5BD0)))
-    CountdownTheme.DIAL_GAUGE -> Brush.linearGradient(listOf(Color(0xFF1F2430), Color(0xFFFFC46B)))
+    CountdownTheme.AURORA_VEIL -> Brush.linearGradient(listOf(Color(0xFF14284F), Color(0xFF1FA58F)))
+    CountdownTheme.NEON_GRID -> Brush.linearGradient(listOf(Color(0xFF4A0F6B), Color(0xFFFF7A5C)))
+    CountdownTheme.FLIP_STUDIO -> Brush.linearGradient(listOf(Color(0xFF47474A), Color(0xFF1F1F21)))
+    CountdownTheme.GLASS_LAYERS -> Brush.linearGradient(listOf(Color(0xFF58A8FF), Color(0xFF7A4BE8), Color(0xFFE8829A)))
+    CountdownTheme.ORBITAL_RINGS -> Brush.linearGradient(listOf(Color(0xFF17171C), Color(0xFFF0306B)))
+    CountdownTheme.TERMINAL_MATRIX -> Brush.linearGradient(listOf(Color(0xFF06210F), Color(0xFF1F9E52)))
+    CountdownTheme.LIQUID_TIDE -> Brush.linearGradient(listOf(Color(0xFF6CC9E6), Color(0xFF0B5C9E)))
+    CountdownTheme.PAPER_TYPE -> Brush.linearGradient(listOf(Color(0xFFD8584E), Color(0xFFB02A21)))
+    CountdownTheme.STELLAR_NIGHT -> Brush.linearGradient(listOf(Color(0xFF0A0E27), Color(0xFF43408F)))
+    CountdownTheme.MOMENT_BLOCKS -> Brush.linearGradient(listOf(Color(0xFFE8452F), Color(0xFFC96A05), Color(0xFF1C8A4C), Color(0xFF2472E8)))
+    CountdownTheme.DIAL_GAUGE -> Brush.linearGradient(listOf(Color(0xFF4A4F5E), Color(0xFF14161C)))
 }
 
 /** The remaining time as one line, `۲۴ روز · ۰۶:۱۲`, for rows and for the screen reader. */

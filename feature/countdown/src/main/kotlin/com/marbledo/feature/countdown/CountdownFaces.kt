@@ -45,7 +45,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -250,9 +252,14 @@ private fun Units(face: FaceSpec, content: @Composable RowScope.(index: Int, val
     }
 }
 
+/** The end of a face without a big number. [plate] is the material its numbers stood on. */
 @Composable
-private fun BoxScope.CentredFinish(face: FaceSpec, ink: Color) {
-    if (face.units.isFinished) Box(Modifier.align(Alignment.Center)) { Finished(face, ink) }
+private fun BoxScope.CentredFinish(face: FaceSpec, ink: Color, plate: Modifier = Modifier) {
+    if (!face.units.isFinished) return
+    Box(
+        Modifier.align(Alignment.Center).then(plate).padding(horizontal = face.of(34.dp), vertical = face.of(20.dp)),
+        contentAlignment = Alignment.Center,
+    ) { Finished(face, ink) }
 }
 
 /** Where a scene puts its object: on the trailing side, because the number starts at the leading one. */
@@ -438,7 +445,9 @@ private fun BoxScope.NeonGridFace(face: FaceSpec) {
         drawLine(line, Offset(0f, horizon), Offset(size.width, horizon), 1.5.dp.toPx())
     }
     Reading(
-        face, Color.White, Color(0xFF9CF7FF), Modifier.align(Alignment.CenterStart).fillMaxWidth(0.53f).padding(start = face.of(22.dp)),
+        face, Color.White, Color(0xFF9CF7FF),
+        // The last line stands in the sky; the horizon would run through its letters.
+        Modifier.align(Alignment.CenterStart).fillMaxWidth(0.53f).padding(start = face.of(22.dp), bottom = if (face.units.isFinished) face.of(38.dp) else 0.dp),
         weight = FontWeight.Bold, smallWeight = FontWeight.SemiBold, shadow = Shadow(Color(0xFFFF2E93), blurRadius = 22f),
     )
 }
@@ -458,7 +467,14 @@ private fun BoxScope.FlipStudioFace(face: FaceSpec) {
             Text(unit, style = unitStyle(face, 14.dp), color = Color(0xFF5B5548), maxLines = 1)
         }
     }
-    CentredFinish(face, Color(0xFF26241F))
+    CentredFinish(
+        face,
+        Color(0xFFF7F5F0),
+        Modifier.clip(RoundedCornerShape(face.of(14.dp))).drawBehind {
+            drawRect(Brush.verticalGradient(listOf(Color(0xFF3A3A3C), Color(0xFF242425))))
+            drawRect(Color(0xFF0C0C0D), Offset(0f, size.height / 2f - 1.dp.toPx()), Size(size.width, 2.dp.toPx() * face.scale))
+        },
+    )
 }
 
 /**
@@ -560,7 +576,14 @@ private fun BoxScope.GlassLayersFace(face: FaceSpec) {
             Text(unit, style = unitStyle(face, 14.dp).copy(shadow = Shadow(Color(0x66241A66), Offset(0f, 1f), 6f)), color = Color.White, maxLines = 1)
         }
     }
-    CentredFinish(face, Color.White)
+    val panel = RoundedCornerShape(face.of(20.dp))
+    CentredFinish(
+        face,
+        Color.White,
+        Modifier.clip(panel)
+            .background(Brush.verticalGradient(listOf(Color(0x59FFFFFF), Color(0x2EFFFFFF))))
+            .border(1.dp, Brush.verticalGradient(listOf(Color(0xB3FFFFFF), Color(0x26FFFFFF))), panel),
+    )
 }
 
 // ---------------------------------------------------------------- 6. Orbital rings
@@ -661,8 +684,9 @@ private fun BoxScope.TerminalMatrixFace(face: FaceSpec) {
 @Composable
 private fun BoxScope.LiquidTideFace(face: FaceSpec) {
     val roll = phase(face, 5_200, "tide", turns = true)
-    // The day fills the glass: full at the start of a day, almost empty when it is over.
-    val level = 0.30f + (face.units.totalSeconds % 86_400L) / 86_400f * 0.42f
+    // The day fills the glass: full at the start of a day, almost empty when it is over. At the very end
+    // it stays below the line that says so.
+    val level = if (face.units.isFinished) 0.20f else 0.30f + (face.units.totalSeconds % 86_400L) / 86_400f * 0.42f
     val water: (Size, Float, Float) -> Path = { size, shift, lift ->
         Path().apply {
             val top = size.height * (1f - level) - lift
@@ -720,7 +744,8 @@ private fun BoxScope.PaperTypeFace(face: FaceSpec) {
         grain.forEach { (x, y, r) -> drawCircle(Color(0xFF7A6440).copy(alpha = 0.05f + r * 0.09f), (0.3f + r * 0.6f).dp.toPx(), Offset(x * size.width, y * size.height)) }
     }
     if (units.isFinished) {
-        CentredFinish(face, ink)
+        // A stamp on the page, set by hand and so not quite straight.
+        CentredFinish(face, red, Modifier.rotate(-5f).border(face.of(3.dp), red, RoundedCornerShape(face.of(12.dp))))
         return
     }
     Row(Modifier.fillMaxSize().padding(horizontal = face.of(24.dp)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(face.of(22.dp))) {
@@ -820,7 +845,13 @@ private fun BoxScope.MomentBlocksFace(face: FaceSpec) {
             Text(unit, style = unitStyle(face, 14.dp).copy(shadow = Shadow(Color(0x73000000), Offset(0f, 1f), 5f)), color = Color.White, maxLines = 1)
         }
     }
-    CentredFinish(face, Color.White)
+    // The four blocks run together into one.
+    CentredFinish(
+        face,
+        Color.White,
+        Modifier.fillMaxSize().padding(horizontal = face.of(18.dp), vertical = face.of(20.dp)).clip(RoundedCornerShape(face.of(20.dp)))
+            .background(Brush.horizontalGradient(BLOCK_COLOURS.map { it.first })),
+    )
 }
 
 private val BLOCK_COLOURS = listOf(

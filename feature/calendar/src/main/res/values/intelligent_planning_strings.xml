@@ -15,7 +15,10 @@
     <string name="radar_include_planned">Include planned</string>
     <string name="radar_empty">No occasions in this range.</string>
     <string name="radar_days">%1$d days to go</string>
-    <string name="radar_prepare">Get ready %1$d days before</string>
+    <plurals name="radar_prepare">
+        <item quantity="one">Get ready %1$d day before</item>
+        <item quantity="other">Get ready %1$d days before</item>
+    </plurals>
     <string name="radar_planned">You already planned this</string>
     <string name="radar_reason_favorite">One of your starred occasions</string>
     <string name="radar_reason_today">Today, from your packs</string>

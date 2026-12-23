@@ -157,7 +157,7 @@ internal fun WeeklyWorkloadCard(
                     LazyColumn(Modifier.heightIn(max = 320.dp)) {
                         itemsIndexed(rows, key = { _, task -> task.id }) { index, task ->
                             Column {
-                                if (index > 0) IosSeparator(startInset = 0.dp)
+                                if (index > 0) IosSeparator(startInset = 0.dp, endInset = 0.dp)
                                 Row(
                                     Modifier
                                         .fillMaxWidth()

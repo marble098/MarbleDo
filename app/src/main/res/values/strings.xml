@@ -41,7 +41,7 @@
     <string name="numerals_latin">English (123)</string>
     <string name="numerals_arabic">Arabic (١٢٣)</string>
     <string name="settings_home_widget">Home screen widget</string>
-    <string name="settings_home_widget_hint">Date, occasions and your next task, all in one place.</string>
+    <string name="settings_home_widget_hint">Date, occasions and your next task</string>
     <string name="settings_add_widget">Add the widget</string>
     <string name="settings_widget_pin_requested">Your phone will ask you to confirm adding the widget.</string>
     <string name="settings_widget_pin_unsupported">This phone will not add the widget on its own. Add it from the widget list.</string>
@@ -226,8 +226,8 @@
     <string name="finance_mark_open">Mark as outstanding</string>
     <string name="finance_mark_settled">Mark as settled</string>
     <string name="finance_currency_irt">Toman</string>
-    <string name="finance_currency_usd">Dollar</string>
-    <string name="finance_currency_eur">Euro</string>
+    <string name="finance_currency_usd">Dollars</string>
+    <string name="finance_currency_eur">Euros</string>
     <string name="finance_settled_this_month_title">Settled this month</string>
     <string name="finance_overdue_amount_title">Past-due amount</string>
     <string name="finance_amount_hint_short">Grouped in threes while typing</string>

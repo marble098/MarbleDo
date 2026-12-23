@@ -183,9 +183,13 @@ class ResponsiveControlTests(unittest.TestCase):
         sheet = code.split('    IosSheet(', 1)[1].split('    if (showPicker)', 1)[0]
         self.assertEqual(1, sheet.count('.verticalScroll('))
         self.assertIn('.weight(1f, fill = false)', sheet)
-        self.assertIn('            HorizontalDivider()\n            Row(', sheet)
-        self.assertGreater(sheet.index('onSave('), sheet.index('            HorizontalDivider()'))
-        self.assertIn('FlowRow(', sheet)
+        divider = '            IosSeparator(startInset = 0.dp, endInset = 0.dp)\n            Row('
+        self.assertIn(divider, sheet)
+        self.assertGreater(sheet.index('onSave('), sheet.index(divider))
+        # The repeat choices scroll to the edge of the sheet instead of leaving one of them on a second line.
+        repeat = sheet[sheet.index('R.string.tasks_repeat)'):sheet.index('R.string.tasks_repeat_persian_monthly')]
+        self.assertIn('LazyRow(', repeat)
+        self.assertIn('.iosBleed()', repeat)
 
     def test_colour_options_have_named_selected_states_in_both_languages(self):
         code = source(FEATURE / 'tasks/src/main/kotlin/com/marbledo/feature/tasks/TaskEditorSheet.kt')

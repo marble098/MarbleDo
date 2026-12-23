@@ -280,11 +280,11 @@ fun IosGroup(
 
 /** The hairline between two rows. It starts level with the title and runs to the trailing edge. */
 @Composable
-fun IosSeparator(modifier: Modifier = Modifier, startInset: Dp = IosMetrics.inset) {
+fun IosSeparator(modifier: Modifier = Modifier, startInset: Dp = IosMetrics.inset, endInset: Dp = IosMetrics.inset) {
     Box(
         modifier
             .fillMaxWidth()
-            .padding(start = startInset, end = IosMetrics.inset)
+            .padding(start = startInset, end = endInset)
             .height(0.75.dp)
             .background(iosSeparatorColor()),
     )

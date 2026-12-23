@@ -456,7 +456,7 @@ private fun FinanceFilterMenu(
             FinanceListKind.entries.forEach { option ->
                 IosMenuItem(stringResource(listKindLabel(option)), onClick = { open = false; onKind(option) }, selected = kind == option)
             }
-            IosSeparator(startInset = 0.dp)
+            IosSeparator(startInset = 0.dp, endInset = 0.dp)
             FinanceSort.entries.forEach { option ->
                 IosMenuItem(stringResource(sortLabel(option)), onClick = { open = false; onSort(option) }, selected = sort == option)
             }
@@ -608,7 +608,6 @@ private fun FinanceAttention(
             Divider()
             IosRow(
                 title = nextDue.title,
-                titleMaxLines = 1,
                 subtitle = stringResource(R.string.finance_next_due) + " · " + financeDueLabel(nextDue, today, zone, settings, numeralMode),
                 icon = Icons.Outlined.Event,
                 iconColor = IosColors.Orange,

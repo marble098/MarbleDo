@@ -351,7 +351,7 @@ fun SchedulePickerDialog(
                 }
 
                 // Only while there is more below the line.
-                if (scroll.canScrollForward) IosSeparator(startInset = IosMetrics.inset)
+                if (scroll.canScrollForward) IosSeparator(startInset = 0.dp, endInset = 0.dp)
                 Column(
                     Modifier.padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = if (onClear == null) 20.dp else 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),

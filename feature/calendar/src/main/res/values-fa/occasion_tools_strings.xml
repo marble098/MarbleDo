@@ -20,7 +20,11 @@
     <string name="school_program_draft">ساختن چک‌لیست بدون تاریخ</string>
     <string name="calendar_window_days">بازهٔ مناسبت: %1$d روز از این تاریخ</string>
     <string name="calendar_prepare_lead">زمان آماده‌سازی</string>
-    <string name="calendar_prepare_days">%1$d روز قبل</string>
+    <string name="calendar_prepare_same_day">همان روز</string>
+    <plurals name="calendar_prepare_days">
+        <item quantity="one">%1$d روز قبل</item>
+        <item quantity="other">%1$d روز قبل</item>
+    </plurals>
     <string name="calendar_plan_past_warning">تاریخ آماده‌سازی گذشته. قبل از ذخیره درستش کن.</string>
     <string name="calendar_template_title">چک‌لیست آماده‌سازی</string>
     <string name="calendar_template_use">استفاده از این چک‌لیست</string>
@@ -40,7 +44,11 @@
     <string name="calendar_filters_reset">پاک‌کردن فیلترها</string>
     <string name="calendar_export_ics">گرفتن فایل تقویم از همین مناسبت‌ها</string>
     <string name="calendar_workday_title">اولین روز کاری بعد</string>
-    <string name="calendar_workday_tasks">%1$d کار ناتمام از قبل</string>
+    <string name="calendar_workday_free">برای این روز هنوز کاری نداری.</string>
+    <plurals name="calendar_workday_tasks">
+        <item quantity="one">%1$d کار ناتمام در این روز داری.</item>
+        <item quantity="other">%1$d کار ناتمام در این روز داری.</item>
+    </plurals>
     <string name="calendar_workday_missing">تا یک سال آینده روز کاری پیدا نشد.</string>
     <string name="calendar_workday_thursday">پنجشنبه، جمعه و تعطیل‌های رسمی کنار گذاشته می‌شوند.</string>
     <string name="calendar_workday_friday">جمعه و تعطیل‌های رسمی کنار گذاشته می‌شوند.</string>

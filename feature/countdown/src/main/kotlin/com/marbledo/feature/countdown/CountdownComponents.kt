@@ -341,9 +341,7 @@ private fun CountdownTile(theme: CountdownTheme) {
         Modifier.size(IosMetrics.tile).clip(RoundedCornerShape(IosMetrics.tileRadius)).background(countdownThemeBrush(theme)),
         contentAlignment = Alignment.Center,
     ) {
-        // Two of the looks are light; white on them could not be seen.
-        val light = theme == CountdownTheme.FLIP_STUDIO || theme == CountdownTheme.PAPER_TYPE
-        Icon(Icons.Outlined.Timer, contentDescription = null, tint = if (light) Color(0xFF3A3040) else Color.White, modifier = Modifier.size(18.dp))
+        Icon(Icons.Outlined.Timer, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
     }
 }
 

@@ -1743,7 +1743,7 @@ private fun CountdownRoad(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = MarbleSpacing.sm, vertical = MarbleSpacing.lg),
                 verticalAlignment = Alignment.Top,
             ) {
-                RoadStop(title = stringResource(R.string.dash_days_today), width = stopWidth, days = null, first = true, last = countdowns.isEmpty())
+                RoadStop(title = stringResource(R.string.dash_filter_today), width = stopWidth, days = null, first = true, last = countdowns.isEmpty())
                 countdowns.forEachIndexed { index, task ->
                     // "Now" comes from the screen's ticking state, not a fresh clock read mid-composition (D-8).
                     val due = task.dueAtEpochMillis ?: nowEpochMillis

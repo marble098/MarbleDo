@@ -1,5 +1,6 @@
 package com.marbledo.feature.calendar
 
+import androidx.compose.ui.res.pluralStringResource
 import com.marbledo.core.designsystem.IosMetrics
 import com.marbledo.core.designsystem.IosSeparator
 import com.marbledo.core.designsystem.IosExpandChevron
@@ -135,7 +136,7 @@ private fun RadarRow(
     val preparation = if (recommendation.alreadyPlanned) {
         stringResource(R.string.radar_planned)
     } else {
-        stringResource(R.string.radar_prepare, recommendation.preparationDays)
+        pluralStringResource(R.plurals.radar_prepare, recommendation.preparationDays, recommendation.preparationDays)
     }
     IosRow(
         title = upcoming.occasion.title(languageTag),
