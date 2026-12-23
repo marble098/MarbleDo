@@ -225,7 +225,10 @@ object PersistentCalendarNotification {
             NotificationState.OCCASION -> notificationContext.getString(R.string.notification_occasion_chip)
             NotificationState.QUIET -> notificationContext.getString(R.string.notification_quiet_chip)
         })
+        // The section names how much is open — "کارها · ۴" — so the expanded card states the size of
+        // the day without a second line for it.
         val tasksLabel = notificationContext.getString(R.string.notification_tasks_section)
+            .let { label -> if (openToday > 0) "$label · ${digits(openToday.toString())}" else label }
         val occasionsLabel = notificationContext.getString(R.string.notification_occasions_section)
         return NotificationBoxContent(
             title = title,

@@ -1,5 +1,9 @@
 package com.marble098.marbledo
 
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.luminance
 import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.Image
@@ -177,7 +181,7 @@ fun SettingsScreen(
     // Lazy so off-screen sections (the notification preview builds bitmaps, the icon picker
     // builds twelve) are only composed when scrolled to (docs/UI_COUNCIL_REVIEW.md, S-1).
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().background(iosGroupedBackground()),
         contentPadding = PaddingValues(
             start = MarbleSpacing.lg,
             end = MarbleSpacing.lg,
@@ -837,72 +841,48 @@ private enum class SettingsCategoryFilter {
 }
 
 @Composable
+@Suppress("UNUSED_PARAMETER")
 private fun SettingsCommandCard(
     settings: AppSettings,
     selectedCategory: SettingsCategoryFilter,
     onSelectCategory: (SettingsCategoryFilter) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    // iOS large title: a big bold heading, a grey subtitle, then the groups scroll underneath.
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp, bottom = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        Text(
+            stringResource(R.string.settings_title),
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.Bold,
+            color = colors.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            "${themeLabel(settings.themeMode)} • ${numeralLabel(settings.numeralMode)}",
+            style = MaterialTheme.typography.bodyMedium,
+            color = IosGrey,
+        )
+        val tabs = listOf(
+            SettingsCategoryFilter.ALL to stringResource(R.string.dash_filter_all),
+            SettingsCategoryFilter.APPEARANCE to stringResource(R.string.settings_appearance),
+            SettingsCategoryFilter.NOTIFICATIONS to stringResource(R.string.settings_notifications),
+            SettingsCategoryFilter.CALENDAR to stringResource(R.string.settings_calendar),
+            SettingsCategoryFilter.BACKUP to stringResource(R.string.settings_backup),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Surface(shape = CircleShape, color = colors.primaryContainer) {
-                    Icon(
-                        Icons.Outlined.Tune,
-                        contentDescription = null,
-                        tint = colors.primary,
-                        modifier = Modifier.padding(8.dp).size(20.dp),
-                    )
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(stringResource(R.string.settings_title), style = MarbleTextStyles.screenTitle)
-                    Text(
-                        "${themeLabel(settings.themeMode)} • ${numeralLabel(settings.numeralMode)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                    )
-                }
-                Surface(shape = CircleShape, color = colors.secondaryContainer) {
-                    Text(
-                        if (settings.languageTag == "fa") stringResource(R.string.language_persian)
-                        else stringResource(R.string.language_english),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    )
-                }
-            }
-            val tabs = listOf(
-                SettingsCategoryFilter.ALL to stringResource(R.string.dash_filter_all),
-                SettingsCategoryFilter.APPEARANCE to stringResource(R.string.settings_appearance),
-                SettingsCategoryFilter.NOTIFICATIONS to stringResource(R.string.settings_notifications),
-                SettingsCategoryFilter.CALENDAR to stringResource(R.string.settings_calendar),
-                SettingsCategoryFilter.BACKUP to stringResource(R.string.settings_backup),
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                tabs.forEach { (category, label) ->
-                    FilterChip(
-                        selected = selectedCategory == category,
-                        onClick = { onSelectCategory(category) },
-                        label = { Text(label) },
-                    )
-                }
+            tabs.forEach { (category, label) ->
+                FilterChip(
+                    selected = selectedCategory == category,
+                    onClick = { onSelectCategory(category) },
+                    label = { Text(label) },
+                )
             }
         }
     }
@@ -1434,9 +1414,11 @@ private fun QuietTimeTile(
 
 @Composable
 private fun SettingsDivider() {
+    // Inset past the 29 dp icon tile and its 12 dp gap, as iOS separators are.
     HorizontalDivider(
-        modifier = Modifier.padding(vertical = 2.dp),
-        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f),
+        modifier = Modifier.padding(start = 41.dp),
+        thickness = 0.5.dp,
+        color = iosSeparatorColor(),
     )
 }
 
@@ -1475,53 +1457,79 @@ private fun occasionStatusText(state: OccasionState, numeralMode: NumeralMode): 
     }.let { TextNormalizer.formatDigits(it, numeralMode) }
 }
 
+// ---- iOS Settings look ------------------------------------------------------------------
+// The grouped page: a tinted background, white (or #1C1C1E in dark) rounded groups, 29 dp coloured
+// icon tiles, hairline separators inset past the tile, a chevron on every value and a grey section
+// header above each group. The colours switch with the app's dark flag, not the system's.
+
+private val IosBlue = Color(0xFF007AFF)
+private val IosGreen = Color(0xFF34C759)
+private val IosGrey = Color(0xFF8E8E93)
+
 @Composable
+private fun iosIsDark(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+@Composable
+private fun iosGroupedBackground(): Color = if (iosIsDark()) Color(0xFF000000) else Color(0xFFF2F2F7)
+
+@Composable
+private fun iosGroupColor(): Color = if (iosIsDark()) Color(0xFF1C1C1E) else Color(0xFFFFFFFF)
+
+@Composable
+private fun iosSeparatorColor(): Color = if (iosIsDark()) Color(0xFF38383A) else Color(0xFFC6C6C8)
+
+/** iOS gives every row its own tile colour; the tile follows the row's icon. */
+private fun iosTileColor(icon: androidx.compose.ui.graphics.vector.ImageVector): Color =
+    when (icon.name.substringAfterLast('.')) {
+        "Palette" -> Color(0xFFFF9500)
+        "Language" -> Color(0xFF007AFF)
+        "NotificationsActive", "Alarm" -> Color(0xFFFF3B30)
+        "CalendarMonth", "Home" -> Color(0xFF5856D6)
+        "Backup", "Refresh" -> Color(0xFF34C759)
+        "PrivacyTip" -> Color(0xFF8E8E93)
+        "AutoAwesome", "Tune" -> Color(0xFFAF52DE)
+        else -> Color(0xFF007AFF)
+    }
+
+@Composable
+private fun IosIconTile(icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Box(
+        modifier = Modifier
+            .size(29.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(iosTileColor(icon)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+@Suppress("UNUSED_PARAMETER")
 private fun SettingsSection(
     title: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     showHeader: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    // Every settings zone lives in its own expressive box: a rounded, tonal card with a
-    // hairline border, so nothing on the page floats loose on the background.
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MarbleBoxBorder(MaterialTheme.colorScheme.surfaceContainerLow),
-        ),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(MarbleSpacing.lg)) {
-            // When the user already filtered the screen to this very tab ("Appearance", "Calendar"…)
-            // repeating the same title inside the card was pure redundancy (docs/UI_REFRESH.md, V-10).
-            if (showHeader) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
-                ) {
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                    ) {
-                        Icon(
-                            icon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(7.dp).size(18.dp),
-                        )
-                    }
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                }
-                Spacer(Modifier.height(MarbleSpacing.md))
-            }
+    // One iOS group: a grey header above a rounded white card. The header sits outside the card,
+    // as it does in Settings, and the icon lives on the rows rather than the header.
+    Column(Modifier.fillMaxWidth()) {
+        if (showHeader) {
+            Text(
+                title,
+                style = MaterialTheme.typography.labelLarge,
+                color = IosGrey,
+                modifier = Modifier.padding(start = 32.dp, end = 16.dp, bottom = 6.dp).semantics { heading() },
+            )
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(iosGroupColor())
+                .padding(horizontal = 16.dp, vertical = 2.dp),
+        ) {
             content()
         }
     }
@@ -1539,35 +1547,49 @@ private fun SettingSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-            .padding(vertical = 8.dp),
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            Text(text, style = MaterialTheme.typography.bodyLarge)
             if (!subtitle.isNullOrBlank()) {
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = IosGrey)
             }
         }
-        Switch(checked = checked, onCheckedChange = null)
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = IosGreen,
+                checkedBorderColor = IosGreen,
+            ),
+        )
     }
 }
 
 @Composable
 private fun SettingsActionRow(text: String, onClick: () -> Unit, enabled: Boolean = true) {
+    // An iOS action row: the label in the ink colour, the verb in system blue on the trailing edge.
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(text, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = onClick, enabled = enabled) { Text(stringResource(R.string.settings_action)) }
+        Text(
+            text,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else IosGrey,
+        )
+        Text(
+            stringResource(R.string.settings_action),
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (enabled) IosBlue else IosGrey,
+        )
     }
 }
 
@@ -1580,39 +1602,41 @@ private fun SettingMenuRow(
     onExpandedChange: (Boolean) -> Unit,
     menuItems: @Composable () -> Unit,
 ) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
             .clickable(role = Role.Button) { onExpandedChange(true) }
-            .padding(vertical = 8.dp),
+            .padding(vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-        }
+        IosIconTile(icon)
+        Text(
+            label,
+            modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+            style = MaterialTheme.typography.bodyLarge,
+        )
         Box {
-            // Display only: the row itself is the single click target that opens the menu (S-4).
-            // A flat label plus a chevron reads as "current value"; the filled capsule it used to
-            // be looked like a second, separate button (docs/UI_REFRESH.md, V-11).
+            // Display only: the row is the single click target that opens the menu (S-4). The value
+            // and a chevron read as "current value, tap to change", as they do in iOS.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.xs),
-                modifier = Modifier.padding(start = MarbleSpacing.md, end = MarbleSpacing.xs),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
                     value,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = IosGrey,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Icon(
-                    Icons.Outlined.ExpandMore,
+                    Icons.Outlined.ChevronRight,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
+                    tint = IosGrey,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .scale(scaleX = if (rtl) -1f else 1f, scaleY = 1f),
                 )
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { onExpandedChange(false) }) { menuItems() }
