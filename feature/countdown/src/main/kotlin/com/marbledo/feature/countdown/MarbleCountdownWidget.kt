@@ -4,23 +4,27 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalSize
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
-import androidx.glance.background
 import androidx.glance.layout.Alignment
-import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.RowScope
@@ -29,6 +33,7 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
@@ -37,7 +42,11 @@ import androidx.glance.unit.ColorProvider
 import com.marbledo.core.data.db.MarbleDatabase
 import com.marbledo.core.data.repository.RoomTaskRepository
 import com.marbledo.core.data.settings.SettingsRepository
+import com.marbledo.core.designsystem.CounterBitmap
 import com.marbledo.core.designsystem.MarblePalettes
+import com.marbledo.core.designsystem.WidgetCorner
+import com.marbledo.core.designsystem.hostReadsRightToLeft
+import com.marbledo.core.designsystem.widgetPlate
 import com.marbledo.domain.model.AppSettings
 import com.marbledo.domain.model.AppThemeMode
 import com.marbledo.domain.model.Task
@@ -54,26 +63,22 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /**
- * The daily-planner widget, third generation.
+ * The daily-planner widget. From the top: today in all three calendars, the next countdown on the only
+ * card, and two lines for the occasions and the next task.
  *
- * The previous card stacked four boxes — a header, an occasions card, a next-task card and a
- * countdown card inside the countdown card — so a glance had to parse six labels before it found
- * the one number it came for. The redesign keeps three bands and one filled surface:
- *
- *  1. **the date**, with the two other calendars as one quiet line;
- *  2. **the countdown**, the only card, which is the reason this widget is pinned;
- *  3. **two meta lines** — today's occasions and the next task — as sentences, not cards.
- *
- * Everything still follows the app theme and the app language, not the device's.
+ * The time left is told in days and hours. The system redraws a widget every half hour, so a number of
+ * minutes was wrong most of the time.
  */
 class MarbleCountdownWidget : GlanceAppWidget() {
+    /** The real size, so that a small widget drops a line instead of cutting it in half. */
+    override val sizeMode: SizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         // Widget updates arrive from launcher broadcasts and background jobs, so every data source
         // falls back to an empty value instead of letting an exception crash the process.
         val settings = runCatching {
             withContext(Dispatchers.IO) { SettingsRepository(context).settings.first() }
         }.getOrDefault(AppSettings())
-        val widgetContext = context.forLanguage(settings.languageTag)
         val tasks = runCatching {
             withContext(Dispatchers.IO) {
                 val database = MarbleDatabase.create(context)
@@ -81,334 +86,249 @@ class MarbleCountdownWidget : GlanceAppWidget() {
                     .filter { !it.isCompleted && !it.isArchived }
             }
         }.getOrDefault(emptyList())
-        val nowMillis = System.currentTimeMillis()
-        val zone = java.time.ZoneId.systemDefault()
-        val today = PersianDateUtils.today(zone, nowMillis)
         val catalog = runCatching {
             withContext(Dispatchers.IO) {
                 OccasionRepository(context).also { it.load() }.state.value.catalog
             }
         }.getOrDefault(OccasionCatalog.EMPTY)
-        val enabledCategories = settings.enabledOccasionCategories()
-        val occasionIndex = runCatching {
-            OccasionIndex.build(
-                catalog = catalog,
-                jalaliYears = listOf(today.year),
-                lunarOffsetDays = settings.lunarOffsetDays,
-                enabledCategories = enabledCategories,
-                enabledCultures = settings.enabledOccasionCultures(),
-                zone = zone,
-            )
-        }.getOrDefault(OccasionIndex.EMPTY)
-        val todayOccasions = occasionIndex.on(today.year, today.month, today.day)
-        val visibleOccasions = todayOccasions.take(MAX_OCCASION_NAMES).map { it.title(settings.languageTag) }
-        val remainingOccasions = todayOccasions.size - visibleOccasions.size
-        val occasionSummary = when {
-            visibleOccasions.isEmpty() -> widgetContext.getString(R.string.widget_no_occasions)
-            remainingOccasions > 0 -> visibleOccasions.joinToString(" · ") + " · " +
-                widgetContext.getString(
-                    R.string.widget_more_occasions,
-                    TextNormalizer.formatDigits(remainingOccasions.toString(), settings.numeralMode),
-                )
-            else -> visibleOccasions.joinToString(" · ")
-        }
-        val deviceLocale = firstLocale(widgetContext)
-        val dateSummary = PersianDateUtils.tripleDate(
-            epochMillis = nowMillis,
-            languageTag = settings.languageTag,
-            numeralMode = settings.numeralMode,
-            lunarOffsetDays = settings.lunarOffsetDays,
-            zone = zone,
-        )
-        val nextTask = nextWidgetTask(tasks, nowMillis)
-        val countdownTask = tasks.asSequence()
-            .filter { it.countdownEnabled && !it.isCompleted && !it.isArchived }
-            .filter { (it.dueAtEpochMillis ?: Long.MIN_VALUE) >= nowMillis }
-            .minByOrNull { it.dueAtEpochMillis ?: Long.MAX_VALUE }
-        val dueAt = countdownTask?.dueAtEpochMillis
-        val targetDate = dueAt?.let {
-            CountdownDateUtils.format(
-                epochMillis = it,
-                mode = settings.countdownCalendar,
-                locale = deviceLocale,
-                numeralMode = settings.numeralMode,
-            )
-        }
-        val remainingMillis = dueAt?.let { (it - nowMillis).coerceAtLeast(0L) }
-        val remainingSeconds = remainingMillis?.div(1_000L)
-        val days = remainingSeconds?.div(86_400L)
-        val hours = remainingSeconds?.div(3_600L)?.rem(24L)?.toInt()
-        val minutes = remainingSeconds?.div(60L)?.rem(60L)?.toInt()
-        val dayValue = days?.let { TextNormalizer.formatDigits(it.toString(), settings.numeralMode) }
-        val hourValue = hours?.let { TextNormalizer.formatDigits(it.toString().padStart(2, '0'), settings.numeralMode) }
-        val minuteValue = minutes?.let { TextNormalizer.formatDigits(it.toString().padStart(2, '0'), settings.numeralMode) }
-        // The widget colours come from the app theme, exactly like the screens: a theme switch now
-        // repaints the home-screen card instead of leaving it on the old indigo.
-        val palette = widgetPalette(widgetContext, settings.themeMode)
-        // Glance lays out in the system direction, but the widget must follow the language the
-        // user chose inside the app: Persian is right-to-left, English is left-to-right.
-        val isRtl = settings.languageTag == "fa"
-        val bodyAlignment = if (isRtl) TextAlign.End else TextAlign.Start
+        val state = plannerWidgetState(context, settings, tasks, catalog, System.currentTimeMillis())
 
         // A tap anywhere on the glance card opens the calendar/planner in the app.
         val launchComponent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.component
         val openApp = launchComponent?.let { component -> actionStartActivity(component) }
-        // The card is a *card*: it sits inset inside the launcher's own squircle, so the plate needs
-        // room to breathe on every edge. The old 14/12 dp against a 28 dp corner pressed the text
-        // into the curve at the top-right and bottom-left — the "boxy" look — and the inner card's
-        // 13/11 dp made the two radii collide. The same 4 dp gap is now kept on all four sides.
-        val baseModifier = GlanceModifier
-            .fillMaxSize()
-            .padding(4.dp)
-            .background(ColorProvider(palette.background))
-            .cornerRadius(26.dp)
-            .padding(horizontal = 16.dp, vertical = 14.dp)
-        val rootModifier = if (openApp != null) baseModifier.clickable(openApp) else baseModifier
-        val metaNext = nextTask?.title?.let { widgetContext.getString(R.string.widget_meta_next, it) }
-            ?: widgetContext.getString(R.string.widget_no_next_task)
-        val metaOccasions = if (todayOccasions.isEmpty()) {
-            widgetContext.getString(R.string.widget_no_occasions)
-        } else {
-            widgetContext.getString(R.string.widget_meta_occasions, occasionSummary)
-        }
-
         provideContent {
-            GlanceTheme {
-                Column(
-                    modifier = rootModifier,
-                    verticalAlignment = Alignment.Vertical.Top,
-                ) {
-                    // 1. The date, and nothing else, at the top.
-                    Text(
-                        text = widgetContext.getString(R.string.widget_today_label),
-                        modifier = GlanceModifier.fillMaxWidth(),
-                        style = TextStyle(
-                            color = ColorProvider(palette.accent),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = bodyAlignment,
-                        ),
-                        maxLines = 1,
-                    )
-                    Spacer(GlanceModifier.height(2.dp))
-                    Text(
-                        text = dateSummary,
-                        modifier = GlanceModifier.fillMaxWidth(),
-                        style = TextStyle(
-                            color = ColorProvider(palette.onBackground),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = bodyAlignment,
-                        ),
-                        maxLines = 2,
-                    )
-                    Spacer(GlanceModifier.height(9.dp))
-                    // A hairline instead of a card: one line of the drawing, no surface.
-                    Box(
-                        modifier = GlanceModifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            // 38% instead of 22%: on the AMOLED plate the hairline used to vanish
-                            // completely, which made the three bands read as one undivided block.
-                            .background(ColorProvider(palette.secondaryText.copy(alpha = 0.38f))),
-                    ) { }
-                    Spacer(GlanceModifier.height(9.dp))
-
-                    // 2. The countdown: the one filled surface of the widget.
-                    Column(
-                        modifier = GlanceModifier
-                            .fillMaxWidth()
-                            .background(ColorProvider(palette.surface))
-                            // Concentric with the outer plate (26 - 4 - 2), and its padding is on
-                            // the 4 dp rhythm like the rest of the card.
-                            .cornerRadius(18.dp)
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                    ) {
-                        directionalRow(
-                            isRtl = isRtl,
-                            modifier = GlanceModifier.fillMaxWidth(),
-                            items = listOf(
-                                {
-                                    Text(
-                                        text = widgetContext.getString(R.string.widget_countdown_label),
-                                        modifier = GlanceModifier.defaultWeight(),
-                                        style = TextStyle(
-                                            color = ColorProvider(palette.accent),
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            textAlign = bodyAlignment,
-                                        ),
-                                        maxLines = 1,
-                                    )
-                                },
-                                {
-                                    Text(
-                                        text = if (countdownTask == null) "" else if (remainingMillis == 0L) {
-                                            widgetContext.getString(R.string.widget_due)
-                                        } else {
-                                            widgetContext.getString(R.string.widget_target_date, targetDate.orEmpty())
-                                        },
-                                        style = TextStyle(
-                                            color = ColorProvider(palette.secondaryText),
-                                            fontSize = 9.sp,
-                                            textAlign = bodyAlignment,
-                                        ),
-                                        maxLines = 1,
-                                    )
-                                },
-                            ),
-                        )
-                        if (countdownTask == null) {
-                            Spacer(GlanceModifier.height(3.dp))
-                            Text(
-                                text = widgetContext.getString(R.string.widget_empty),
-                                modifier = GlanceModifier.fillMaxWidth(),
-                                style = TextStyle(
-                                    color = ColorProvider(palette.onBackground),
-                                    fontSize = 12.sp,
-                                    textAlign = bodyAlignment,
-                                ),
-                                maxLines = 2,
-                            )
-                        } else {
-                            Spacer(GlanceModifier.height(2.dp))
-                            Text(
-                                text = countdownTask.title,
-                                modifier = GlanceModifier.fillMaxWidth(),
-                                style = TextStyle(
-                                    color = ColorProvider(palette.onBackground),
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = bodyAlignment,
-                                ),
-                                maxLines = 1,
-                            )
-                            Spacer(GlanceModifier.height(8.dp))
-                            // Three readings, one line: the day is large, hours and minutes are a
-                            // footnote to it, and the units sit under their own number once.
-                            directionalRow(
-                                isRtl = isRtl,
-                                modifier = GlanceModifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.Vertical.Bottom,
-                                items = listOf(
-                                    {
-                                        WidgetTimeUnit(
-                                            value = dayValue.orEmpty(),
-                                            label = widgetContext.getString(R.string.widget_unit_days),
-                                            palette = palette,
-                                            valueSize = 30,
-                                            modifier = GlanceModifier.defaultWeight(),
-                                        )
-                                    },
-                                    {
-                                        WidgetTimeUnit(
-                                            value = hourValue.orEmpty(),
-                                            label = widgetContext.getString(R.string.widget_unit_hours),
-                                            palette = palette,
-                                            valueSize = 18,
-                                            modifier = GlanceModifier.defaultWeight(),
-                                        )
-                                    },
-                                    {
-                                        WidgetTimeUnit(
-                                            value = minuteValue.orEmpty(),
-                                            label = widgetContext.getString(R.string.widget_unit_minutes),
-                                            palette = palette,
-                                            valueSize = 18,
-                                            modifier = GlanceModifier.defaultWeight(),
-                                        )
-                                    },
-                                ),
-                            )
-                        }
-                    }
-
-                    // 3. Two quiet lines: what the day carries and what comes next.
-                    Spacer(GlanceModifier.height(8.dp))
-                    Text(
-                        text = metaOccasions,
-                        modifier = GlanceModifier.fillMaxWidth(),
-                        style = TextStyle(
-                            color = ColorProvider(palette.secondaryText),
-                            fontSize = 10.sp,
-                            textAlign = bodyAlignment,
-                        ),
-                        maxLines = 1,
-                    )
-                    Spacer(GlanceModifier.height(3.dp))
-                    Text(
-                        text = metaNext,
-                        modifier = GlanceModifier.fillMaxWidth(),
-                        style = TextStyle(
-                            color = ColorProvider(palette.onBackground),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            textAlign = bodyAlignment,
-                        ),
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-    }
-
-    /**
-     * Glance lays rows out in the device direction only, so when the app language is Persian the
-     * children are emitted in reverse order to mirror the in-app RTL layout; English keeps the
-     * natural left-to-right order.
-     */
-    @androidx.compose.runtime.Composable
-    private fun directionalRow(
-        isRtl: Boolean,
-        modifier: GlanceModifier = GlanceModifier,
-        verticalAlignment: Alignment.Vertical = Alignment.Vertical.CenterVertically,
-        items: List<@Composable RowScope.() -> Unit>,
-    ) {
-        Row(modifier = modifier, verticalAlignment = verticalAlignment) {
-            (if (isRtl) items.asReversed() else items).forEach { item -> item() }
-        }
-    }
-
-    /**
-     * One number with its unit beneath it. The label is deliberately part of the same column so a
-     * reading cannot drift away from the word that says what it counts.
-     */
-    @androidx.compose.runtime.Composable
-    private fun WidgetTimeUnit(
-        value: String,
-        label: String,
-        palette: WidgetPalette,
-        valueSize: Int,
-        modifier: GlanceModifier,
-    ) {
-        Column(
-            modifier = modifier,
-            horizontalAlignment = Alignment.Horizontal.CenterHorizontally,
-        ) {
-            Text(
-                text = value,
-                modifier = GlanceModifier.fillMaxWidth(),
-                style = TextStyle(
-                    color = ColorProvider(palette.accent),
-                    fontSize = valueSize.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                ),
-                maxLines = 1,
-            )
-            Text(
-                text = label,
-                modifier = GlanceModifier.fillMaxWidth(),
-                style = TextStyle(
-                    color = ColorProvider(palette.secondaryText),
-                    fontSize = 8.sp,
-                    textAlign = TextAlign.Center,
-                ),
-                maxLines = 1,
-            )
+            GlanceTheme { PlannerWidget(state, openApp?.let { GlanceModifier.clickable(it) } ?: GlanceModifier) }
         }
     }
 }
+
+/** Everything the widget prints, ready in the language and the digits of the app. */
+internal class PlannerWidgetState(
+    val palette: WidgetPalette,
+    /** The language of the app reads the other way than the launcher that draws the widget. */
+    val mirrored: Boolean,
+    val weekday: String,
+    val date: String,
+    val otherDates: String,
+    val countdown: Countdown?,
+    val emptyCountdown: String,
+    val occasions: String,
+    val next: String,
+) {
+    class Countdown(val label: String, val title: String, val readings: List<Reading>)
+
+    /** A number as a picture in the counter font, and the word that says what it counts. */
+    class Reading(val picture: Bitmap, val width: Dp, val height: Dp, val value: String, val unit: String)
+}
+
+internal fun plannerWidgetState(
+    context: Context,
+    settings: AppSettings,
+    tasks: List<Task>,
+    catalog: OccasionCatalog,
+    nowMillis: Long,
+): PlannerWidgetState {
+    val widgetContext = context.forLanguage(settings.languageTag)
+    val zone = java.time.ZoneId.systemDefault()
+    val numerals = settings.numeralMode
+    val today = PersianDateUtils.today(zone, nowMillis)
+    val occasionIndex = runCatching {
+        OccasionIndex.build(
+            catalog = catalog,
+            jalaliYears = listOf(today.year),
+            lunarOffsetDays = settings.lunarOffsetDays,
+            enabledCategories = settings.enabledOccasionCategories(),
+            enabledCultures = settings.enabledOccasionCultures(),
+            zone = zone,
+        )
+    }.getOrDefault(OccasionIndex.EMPTY)
+    val todayOccasions = occasionIndex.on(today.year, today.month, today.day)
+    val names = todayOccasions.take(MAX_OCCASION_NAMES).map { it.title(settings.languageTag) }
+    val more = todayOccasions.size - names.size
+    val occasions = when {
+        names.isEmpty() -> widgetContext.getString(R.string.widget_no_occasions)
+        more > 0 -> widgetContext.getString(
+            R.string.widget_meta_occasions,
+            names.joinToString(" · ") + " · " +
+                widgetContext.getString(R.string.widget_more_occasions, TextNormalizer.formatDigits(more.toString(), numerals)),
+        )
+        else -> widgetContext.getString(R.string.widget_meta_occasions, names.joinToString(" · "))
+    }
+    fun dates(millis: Long) = PersianDateUtils.tripleDate(
+        epochMillis = millis,
+        languageTag = settings.languageTag,
+        numeralMode = numerals,
+        lunarOffsetDays = settings.lunarOffsetDays,
+        zone = zone,
+        lunarAnchors = catalog.lunarAnchors,
+    ).split(DATE_SEPARATOR)
+
+    // The widget colours come from the app theme, exactly like the screens: a theme switch now
+    // repaints the home-screen card instead of leaving it on the old indigo.
+    val palette = widgetPalette(widgetContext, settings.themeMode)
+    val task = tasks.asSequence()
+        .filter { it.countdownEnabled && !it.isCompleted && !it.isArchived }
+        .filter { (it.dueAtEpochMillis ?: Long.MIN_VALUE) >= nowMillis }
+        .minByOrNull { it.dueAtEpochMillis ?: Long.MAX_VALUE }
+    val countdown = task?.let {
+        val due = it.dueAtEpochMillis ?: nowMillis
+        val left = countdownUnits(due, nowMillis)
+        val density = context.resources.displayMetrics.density
+        fun reading(value: Long, unit: Int, size: Float, color: Color): PlannerWidgetState.Reading {
+            val text = TextNormalizer.formatDigits(value.toString(), numerals)
+            val picture = CounterBitmap.draw(context, text, size * density, color.toArgb())
+            return PlannerWidgetState.Reading(picture, (picture.width / density).dp, (picture.height / density).dp, text, widgetContext.getString(unit))
+        }
+        val readings = when {
+            // Nobody plans by the hour a hundred days ahead, and three digits need the width.
+            left.days >= 100L -> listOf(reading(left.days, R.string.widget_unit_days, NUMBER_SIZE, palette.onBackground))
+            left.days > 0L -> listOf(
+                reading(left.days, R.string.widget_unit_days, NUMBER_SIZE, palette.onBackground),
+                reading(left.hours.toLong(), R.string.widget_unit_hours, NUMBER_SIZE / 2, palette.secondaryText),
+            )
+            left.hours > 0 -> listOf(reading(left.hours.toLong(), R.string.widget_unit_hours, NUMBER_SIZE, palette.onBackground))
+            else -> listOf(reading(left.minutes.toLong(), R.string.widget_unit_minutes, NUMBER_SIZE, palette.onBackground))
+        }
+        val target = dates(due)[settings.countdownCalendar.ordinal.coerceIn(0, 2)]
+        PlannerWidgetState.Countdown(
+            label = widgetContext.getString(R.string.widget_countdown_label, target),
+            title = it.title,
+            readings = readings,
+        )
+    }
+    val nextTask = nextWidgetTask(tasks, nowMillis)
+    val dates = dates(nowMillis)
+    // Glance lays out in the system direction, but the widget must follow the language the
+    // user chose inside the app: Persian is right-to-left, English is left-to-right.
+    val isRtl = settings.languageTag == "fa"
+    return PlannerWidgetState(
+        palette = palette,
+        mirrored = isRtl != hostReadsRightToLeft(context),
+        weekday = PersianDateUtils.weekdayName(today.weekdayIndex, settings.languageTag),
+        date = dates.first(),
+        otherDates = dates.drop(1).joinToString(" · "),
+        countdown = countdown,
+        emptyCountdown = widgetContext.getString(R.string.widget_empty),
+        occasions = occasions,
+        next = nextTask?.title?.let { widgetContext.getString(R.string.widget_meta_next, it) }
+            ?: widgetContext.getString(R.string.widget_no_next_task),
+    )
+}
+
+/** [press] opens the app; it goes on the outer plate, so the whole widget is one target. */
+@Composable
+internal fun PlannerWidget(state: PlannerWidgetState, press: GlanceModifier = GlanceModifier) {
+    val palette = state.palette
+    val mirrored = state.mirrored
+    val bodyAlignment = if (mirrored) TextAlign.End else TextAlign.Start
+
+    @Composable
+    fun line(text: String, size: Int, color: Color, weight: FontWeight = FontWeight.Normal, lines: Int = 1) = Text(
+        text = text,
+        modifier = GlanceModifier.fillMaxWidth(),
+        style = TextStyle(color = ColorProvider(color), fontSize = size.sp, fontWeight = weight, textAlign = bodyAlignment),
+        maxLines = lines,
+    )
+
+    // The card sits inside the launcher's own rounded shape, so the plate keeps 4 dp on every side and
+    // the inner card is concentric with it.
+    Column(
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .padding(4.dp)
+            .widgetPlate(palette.background, WidgetCorner.PLATE)
+            .padding(16.dp)
+            .then(press),
+        verticalAlignment = Alignment.Vertical.Top,
+    ) {
+        // 1. Today: the weekday, the date, and the same day in the two other calendars.
+        line(state.weekday, 13, palette.accent, FontWeight.Bold)
+        line(state.date, 22, palette.onBackground, FontWeight.Bold)
+        Spacer(GlanceModifier.height(2.dp))
+        line(state.otherDates, 12, palette.secondaryText)
+        Spacer(GlanceModifier.height(12.dp))
+
+        // 2. The countdown: the one filled surface of the widget.
+        Column(
+            modifier = GlanceModifier
+                .fillMaxWidth()
+                .widgetPlate(palette.surface, WidgetCorner.CARD)
+                .padding(14.dp),
+        ) {
+            val countdown = state.countdown
+            if (countdown == null) {
+                line(state.emptyCountdown, 13, palette.onBackground, lines = 3)
+            } else {
+                line(countdown.title, 16, palette.onBackground, FontWeight.Bold)
+                line(countdown.label, 12, palette.secondaryText)
+                Spacer(GlanceModifier.height(12.dp))
+                // Two numbers and their words are wider than a widget of three cells.
+                val scale = if (LocalSize.current.width < 270.dp) 0.8f else 1f
+                directionalRow(
+                    mirrored = mirrored,
+                    modifier = GlanceModifier.fillMaxWidth(),
+                    horizontalAlignment = if (mirrored) Alignment.Horizontal.End else Alignment.Horizontal.Start,
+                    verticalAlignment = Alignment.Vertical.Bottom,
+                    items = countdown.readings.flatMapIndexed { index, reading ->
+                        listOf<@Composable RowScope.() -> Unit>(
+                            {
+                                Image(
+                                    provider = ImageProvider(reading.picture),
+                                    contentDescription = reading.value,
+                                    modifier = GlanceModifier.width(reading.width * scale).height(reading.height * scale),
+                                )
+                            },
+                            { Spacer(GlanceModifier.width(4.dp)) },
+                            {
+                                Text(
+                                    text = reading.unit,
+                                    style = TextStyle(color = ColorProvider(palette.secondaryText), fontSize = 12.sp, textAlign = TextAlign.Center),
+                                    maxLines = 1,
+                                )
+                            },
+                            { if (index < countdown.readings.lastIndex) Spacer(GlanceModifier.width(12.dp)) },
+                        )
+                    },
+                )
+            }
+        }
+
+        // 3. Two quiet lines: what comes next, and what the day carries when there is room for it.
+        val height = LocalSize.current.height
+        if (height >= NEXT_HEIGHT) {
+            Spacer(GlanceModifier.height(12.dp))
+            line(state.next, 13, palette.onBackground, FontWeight.Medium)
+        }
+        if (height >= FULL_HEIGHT) {
+            Spacer(GlanceModifier.height(4.dp))
+            line(state.occasions, 12, palette.secondaryText)
+        }
+    }
+}
+
+/** The height of the big number, in pixels per density: the digits are about seven tenths of it. */
+private const val NUMBER_SIZE = 48f
+
+/** The heights from which on the two lines under the card are shown whole. */
+private val NEXT_HEIGHT = 275.dp
+private val FULL_HEIGHT = 295.dp
+
+/** A row whose children follow the language of the app, whatever direction the launcher lays out in. */
+@Composable
+private fun directionalRow(
+    mirrored: Boolean,
+    modifier: GlanceModifier,
+    horizontalAlignment: Alignment.Horizontal,
+    verticalAlignment: Alignment.Vertical,
+    items: List<@Composable RowScope.() -> Unit>,
+) {
+    Row(modifier = modifier, horizontalAlignment = horizontalAlignment, verticalAlignment = verticalAlignment) {
+        (if (mirrored) items.asReversed() else items).forEach { item -> item() }
+    }
+}
+
+/** What [PersianDateUtils.tripleDate] puts between its three dates. */
+private const val DATE_SEPARATOR = "  ·  "
 
 /** How many occasion names fit the quiet occasion line before it counts the rest. */
 private const val MAX_OCCASION_NAMES = 2
@@ -457,7 +377,7 @@ suspend fun updateMarbleCountdownWidgets(context: Context) {
  * old four-box layout and was never read; a palette entry nothing paints is a colour that can
  * silently disagree with the theme, so it is gone.
  */
-private data class WidgetPalette(
+internal data class WidgetPalette(
     val background: Color,
     val surface: Color,
     val onBackground: Color,
@@ -471,7 +391,8 @@ private fun widgetPalette(context: Context, mode: AppThemeMode): WidgetPalette {
     val theme = MarblePalettes.resolve(mode, dark, context.applicationContext)
     return WidgetPalette(
         background = Color(theme.background),
-        surface = Color(theme.surfaceContainer),
+        // The colour of a card in the app. The tint it had before was two steps from the plate.
+        surface = Color(theme.surface),
         onBackground = Color(theme.onBackground),
         secondaryText = Color(theme.onSurfaceVariant),
         accent = Color(theme.primary),
@@ -486,10 +407,4 @@ private fun Context.forLanguage(languageTag: String): Context {
         setLayoutDirection(locale)
     }
     return createConfigurationContext(configuration)
-}
-
-/** The primary locale, falling back to a sensible default instead of crashing on an empty list. */
-private fun firstLocale(context: Context): Locale {
-    val locales = context.resources.configuration.locales
-    return if (!locales.isEmpty) locales[0] else Locale.forLanguageTag("fa")
 }

@@ -1,9 +1,14 @@
 package com.marbledo.feature.calendar
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.contentDescription
+import java.time.Instant
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import com.marbledo.core.designsystem.IosIconButton
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.outlined.Timer
 import com.marbledo.core.designsystem.iosPositive
 import com.marbledo.core.designsystem.MarbleSpacing
@@ -54,6 +59,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.marbledo.core.designsystem.LocalNumeralMode
 
+/** The lead times on offer, in days. */
+private val LEAD_DAYS = listOf(0, 1, 3, 7, 14, 30)
+
 /**
  * Turns an occasion into something actionable in one tap: a preparation task, a task on the day
  * itself, a live countdown, or a favourite that later drives the pre-occasion reminder.
@@ -76,7 +84,13 @@ fun OccasionPlanSheet(
     thursdayClosed: Boolean = false,
     onCreatePreparation: (List<Task>) -> Unit = {},
 ) {
-    var days by rememberSaveable(occasion.id) { mutableIntStateOf(prepDays.coerceIn(0, 30)) }
+    // The usual lead time, unless the occasion is nearer than that: then the longest one that still fits,
+    // so the sheet does not open on a warning.
+    var days by rememberSaveable(occasion.id) {
+        val usual = prepDays.coerceIn(0, 30)
+        val left = ChronoUnit.DAYS.between(LocalDate.now(), Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalDate())
+        mutableIntStateOf(if (left < 0 || usual <= left) usual else LEAD_DAYS.last { it <= left })
+    }
     var template by rememberSaveable(occasion.id) { mutableStateOf(PreparationTemplate.SIMPLE) }
     var showTimeline by rememberSaveable(occasion.id) { mutableStateOf(false) }
     if (showTimeline) {
@@ -95,7 +109,7 @@ fun OccasionPlanSheet(
             modifier = Modifier.padding(horizontal = MarbleSpacing.sm),
             leading = { IosTextButton(onClick = onDismiss) { Text(stringResource(R.string.calendar_close)) } },
             trailing = {
-                IconButton(onClick = onToggleFavorite) {
+                IosIconButton(onClick = onToggleFavorite) {
                     Icon(
                         if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
                         contentDescription = stringResource(if (isFavorite) R.string.calendar_favorite_remove else R.string.calendar_favorite_add),
@@ -164,9 +178,12 @@ fun OccasionPlanSheet(
                     horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
                     contentPadding = PaddingValues(horizontal = IosMetrics.inset, vertical = MarbleSpacing.md),
                 ) {
-                    items(listOf(0, 1, 3, 7, 14, 30)) { lead ->
+                    items(LEAD_DAYS) { lead ->
                         IosChip(selected = days == lead, onClick = { days = lead }, label = {
-                            Text(TextNormalizer.formatDigits(stringResource(R.string.calendar_prepare_days, lead), numeralMode))
+                            Text(
+                                if (lead == 0) stringResource(R.string.calendar_prepare_same_day)
+                                else TextNormalizer.formatDigits(pluralStringResource(R.plurals.calendar_prepare_days, lead, lead), numeralMode),
+                            )
                         })
                     }
                 }
@@ -182,7 +199,8 @@ fun OccasionPlanSheet(
                 PlanAction(
                     icon = Icons.Outlined.Alarm,
                     color = IosColors.Red,
-                    title = TextNormalizer.formatDigits(stringResource(R.string.calendar_plan_prepare, days), numeralMode),
+                    title = if (days == 0) stringResource(R.string.calendar_plan_prepare_same_day)
+                    else TextNormalizer.formatDigits(pluralStringResource(R.plurals.calendar_plan_prepare, days, days), numeralMode),
                     subtitle = stringResource(R.string.calendar_plan_prepare_hint),
                     onClick = {
                         onPlan(OccasionPlanner.planRequest(occasion, epochMillis, languageTag, daysBefore = days))

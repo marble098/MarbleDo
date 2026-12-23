@@ -17,6 +17,7 @@ import com.marbledo.core.data.settings.SettingsRepository
 import com.marbledo.feature.calendar.OccasionRepository
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -35,27 +36,10 @@ class PersistentCalendarNotificationWorker(
 ) : CoroutineWorker(appContext, workerParameters) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         try {
-            val settings = SettingsRepository(applicationContext).settings.first()
-            if (!settings.persistentDateNotificationEnabled) {
-                PersistentCalendarNotification.cancel(applicationContext)
+            if (!redraw(applicationContext)) {
                 cancelScheduled(applicationContext)
                 return@withContext Result.success()
             }
-            val database = MarbleDatabase.create(applicationContext)
-            val tasks = RoomTaskRepository(database.taskDao()).snapshot()
-            val occasions = OccasionRepository(applicationContext).also { it.load() }.state.value.catalog
-            val habits = RoomHabitRepository(database.habitDao()).snapshot()
-            PersistentCalendarNotification.update(
-                context = applicationContext,
-                settings = settings,
-                tasks = tasks,
-                catalog = occasions,
-                extras = PersistentCalendarNotification.DayExtras(
-                    finance = RoomFinanceRepository(database).snapshot(),
-                    habits = habits.habits,
-                    habitEntries = habits.entries,
-                ),
-            )
             if (!inputData.getBoolean(KEY_MIDNIGHT_RUN, false)) {
                 scheduleMidnightRefresh(applicationContext)
             }
@@ -71,7 +55,53 @@ class PersistentCalendarNotificationWorker(
         const val WORK_NAME = "marbledo-persistent-calendar-refresh"
         const val IMMEDIATE_WORK_NAME = "marbledo-persistent-calendar-refresh-now"
         const val MIDNIGHT_WORK_NAME = "marbledo-persistent-calendar-midnight"
+        private const val RETURN_WORK_NAME = "marbledo-persistent-calendar-return"
         private const val KEY_MIDNIGHT_RUN = "midnight_run"
+
+        /** How long the card stays on a day that was tapped in its strip before it shows today again. */
+        const val RETURN_SECONDS = 90L
+
+        /**
+         * Reads everything the card needs and posts it, turned to [picked] when a day was tapped. False
+         * means the notification is switched off, and has been removed.
+         */
+        internal suspend fun redraw(context: Context, picked: LocalDate? = null): Boolean {
+            val settings = SettingsRepository(context).settings.first()
+            if (!settings.persistentDateNotificationEnabled) {
+                PersistentCalendarNotification.cancel(context)
+                return false
+            }
+            val database = MarbleDatabase.create(context)
+            val tasks = RoomTaskRepository(database.taskDao()).snapshot()
+            val occasions = OccasionRepository(context).also { it.load() }.state.value.catalog
+            val habits = RoomHabitRepository(database.habitDao()).snapshot()
+            PersistentCalendarNotification.update(
+                context = context,
+                settings = settings,
+                tasks = tasks,
+                catalog = occasions,
+                extras = PersistentCalendarNotification.DayExtras(
+                    finance = RoomFinanceRepository(database).snapshot(),
+                    habits = habits.habits,
+                    habitEntries = habits.entries,
+                ),
+                picked = picked,
+            )
+            return true
+        }
+
+        /** Puts the card back on today once nobody is reading the other day any more. */
+        fun scheduleReturn(context: Context) {
+            val request = OneTimeWorkRequestBuilder<PersistentCalendarNotificationWorker>()
+                .setInitialDelay(RETURN_SECONDS, TimeUnit.SECONDS)
+                .build()
+            WorkManager.getInstance(context.applicationContext)
+                .enqueueUniqueWork(RETURN_WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+        }
+
+        fun cancelReturn(context: Context) {
+            WorkManager.getInstance(context.applicationContext).cancelUniqueWork(RETURN_WORK_NAME)
+        }
 
         fun ensurePeriodic(context: Context) {
             val request = PeriodicWorkRequestBuilder<PersistentCalendarNotificationWorker>(

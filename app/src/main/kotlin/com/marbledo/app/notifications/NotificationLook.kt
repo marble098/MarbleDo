@@ -4,41 +4,39 @@ import com.marble098.marbledo.R
 import com.marbledo.core.designsystem.MarbleContrast
 
 /**
- * The four looks of the ongoing notification, and the anatomy each one has.
+ * The four looks of the ongoing notification, and how each one dresses the header.
  *
- * `scripts/generate_notification_layouts.py` writes the sixteen layouts from the same table, and
- * `scripts/tests/test_notification_designs.py` checks that the flags here match the ids that each
- * generated layout declares. The flags are what let [CalendarNotificationViews] stay honest: a
- * `RemoteViews` action on an id the layout does not have aborts the whole apply and takes the row —
- * status-bar icon included — off the screen, so the builder only touches what the look owns.
+ * `scripts/generate_notification_layouts.py` writes the eight layouts from the same table, and
+ * `scripts/tests/test_notification_designs.py` checks that the flags here match the ids each layout
+ * declares. The flags keep [CalendarNotificationViews] honest: a `RemoteViews` action on an id the
+ * layout does not have aborts the whole apply and takes the row, status-bar icon included, off the
+ * screen, so the builder only touches what the look owns.
  *
- * The looks differ in *anatomy*, not in a couple of dp:
+ *  * [CLASSIC]: a calendar tile and a tonal state pill;
+ *  * [MINIMAL]: text only, with a coloured dot and a word for the state;
+ *  * [EDITORIAL]: the day as one large number over a hairline;
+ *  * [BANNER]: a band in the theme accent that carries the date and the state.
  *
- *  * [CLASSIC] — a day badge and a tonal state pill;
- *  * [MINIMAL] — text only: a coloured dot and a word for the state, no badge;
- *  * [EDITORIAL] — the date set large as a masthead over a hairline;
- *  * [BANNER] — a full-width accent band carrying the date and the state, the task below it.
- *
- * Two older flags, `taskPanel` (a tonal fill under the tasks) and `accentRule` (a vertical rule
- * beside them), were removed with the redesign: the panel painted a second, brighter surface that
- * read as a box stuck onto the card, and the rule landed on the task's first character in RTL. The
- * card now has exactly one fill, its plate, and spacing does the separating.
+ * The strip of seven days, the tasks and the digest under the header are the same in all four, and the
+ * plate is the only fill: a second surface under the tasks read as a box stuck onto the card.
  */
 enum class NotificationLook(
     val key: String,
-    /** The date badge leads the header. */
-    val badge: Boolean,
+    /** The calendar tile leads the header. */
+    val badge: Boolean = false,
     /** The state sits on a tonal pill; otherwise it is a dot and a word. */
-    val chipPill: Boolean,
-    /** The header is a full-width band in the theme accent. */
-    val band: Boolean,
+    val chipPill: Boolean = false,
+    /** The day is one large number before the date. */
+    val numeral: Boolean = false,
     /** A hairline closes the header. */
-    val headerDivider: Boolean,
+    val headerDivider: Boolean = false,
+    /** The header is a full-width band in the theme accent. */
+    val band: Boolean = false,
 ) {
-    CLASSIC("classic", badge = true, chipPill = true, band = false, headerDivider = false),
-    MINIMAL("minimal", badge = false, chipPill = false, band = false, headerDivider = false),
-    EDITORIAL("editorial", badge = false, chipPill = false, band = false, headerDivider = true),
-    BANNER("banner", badge = false, chipPill = false, band = true, headerDivider = false),
+    CLASSIC("classic", badge = true, chipPill = true),
+    MINIMAL("minimal"),
+    EDITORIAL("editorial", numeral = true, headerDivider = true),
+    BANNER("banner", band = true),
     ;
 
     companion object {

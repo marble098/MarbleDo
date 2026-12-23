@@ -63,8 +63,9 @@ class HabitCabinetTests(unittest.TestCase):
         self.assertIn('orderedBuild.forEachIndexed', self.body)
         self.assertIn('orderedQuit.forEachIndexed', self.body)
 
-    def test_every_drawer_says_how_it_is_ordered(self):
-        self.assertEqual(2, self.body.count('R.string.habit_order_hint'))
+    def test_the_order_of_the_drawers_is_said_once(self):
+        # Both drawers are sorted the same way; the same sentence under each of them was noise.
+        self.assertEqual(1, self.body.count('R.string.habit_order_hint'))
 
     def test_the_new_strings_exist_in_both_languages(self):
         names = [

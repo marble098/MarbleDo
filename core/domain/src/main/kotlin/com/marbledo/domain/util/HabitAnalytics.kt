@@ -33,7 +33,17 @@ enum class HabitDayState {
     OFF,
 }
 
-data class HabitDay(val date: LocalDate, val value: Int, val state: HabitDayState)
+data class HabitDay(
+    val date: LocalDate,
+    val value: Int,
+    val state: HabitDayState,
+    /**
+     * How much of the day was kept, from 0 to 1. For one habit this is its progress towards the
+     * target; for a day of many habits it is the part of them that was done, the same number the
+     * summary ring shows for today.
+     */
+    val share: Float = if (state == HabitDayState.DONE) 1f else 0f,
+)
 
 /**
  * Where a habit sits on the road to automaticity. The boundaries follow the automaticity study by
@@ -401,7 +411,12 @@ object HabitAnalytics {
                 cursor.isBefore(today) -> HabitDayState.MISSED
                 else -> HabitDayState.TODAY
             }
-            days += HabitDay(cursor, value, state)
+            val share = when (state) {
+                HabitDayState.DONE -> 1f
+                HabitDayState.PARTIAL -> value.toFloat() / habit.dailyTarget
+                else -> 0f
+            }
+            days += HabitDay(cursor, value, state, share)
             cursor = cursor.plusDays(1)
         }
         return days
@@ -453,7 +468,7 @@ object HabitAnalytics {
                 date.isBefore(today) -> HabitDayState.MISSED
                 else -> HabitDayState.TODAY
             }
-            HabitDay(date, value, state)
+            HabitDay(date, value, state, if (scheduled == 0) 0f else met.toFloat() / scheduled)
         }
     }
 

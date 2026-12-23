@@ -10,19 +10,15 @@ import androidx.compose.runtime.Composable
 /**
  * The app's single motion vocabulary, taken from the theme's motion scheme.
  *
- * Material's guidance is that *every* moving part of a product is timed by the theme's motion
- * scheme — the same spring for the same kind of change — so a chip, a card and a list row feel like
- * one product instead of three. [`MarbleTheme`] installs `MotionScheme.standard()`, which settles
- * without a bounce as iOS does, and every stock Material component picks it up on its own; these helpers are for the app's *own* animations, which used to be hand-written
- * `tween(...)` values that drifted away from the components around them.
+ * [`MarbleTheme`] installs [IosMotionScheme], whose springs have the timing of iOS controls and never
+ * overshoot. Every stock Material component picks it up on its own, and these helpers hand the same
+ * springs to the app's own animations, so a chip, a card and a list row feel like one product.
  *
- * Two sizes of change, following Material's vocabulary:
+ *  * **effects** is for colour, alpha and elevation: fast and without a direction.
+ *  * **spatial** is for position, size and progress: something physically moved.
  *
- *  * **effects** — colour, alpha, elevation: fast, non-directional.
- *  * **spatial** — position, size, progress: springy, because something physically moved.
- *
- * When reduced motion is on, every spec collapses to [snap] so custom animations stop too, exactly
- * like the components that already honour the setting.
+ * When reduced motion is on, every spec collapses to [snap], so custom animations stop too. Page
+ * pushes and unfolding rows live in [IosMotion].
  */
 object MarbleMotion {
     /** Colour, alpha and elevation changes. */

@@ -78,6 +78,10 @@
             android:enabled="true"
             android:exported="false" />
         <receiver
+            android:name=".notifications.NotificationDayReceiver"
+            android:enabled="true"
+            android:exported="false" />
+        <receiver
             android:name=".notifications.ReminderBootReceiver"
             android:enabled="true"
             android:exported="false">

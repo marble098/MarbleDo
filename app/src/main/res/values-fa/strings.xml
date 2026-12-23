@@ -96,7 +96,6 @@
     <string name="channel_countdown">شمارش معکوس</string>
     <string name="channel_countdown_description">خبرهای شمارش‌ها</string>
     <string name="calendar_notification_title">مناسبت‌های امروز</string>
-    <string name="calendar_notification_summary">%1$s · %2$s</string>
     <string name="calendar_notification_open">دیدن تقویم</string>
     <string name="channel_calendar">مناسبت‌ها</string>
     <string name="channel_calendar_description">روزهای رسمی و شخصی</string>
@@ -104,11 +103,9 @@
     <string name="channel_backup_description">نتیجهٔ پشتیبان خودکار</string>
     <string name="channel_daily">خلاصهٔ روز</string>
     <string name="channel_daily_description">یک خلاصهٔ کوتاه از روزت</string>
-    <string name="notification_task_reminder">یادآوری‌ای که خواسته بودی.</string>
     <string name="notification_done">انجام شد</string>
     <string name="notification_snooze">بعداً</string>
     <string name="notification_open_task">باز کردن</string>
-    <string name="notification_tasks_section">کارها</string>
     <string name="notification_when_today">امروز</string>
     <string name="notification_when_yesterday">دیروز</string>
     <string name="notification_when_days_ago">%1$s روز پیش</string>
@@ -124,7 +121,15 @@
     <string name="notification_new_task">کار جدید</string>
     <string name="notification_today_chip">امروز</string>
     <string name="notification_occasion_chip">مناسبت‌ها</string>
-    <string name="notification_quiet_chip">امروز</string>
+    <string name="notification_all_done">همه انجام شد</string>
+    <string name="notification_free_day">روز آزاد</string>
+    <string name="notification_no_task_that_day">برای این روز کاری نداری</string>
+    <string name="notification_tick">انجام شد: %1$s</string>
+    <string name="notification_back_to_today">بازگشت به امروز</string>
+    <plurals name="notification_open_tasks">
+        <item quantity="one">%1$s کار</item>
+        <item quantity="other">%1$s کار</item>
+    </plurals>
     <string name="notification_overdue_chip">%1$s عقب‌افتاده</string>
     <string name="notification_overdue_group_title">کارهای عقب‌افتاده</string>
     <string name="notification_overdue_group_summary">%1$s عقب‌افتاده</string>
@@ -288,17 +293,6 @@
     <string name="settings_persistent_date_notification">تقویم همیشه در اعلان‌ها</string>
     <string name="settings_persistent_date_notification_hint">تاریخ امروز و کار بعدی، همیشه دم دست.</string>
     <string name="settings_occasions_offline">اینترنت نیست. فهرست ذخیره‌شده در دسترس است.</string>
-    <string name="persistent_date_notification_title">تقویم امروز</string>
-    <string name="persistent_date_notification_title_holiday">امروز تعطیل رسمی است</string>
-    <string name="persistent_date_notification_title_religious">امروز مناسبت مذهبی است</string>
-    <string name="persistent_date_notification_title_occasion">امروز مناسبت دارد</string>
-    <string name="persistent_date_notification_title_tasks">امروز چند کار داری</string>
-    <string name="persistent_date_notification_open_tasks">کارها</string>
-    <string name="persistent_date_notification_subtext">تاریخ، مناسبت‌ها و کار بعدی</string>
-    <string name="persistent_date_notification_occasion_label">مناسبت‌ها: %1$s</string>
-    <string name="persistent_date_notification_no_occasion">امروز مناسبت خاصی نیست</string>
-    <string name="persistent_date_notification_more_events">%1$s · و %2$s مناسبت دیگر</string>
-    <string name="persistent_date_notification_next_task_label">کار بعدی: %1$s</string>
     <string name="persistent_date_notification_no_task">کار زمان‌داری نداری</string>
     <string name="channel_persistent_calendar">تقویم همیشگی</string>
     <string name="channel_persistent_calendar_description">تاریخ امروز و کار بعدی، بی‌صدا</string>
@@ -341,12 +335,17 @@
     <string name="settings_last_backup_none">هنوز پشتیبان خودکاری ساخته نشده.</string>
     <string name="dash_my_occasions">مناسبت‌های من</string>
     <string name="dash_upcoming_occasions">مناسبت‌های پیش رو</string>
+    <string name="dash_road_day">روز</string>
+    <string name="dash_road_one_day">روز</string>
     <string name="dash_days_today">امروز</string>
     <string name="dash_days_tomorrow">فردا</string>
     <string name="dash_days_left">%1$d روز دیگر</string>
     <string name="settings_occasion_reminder">یادآوری مناسبت‌های ستاره‌دار</string>
     <string name="settings_occasion_reminder_hint">چند روز قبل از هر مناسبت ⭐ یک یادآوری کوتاه می‌رسد.</string>
-    <string name="settings_occasion_reminder_value">%1$d روز قبل</string>
+    <plurals name="settings_occasion_reminder_value">
+        <item quantity="one">%1$d روز قبل</item>
+        <item quantity="other">%1$d روز قبل</item>
+    </plurals>
     <string name="settings_occasion_favorites">%1$d مناسبت ستاره‌دار</string>
     <string name="settings_coverage_title">کامل بودن تقویم</string>
     <string name="settings_coverage_summary">%1$d مناسبت · %2$d ماه از ۱۲ ماه</string>
@@ -409,7 +408,7 @@
     <string name="dash_hero_today_label">کارهای امروز</string>
     <string name="dash_hero_open_count">%1$d کار مانده</string>
     <string name="dash_hero_all_done">همه انجام شد</string>
-    <string name="dash_progress_done_total">%1$d از %2$d انجام شد</string>
+    <string name="dash_progress_done_total">همهٔ کارها · %1$d از %2$d انجام شد</string>
     <string name="dash_add_first_task">افزودن اولین کار</string>
     <string name="finance_sort_due">سررسید</string>
     <string name="finance_sort_amount">مبلغ</string>

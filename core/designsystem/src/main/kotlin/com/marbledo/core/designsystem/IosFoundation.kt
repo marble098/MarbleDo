@@ -1,12 +1,6 @@
 package com.marbledo.core.designsystem
 
-import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.FocusInteraction
-import androidx.compose.foundation.interaction.HoverInteraction
-import androidx.compose.foundation.interaction.Interaction
-import androidx.compose.foundation.interaction.InteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -15,13 +9,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.node.DelegatableNode
-import androidx.compose.ui.node.DrawModifierNode
-import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 
 /**
  * The measurements of an iOS grouped list. Every screen takes its cells, icon tiles and corner
@@ -46,6 +35,9 @@ object IosMetrics {
 
     /** Where a separator starts under a row with a tile: past the tile, level with the title. */
     val tileSeparatorInset = inset + tile + tileGap
+
+    /** Height of the bar with the back button that stays above a pushed page. */
+    val pageBar = 56.dp
 
     /** Space between two blocks of cells. */
     val groupGap = 20.dp
@@ -105,59 +97,3 @@ fun iosCellShape(first: Boolean, last: Boolean): Shape {
 @Composable
 fun Modifier.iosCell(first: Boolean, last: Boolean): Modifier =
     clip(iosCellShape(first, last)).background(MaterialTheme.colorScheme.surface)
-
-/**
- * Touch feedback of an iOS row: the whole cell turns grey while the finger is down and clears when
- * it lifts. Keyboard focus and pointer hover use a lighter version of the same wash, so the row a
- * keyboard user is on is still visible.
- */
-object IosPressIndication : IndicationNodeFactory {
-    override fun create(interactionSource: InteractionSource): DelegatableNode =
-        IosPressNode(interactionSource)
-
-    override fun equals(other: Any?): Boolean = other === this
-
-    override fun hashCode(): Int = PRESS_HASH
-
-    private const val PRESS_HASH = 0x105
-}
-
-private class IosPressNode(
-    private val interactionSource: InteractionSource,
-) : Modifier.Node(), DrawModifierNode {
-    private val active = mutableListOf<Interaction>()
-
-    override fun onAttach() {
-        coroutineScope.launch {
-            interactionSource.interactions.collect { interaction ->
-                when (interaction) {
-                    is PressInteraction.Press -> active.add(interaction)
-                    is PressInteraction.Release -> active.remove(interaction.press)
-                    is PressInteraction.Cancel -> active.remove(interaction.press)
-                    is FocusInteraction.Focus -> active.add(interaction)
-                    is FocusInteraction.Unfocus -> active.remove(interaction.focus)
-                    is HoverInteraction.Enter -> active.add(interaction)
-                    is HoverInteraction.Exit -> active.remove(interaction.enter)
-                }
-                invalidateDraw()
-            }
-        }
-    }
-
-    override fun onDetach() {
-        active.clear()
-    }
-
-    override fun ContentDrawScope.draw() {
-        val alpha = when {
-            active.any { it is PressInteraction.Press } -> PRESSED_ALPHA
-            active.isNotEmpty() -> FOCUSED_ALPHA
-            else -> 0f
-        }
-        if (alpha > 0f) drawRect(IosColors.Gray, alpha = alpha)
-        drawContent()
-    }
-}
-
-private const val PRESSED_ALPHA = 0.28f
-private const val FOCUSED_ALPHA = 0.14f

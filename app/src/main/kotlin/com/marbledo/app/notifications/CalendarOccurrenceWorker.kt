@@ -256,20 +256,15 @@ class CalendarOccurrenceWorker(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val collapsedEvent = listOf(dateLabel, eventTitles.firstOrNull().orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
-        val mood = NotificationArtwork.mood(
-            hasHoliday = events.any(Occasion::isHoliday),
-            hasReligiousOccasion = events.any { it.category == OccasionCategory.RELIGIOUS },
-            hasOccasion = events.isNotEmpty(),
-            tasksDueToday = 0,
-        )
-        // The badge wears the app theme's accent; the mood keeps its own chip on it.
-        val themeAccent = notificationAccent(context, themeMode)
-        val largeIcon = NotificationArtwork.dateBadge(
+        // The large icon is the day itself, drawn like the icon of a calendar.
+        val shade = notificationPalette(context, themeMode)
+        val themeAccent = shade.accent.toInt()
+        val largeIcon = NotificationCardArtwork.calendarTile(
             context = context,
+            label = PersianDateUtils.monthName(month, languageTag),
             dayDigits = TextNormalizer.formatDigits(day.toString(), numeralMode),
-            monthLabel = PersianDateUtils.monthName(month, languageTag),
-            mood = mood,
-            accentColor = themeAccent,
+            holiday = events.any(Occasion::isHoliday),
+            dark = shade.isDark,
         ) ?: NotificationArtwork.tintedFallbackIcon(context, R.drawable.ic_notification_calendar_large, themeAccent)
         // The shade tint follows the app theme, like every other notification. It used to be the
         // semantic mood colour here, which is why a per-day occasion alert kept the old indigo (or

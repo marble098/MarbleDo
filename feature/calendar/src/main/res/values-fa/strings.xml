@@ -77,7 +77,11 @@
     <string name="calendar_plan_action">برنامه‌ریزی برای این مناسبت</string>
     <string name="calendar_plan_hint">برای این مناسبت کار، کار آماده‌سازی یا شمارش بساز.</string>
     <string name="calendar_plan_task_on_day">کار در روز مناسبت</string>
-    <string name="calendar_plan_prepare">آماده‌سازی از %1$d روز قبل</string>
+    <string name="calendar_plan_prepare_same_day">آماده‌سازی در همان روز</string>
+    <plurals name="calendar_plan_prepare">
+        <item quantity="one">آماده‌سازی از %1$d روز قبل</item>
+        <item quantity="other">آماده‌سازی از %1$d روز قبل</item>
+    </plurals>
     <string name="calendar_plan_prepare_hint">کاری برای خرید یا هماهنگی قبل از مناسبت.</string>
     <string name="calendar_plan_countdown">ساختن شمارش معکوس</string>
     <string name="calendar_plan_countdown_hint">زمان مانده را در خانه و ویجت ببین.</string>

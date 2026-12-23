@@ -68,7 +68,7 @@ Geometry, in the 108 × 108 adaptive canvas:
 | Square (legacy launchers) | `mipmap-*/ic_launcher.png` |
 | Themed / monochrome (Android 13+) | the `<monochrome>` layer, which the system replaces with a single tint |
 | Notification small and large icons | `drawable/ic_stat_*.xml` and `drawable/ic_notification_*_large.xml` |
-| Widget previews | `feature/*/src/main/res/drawable/ic_*_widget_preview.xml` |
+| Widget previews | `feature/*/src/main/res/drawable{,-ldrtl}/ic_*widget_preview.xml`, from `scripts/generate_widget_previews.py` |
 
 ### The safe zone, measured per mask
 

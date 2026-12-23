@@ -1,5 +1,7 @@
 package com.marbledo.feature.habits
 
+import com.marbledo.core.designsystem.IosTitleBar
+import androidx.compose.foundation.lazy.rememberLazyListState
 import com.marbledo.core.designsystem.IosMenuItem
 import com.marbledo.core.designsystem.IosMenu
 import com.marbledo.core.designsystem.IosCircleButton
@@ -115,184 +117,186 @@ fun HabitsScreen(
     }
     val weekPlanned = remember(weekOverview) { weekOverview.count { it.state != HabitDayState.OFF } }
     val weekDone = remember(weekOverview) {
-        weekOverview.count { it.state == HabitDayState.DONE || it.state == HabitDayState.PARTIAL }
+        // Only whole days. A day with one of four habits kept used to count, so the line said "7 of 7".
+        weekOverview.count { it.state == HabitDayState.DONE }
     }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = 12.dp,
-            bottom = 12.dp + LocalGlassNavInset.current,
-        ),
-        verticalArrangement = Arrangement.spacedBy(IosMetrics.groupGap),
-    ) {
-        item {
-            var kindMenu by rememberSaveable { mutableStateOf(false) }
-            IosLargeTitle(title = stringResource(R.string.habit_cabinet_title)) {
-                Box {
-                    IosCircleButton(
-                        icon = Icons.Outlined.Add,
-                        contentDescription = stringResource(R.string.habit_new),
-                        onClick = { kindMenu = true },
-                    )
-                    IosMenu(expanded = kindMenu, onDismissRequest = { kindMenu = false }) {
-                        IosMenuItem(
-                            text = stringResource(R.string.habit_kind_build),
-                            icon = Icons.Outlined.Inventory2,
-                            onClick = { kindMenu = false; creatingKind = HabitKind.BUILD },
-                        )
-                        IosMenuItem(
-                            text = stringResource(R.string.habit_kind_quit),
-                            icon = Icons.Outlined.Block,
-                            onClick = { kindMenu = false; creatingKind = HabitKind.QUIT },
-                        )
-                    }
-                }
-            }
-        }
-
-        item {
-            HabitTodayHeader(
-                done = state.summary.doneToday,
-                scheduled = state.summary.scheduledToday,
-                score = state.summary.score,
-                bestStreak = state.summary.bestStreak,
-                palette = cabinet,
-                numeralMode = numeralMode,
-            )
-        }
-
-        // The week before the drawers: one glance at seven days beats opening every habit to see
-        // the same seven days again.
-        item {
-            HabitWeekOverview(
-                week = weekOverview,
-                done = weekDone,
-                planned = weekPlanned,
-                palette = cabinet,
-                numeralMode = numeralMode,
-                languageTag = languageTag,
-            )
-        }
-
-        item {
-            HabitDrawer(
-                title = stringResource(R.string.habit_drawer_build),
-                hint = stringResource(R.string.habit_drawer_build_hint),
-                badge = drawerBadge(buildHabits.size, buildHabits.count { isDoneToday(it, state) }, numeralMode),
-                icon = Icons.Outlined.Inventory2,
-                expanded = buildOpen,
-                reduceMotion = settings.reduceMotion,
-                palette = cabinet,
-                onToggle = { buildOpen = !buildOpen },
-                caption = stringResource(R.string.habit_order_hint),
-            ) {
-                if (buildHabits.isEmpty()) {
-                    EmptyDrawerText(stringResource(R.string.habit_empty_build), cabinet)
-                } else {
-                    orderedBuild.forEachIndexed { index, habit ->
-                        if (index > 0) IosSeparator(startInset = HABIT_SEPARATOR)
-                        HabitFolder(habit, state, viewModel, numeralMode) { detailId = it }
-                    }
-                }
-                AddRow(text = stringResource(R.string.habit_new)) {
-                    creatingKind = HabitKind.BUILD
-                }
-            }
-        }
-        item {
-            HabitDrawer(
-                title = stringResource(R.string.habit_drawer_quit),
-                hint = stringResource(R.string.habit_quit_hint),
-                badge = drawerBadge(quitHabits.size, quitHabits.count { isDoneToday(it, state) }, numeralMode),
-                icon = Icons.Outlined.Block,
-                expanded = quitOpen,
-                reduceMotion = settings.reduceMotion,
-                palette = cabinet,
-                onToggle = { quitOpen = !quitOpen },
-                caption = stringResource(R.string.habit_order_hint),
-            ) {
-                if (quitHabits.isEmpty()) {
-                    EmptyDrawerText(stringResource(R.string.habit_empty_quit), cabinet)
-                } else {
-                    orderedQuit.forEachIndexed { index, habit ->
-                        if (index > 0) IosSeparator(startInset = HABIT_SEPARATOR)
-                        HabitFolder(habit, state, viewModel, numeralMode) { detailId = it }
-                    }
-                }
-                AddRow(text = stringResource(R.string.habit_new)) {
-                    creatingKind = HabitKind.QUIT
-                }
-            }
-        }
-        if (archived.isNotEmpty()) {
-            // The archive is a drawer like any other, so a retired habit looks and behaves the same.
+    val list = rememberLazyListState()
+    Box(modifier.fillMaxSize()) {
+        LazyColumn(
+            state = list,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = 12.dp + LocalGlassNavInset.current,
+            ),
+            verticalArrangement = Arrangement.spacedBy(IosMetrics.groupGap),
+        ) {
             item {
-                HabitDrawer(
-                    title = stringResource(R.string.habit_archived_section),
-                    hint = stringResource(R.string.habit_archived_hint),
-                    badge = habitNumber(archived.size, numeralMode),
-                    icon = Icons.Outlined.Inventory2,
-                    expanded = archivedOpen,
-                    reduceMotion = settings.reduceMotion,
-                    palette = cabinet,
-                    onToggle = { archivedOpen = !archivedOpen },
-                ) {
-                    if (archived.isEmpty()) {
-                        EmptyDrawerText(stringResource(R.string.habit_empty_archived), cabinet)
-                    } else {
-                        archived.forEachIndexed { index, habit ->
-                            if (index > 0) IosSeparator(startInset = HABIT_SEPARATOR)
-                            IosRow(
-                                title = habit.name,
-                                leading = { HabitTile(habit.icon, cabinet) },
-                                onClick = { detailId = habit.id },
-                                trailing = {
-                                    IosTextButton(onClick = { viewModel.setArchived(habit, false) }) {
-                                        Text(stringResource(R.string.habit_unarchive))
-                                    }
-                                },
+                var kindMenu by rememberSaveable { mutableStateOf(false) }
+                IosLargeTitle(title = stringResource(R.string.habit_cabinet_title)) {
+                    Box {
+                        IosCircleButton(
+                            icon = Icons.Outlined.Add,
+                            contentDescription = stringResource(R.string.habit_new),
+                            onClick = { kindMenu = true },
+                        )
+                        IosMenu(expanded = kindMenu, onDismissRequest = { kindMenu = false }) {
+                            IosMenuItem(
+                                text = stringResource(R.string.habit_kind_build),
+                                icon = Icons.Outlined.Inventory2,
+                                onClick = { kindMenu = false; creatingKind = HabitKind.BUILD },
+                            )
+                            IosMenuItem(
+                                text = stringResource(R.string.habit_kind_quit),
+                                icon = Icons.Outlined.Block,
+                                onClick = { kindMenu = false; creatingKind = HabitKind.QUIT },
                             )
                         }
                     }
                 }
             }
-        }
 
-        // Appearance and the widget shortcut, together and labelled, instead of hiding the theme
-        // picker inside the "today" card.
-        item {
-            val look = HabitTheme.from(settings.habitTheme)
-            IosGroup(
-                header = stringResource(R.string.habit_look_title),
-                footer = stringResource(R.string.habit_look_hint),
-            ) {
-                IosRow(
-                    title = stringResource(R.string.habit_field_theme),
-                    icon = Icons.Outlined.Palette,
-                    iconColor = IosColors.Orange,
-                    value = habitThemeLabel(look),
-                )
-                HabitThemeDotRow(
-                    selected = look,
-                    onSelect = onThemeChange,
-                    dark = dark,
-                    modifier = Modifier.padding(start = IosMetrics.tileSeparatorInset - 9.dp, end = IosMetrics.inset, bottom = 10.dp),
-                )
-                IosSeparator(startInset = IosMetrics.tileSeparatorInset)
-                IosRow(
-                    title = stringResource(R.string.habit_add_widget),
-                    icon = Icons.Outlined.Widgets,
-                    iconColor = IosColors.Blue,
-                    chevron = true,
-                    onClick = onAddWidget,
+            item {
+                HabitTodayHeader(
+                    done = state.summary.doneToday,
+                    scheduled = state.summary.scheduledToday,
+                    score = state.summary.score,
+                    bestStreak = state.summary.bestStreak,
+                    palette = cabinet,
+                    numeralMode = numeralMode,
                 )
             }
-        }
 
-        item { Spacer(Modifier.height(4.dp)) }
+            // The week before the drawers: one glance at seven days beats opening every habit to see
+            // the same seven days again.
+            item {
+                HabitWeekOverview(
+                    week = weekOverview,
+                    done = weekDone,
+                    planned = weekPlanned,
+                    palette = cabinet,
+                    numeralMode = numeralMode,
+                    languageTag = languageTag,
+                )
+            }
+
+            item {
+                HabitDrawer(
+                    title = stringResource(R.string.habit_drawer_build),
+                    hint = stringResource(R.string.habit_drawer_build_hint),
+                    badge = drawerBadge(buildHabits.size, buildHabits.count { isDoneToday(it, state) }, numeralMode),
+                    icon = Icons.Outlined.Inventory2,
+                    expanded = buildOpen,
+                    palette = cabinet,
+                    onToggle = { buildOpen = !buildOpen },
+                    caption = stringResource(R.string.habit_order_hint),
+                ) {
+                    if (buildHabits.isEmpty()) {
+                        EmptyDrawerText(stringResource(R.string.habit_empty_build), cabinet)
+                    } else {
+                        orderedBuild.forEachIndexed { index, habit ->
+                            if (index > 0) IosSeparator(startInset = HABIT_SEPARATOR)
+                            HabitFolder(habit, state, viewModel, numeralMode) { detailId = it }
+                        }
+                    }
+                    AddRow(text = stringResource(R.string.habit_new)) {
+                        creatingKind = HabitKind.BUILD
+                    }
+                }
+            }
+            item {
+                HabitDrawer(
+                    title = stringResource(R.string.habit_drawer_quit),
+                    hint = stringResource(R.string.habit_quit_hint),
+                    badge = drawerBadge(quitHabits.size, quitHabits.count { isDoneToday(it, state) }, numeralMode),
+                    icon = Icons.Outlined.Block,
+                    expanded = quitOpen,
+                    palette = cabinet,
+                    onToggle = { quitOpen = !quitOpen },
+                ) {
+                    if (quitHabits.isEmpty()) {
+                        EmptyDrawerText(stringResource(R.string.habit_empty_quit), cabinet)
+                    } else {
+                        orderedQuit.forEachIndexed { index, habit ->
+                            if (index > 0) IosSeparator(startInset = HABIT_SEPARATOR)
+                            HabitFolder(habit, state, viewModel, numeralMode) { detailId = it }
+                        }
+                    }
+                    AddRow(text = stringResource(R.string.habit_new)) {
+                        creatingKind = HabitKind.QUIT
+                    }
+                }
+            }
+            if (archived.isNotEmpty()) {
+                // The archive is a drawer like any other, so a retired habit looks and behaves the same.
+                item {
+                    HabitDrawer(
+                        title = stringResource(R.string.habit_archived_section),
+                        hint = stringResource(R.string.habit_archived_hint),
+                        badge = habitNumber(archived.size, numeralMode),
+                        icon = Icons.Outlined.Inventory2,
+                        expanded = archivedOpen,
+                        palette = cabinet,
+                        onToggle = { archivedOpen = !archivedOpen },
+                    ) {
+                        if (archived.isEmpty()) {
+                            EmptyDrawerText(stringResource(R.string.habit_empty_archived), cabinet)
+                        } else {
+                            archived.forEachIndexed { index, habit ->
+                                if (index > 0) IosSeparator(startInset = HABIT_SEPARATOR)
+                                IosRow(
+                                    title = habit.name,
+                                    leading = { HabitTile(habit.icon, cabinet) },
+                                    onClick = { detailId = habit.id },
+                                    trailing = {
+                                        IosTextButton(onClick = { viewModel.setArchived(habit, false) }) {
+                                            Text(stringResource(R.string.habit_unarchive))
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Appearance and the widget shortcut, together and labelled, instead of hiding the theme
+            // picker inside the "today" card.
+            item {
+                val look = HabitTheme.from(settings.habitTheme)
+                IosGroup(
+                    header = stringResource(R.string.habit_look_title),
+                    footer = stringResource(R.string.habit_look_hint),
+                ) {
+                    IosRow(
+                        title = stringResource(R.string.habit_field_theme),
+                        icon = Icons.Outlined.Palette,
+                        iconColor = IosColors.Orange,
+                        value = habitThemeLabel(look),
+                    )
+                    HabitThemeDotRow(
+                        selected = look,
+                        onSelect = onThemeChange,
+                        dark = dark,
+                        modifier = Modifier.padding(start = IosMetrics.tileSeparatorInset - 9.dp, end = IosMetrics.inset, bottom = 10.dp),
+                    )
+                    IosSeparator(startInset = IosMetrics.tileSeparatorInset)
+                    IosRow(
+                        title = stringResource(R.string.habit_add_widget),
+                        icon = Icons.Outlined.Widgets,
+                        iconColor = IosColors.Blue,
+                        chevron = true,
+                        onClick = onAddWidget,
+                    )
+                }
+            }
+
+            item { Spacer(Modifier.height(4.dp)) }
+        }
+        IosTitleBar(stringResource(R.string.habit_cabinet_title), list)
     }
 
     val editingHabit = editingId?.let { id -> state.habits.firstOrNull { it.id == id } }

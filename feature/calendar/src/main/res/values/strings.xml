@@ -77,7 +77,11 @@
     <string name="calendar_plan_action">Plan this occasion</string>
     <string name="calendar_plan_hint">Make a task, a preparation step or a countdown for this occasion.</string>
     <string name="calendar_plan_task_on_day">Task on the occasion day</string>
-    <string name="calendar_plan_prepare">Get ready %1$d days early</string>
+    <string name="calendar_plan_prepare_same_day">Get ready on the day</string>
+    <plurals name="calendar_plan_prepare">
+        <item quantity="one">Get ready %1$d day early</item>
+        <item quantity="other">Get ready %1$d days early</item>
+    </plurals>
     <string name="calendar_plan_prepare_hint">A task for shopping or planning before the day.</string>
     <string name="calendar_plan_countdown">Create a countdown</string>
     <string name="calendar_plan_countdown_hint">See the time left on Home and in the widget.</string>

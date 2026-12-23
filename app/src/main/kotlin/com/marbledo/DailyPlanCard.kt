@@ -10,12 +10,13 @@ import androidx.compose.material.icons.outlined.Checklist
 import com.marbledo.core.designsystem.IosProgressBar
 import com.marbledo.core.designsystem.IosTextButton
 import com.marbledo.core.designsystem.IosMetrics
+import com.marbledo.core.designsystem.IosMotion
 import com.marbledo.core.designsystem.IosSeparator
 import com.marbledo.core.designsystem.IosExpandChevron
 import com.marbledo.core.designsystem.IosColors
 import com.marbledo.core.designsystem.IosRow
 import com.marbledo.core.designsystem.IosGroup
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.marbledo.core.designsystem.MarbleMotion
 import com.marbledo.core.designsystem.MarbleSpacing
 import com.marbledo.domain.model.NumeralMode
 import com.marbledo.domain.model.Task
@@ -88,7 +88,7 @@ internal fun DailyPlanCard(
     val aging = remember(tasks, nowMinute) { TaskAging.summary(tasks, now) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     val stateLabel = stringResource(if (expanded) R.string.dash_state_expanded else R.string.dash_state_collapsed)
-    IosGroup(modifier.animateContentSize(animationSpec = MarbleMotion.spatial())) {
+    IosGroup(modifier) {
         IosRow(
             title = stringResource(R.string.dash_plan_title),
             subtitle = stringResource(
@@ -103,7 +103,7 @@ internal fun DailyPlanCard(
             onClick = { expanded = !expanded },
             trailing = { IosExpandChevron(expanded) },
         )
-        if (expanded) {
+        AnimatedVisibility(visible = expanded, enter = IosMotion.unfold(), exit = IosMotion.fold()) { Column {
             IosSeparator()
             BudgetBlock(budget, numeralMode)
             if (picks.isNotEmpty()) {
@@ -123,7 +123,7 @@ internal fun DailyPlanCard(
             GapBlock(gap, fitting, numeralMode, onStart)
             IosSeparator()
             AgingBlock(aging, numeralMode, onEdit)
-        }
+        } }
     }
 }
 

@@ -41,7 +41,7 @@
     <string name="numerals_latin">English (123)</string>
     <string name="numerals_arabic">Arabic (١٢٣)</string>
     <string name="settings_home_widget">Home screen widget</string>
-    <string name="settings_home_widget_hint">Date, occasions and your next task, all in one place.</string>
+    <string name="settings_home_widget_hint">Date, occasions and your next task</string>
     <string name="settings_add_widget">Add the widget</string>
     <string name="settings_widget_pin_requested">Your phone will ask you to confirm adding the widget.</string>
     <string name="settings_widget_pin_unsupported">This phone will not add the widget on its own. Add it from the widget list.</string>
@@ -96,7 +96,6 @@
     <string name="channel_countdown">Countdown</string>
     <string name="channel_countdown_description">Countdown news</string>
     <string name="calendar_notification_title">Today at a glance</string>
-    <string name="calendar_notification_summary">%1$s · %2$s</string>
     <string name="calendar_notification_open">Open the calendar</string>
     <string name="channel_calendar">Occasions</string>
     <string name="channel_calendar_description">Official and personal days</string>
@@ -104,11 +103,9 @@
     <string name="channel_backup_description">How your automatic backup went</string>
     <string name="channel_daily">Day summary</string>
     <string name="channel_daily_description">A short summary of your day</string>
-    <string name="notification_task_reminder">A reminder you asked for.</string>
     <string name="notification_done">Done</string>
     <string name="notification_snooze">Later</string>
     <string name="notification_open_task">Open</string>
-    <string name="notification_tasks_section">Tasks</string>
     <string name="notification_when_today">Today</string>
     <string name="notification_when_yesterday">Yesterday</string>
     <string name="notification_when_days_ago">%1$s days ago</string>
@@ -124,7 +121,15 @@
     <string name="notification_new_task">New task</string>
     <string name="notification_today_chip">Today</string>
     <string name="notification_occasion_chip">Occasions</string>
-    <string name="notification_quiet_chip">Today</string>
+    <string name="notification_all_done">All done</string>
+    <string name="notification_free_day">Free day</string>
+    <string name="notification_no_task_that_day">Nothing is due that day</string>
+    <string name="notification_tick">Mark as done: %1$s</string>
+    <string name="notification_back_to_today">Back to today</string>
+    <plurals name="notification_open_tasks">
+        <item quantity="one">%1$s task</item>
+        <item quantity="other">%1$s tasks</item>
+    </plurals>
     <string name="notification_overdue_chip">%1$s overdue</string>
     <string name="notification_overdue_group_title">Overdue tasks</string>
     <string name="notification_overdue_group_summary">%1$s overdue</string>
@@ -221,8 +226,8 @@
     <string name="finance_mark_open">Mark as outstanding</string>
     <string name="finance_mark_settled">Mark as settled</string>
     <string name="finance_currency_irt">Toman</string>
-    <string name="finance_currency_usd">Dollar</string>
-    <string name="finance_currency_eur">Euro</string>
+    <string name="finance_currency_usd">Dollars</string>
+    <string name="finance_currency_eur">Euros</string>
     <string name="finance_settled_this_month_title">Settled this month</string>
     <string name="finance_overdue_amount_title">Past-due amount</string>
     <string name="finance_amount_hint_short">Grouped in threes while typing</string>
@@ -288,17 +293,6 @@
     <string name="settings_persistent_date_notification">Keep the calendar in notifications</string>
     <string name="settings_persistent_date_notification_hint">Today and your next task, always within reach.</string>
     <string name="settings_occasions_offline">No internet. Your saved list still works.</string>
-    <string name="persistent_date_notification_title">Today</string>
-    <string name="persistent_date_notification_title_holiday">Today is a public holiday</string>
-    <string name="persistent_date_notification_title_religious">A religious occasion today</string>
-    <string name="persistent_date_notification_title_occasion">An occasion today</string>
-    <string name="persistent_date_notification_title_tasks">You have tasks today</string>
-    <string name="persistent_date_notification_open_tasks">Tasks</string>
-    <string name="persistent_date_notification_subtext">Date, occasions and your next task</string>
-    <string name="persistent_date_notification_occasion_label">Occasions: %1$s</string>
-    <string name="persistent_date_notification_no_occasion">Nothing special today</string>
-    <string name="persistent_date_notification_more_events">%1$s · and %2$s more</string>
-    <string name="persistent_date_notification_next_task_label">Next task: %1$s</string>
     <string name="persistent_date_notification_no_task">No task with a time</string>
     <string name="channel_persistent_calendar">Always-on calendar</string>
     <string name="channel_persistent_calendar_description">Today and your next task, silently</string>
@@ -341,12 +335,17 @@
     <string name="settings_last_backup_none">No automatic backup yet.</string>
     <string name="dash_my_occasions">My occasions</string>
     <string name="dash_upcoming_occasions">Upcoming occasions</string>
+    <string name="dash_road_day">days</string>
+    <string name="dash_road_one_day">day</string>
     <string name="dash_days_today">today</string>
     <string name="dash_days_tomorrow">tomorrow</string>
     <string name="dash_days_left">in %1$d days</string>
     <string name="settings_occasion_reminder">Reminders for starred occasions</string>
     <string name="settings_occasion_reminder_hint">A few days before each starred occasion you get a short reminder.</string>
-    <string name="settings_occasion_reminder_value">%1$d days before</string>
+    <plurals name="settings_occasion_reminder_value">
+        <item quantity="one">%1$d day before</item>
+        <item quantity="other">%1$d days before</item>
+    </plurals>
     <string name="settings_occasion_favorites">%1$d starred occasions</string>
     <string name="settings_coverage_title">How complete the calendar is</string>
     <string name="settings_coverage_summary">%1$d occasions · %2$d of 12 months</string>
@@ -409,7 +408,7 @@
     <string name="dash_hero_today_label">Tasks for today</string>
     <string name="dash_hero_open_count">%1$d tasks left</string>
     <string name="dash_hero_all_done">All done</string>
-    <string name="dash_progress_done_total">%1$d of %2$d done</string>
+    <string name="dash_progress_done_total">All tasks · %1$d of %2$d done</string>
     <string name="dash_add_first_task">Add your first task</string>
     <string name="finance_sort_due">Due date</string>
     <string name="finance_sort_amount">Amount</string>

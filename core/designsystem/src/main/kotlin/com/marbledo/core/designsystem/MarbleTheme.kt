@@ -8,12 +8,11 @@ package com.marbledo.core.designsystem
 import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialExpressiveTheme
-import androidx.compose.material3.MotionScheme
-import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -274,14 +273,11 @@ fun MarbleTheme(
         LocalAppFontScale provides fontScale.coerceIn(0.8f, 1.5f),
         LocalNumeralMode provides numeralMode,
     ) {
-        // Material 3 Expressive (material3 1.5.0-beta01): the same colour and type identity, but
-        // every stock component now animates on the scheme's springs instead of fixed easing
-        // curves — chips, switches, FAB, sheets, the navigation-bar indicator, ripples and state
-        // layers all pick it up without touching their call sites. The standard scheme settles
-        // without an overshoot, which is how iOS moves its controls.
+        // Every stock component animates on the scheme's springs, so sheets and rails settle at the
+        // pace of an iOS control without touching their call sites.
         MaterialExpressiveTheme(
             colorScheme = scheme,
-            motionScheme = MotionScheme.standard(),
+            motionScheme = IosMotionScheme,
             typography = marbleTypography(languageTag),
             // One radius family: 26 dp on a grouped cell block, a sheet or an alert, and smaller
             // steps for what sits inside them. A single 52 dp row therefore reads as a capsule.
@@ -293,11 +289,13 @@ fun MarbleTheme(
                 extraLarge = RoundedCornerShape(IosMetrics.groupRadius),
             ),
         ) {
-            // Touch feedback is a flat grey flash over the whole row, not a spreading ripple. It has
-            // to be provided in here: MaterialTheme installs its own ripple on the way in.
+            // Touch feedback is a grey wash that fades out, never a spreading ripple, and a list that
+            // reaches its end gives way under the finger instead of stretching. Both have to be
+            // provided in here: MaterialTheme installs its own ripple on the way in.
             CompositionLocalProvider(
                 LocalIndication provides IosPressIndication,
-                LocalRippleConfiguration provides RippleConfiguration(color = IosColors.Gray),
+                LocalRippleConfiguration provides null,
+                LocalOverscrollFactory provides IosOverscrollFactory.takeUnless { reduceMotion },
                 content = content,
             )
         }

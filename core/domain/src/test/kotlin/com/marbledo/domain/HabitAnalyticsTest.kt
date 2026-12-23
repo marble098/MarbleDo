@@ -243,4 +243,33 @@ class HabitAnalyticsTest {
         val restored = json.decodeFromString<Habit>(json.encodeToString(Habit.serializer(), original))
         assertEquals(original, restored)
     }
+
+    @Test
+    fun `a day keeps the part of its target that was reached`() {
+        val water = habit.copy(dailyTarget = 8, tracking = HabitTracking.COUNT)
+        val days = HabitAnalytics.heatmap(
+            water,
+            listOf(HabitEntry(1, "2026-10-09", 8), HabitEntry(1, "2026-10-10", 2)),
+            today,
+            weeks = 2,
+        ).associateBy { it.date.toString() }
+        assertEquals(1f, days.getValue("2026-10-09").share)
+        assertEquals(0.25f, days.getValue("2026-10-10").share)
+        assertEquals(HabitDayState.PARTIAL, days.getValue("2026-10-10").state)
+        assertEquals(0f, days.getValue("2026-10-08").share)
+    }
+
+    @Test
+    fun `a day of several habits is as full as the part of them that was done`() {
+        val second = habit.copy(id = 2, name = "Walk")
+        val week = HabitAnalytics.weekOverview(
+            listOf(habit, second),
+            listOf(HabitEntry(1, "2026-10-10", 1), HabitEntry(1, "2026-10-09", 1), HabitEntry(2, "2026-10-09", 1)),
+            today,
+        ).associateBy { it.date.toString() }
+        assertEquals(0.5f, week.getValue("2026-10-10").share)
+        assertFalse(week.getValue("2026-10-10").state == HabitDayState.DONE)
+        assertEquals(1f, week.getValue("2026-10-09").share)
+        assertEquals(HabitDayState.DONE, week.getValue("2026-10-09").state)
+    }
 }

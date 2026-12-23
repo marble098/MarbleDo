@@ -22,9 +22,9 @@
     <string name="habit_empty_build">Nothing here yet. Start with one small step.</string>
     <string name="habit_empty_quit">Nothing to quit here yet.</string>
     <string name="habit_archived_hint">Archived habits stay here so you keep the history.</string>
-    <string name="habit_week_title">This week</string>
-    <string name="habit_week_done">%1$s of %2$s days</string>
-    <string name="habit_week_none">Nothing scheduled this week.</string>
+    <string name="habit_week_title">Last 7 days</string>
+    <string name="habit_week_done">%1$s of %2$s complete</string>
+    <string name="habit_week_none">Nothing was scheduled these days.</string>
     <string name="habit_look_title">Look and widget</string>
     <string name="habit_look_hint">Pick how progress looks and add the widget.</string>
     <string name="habit_order_hint">Habits you have not done come first.</string>
@@ -137,12 +137,8 @@
     <string name="habit_insight_stack">You tied this habit to “%1$s”. That moment is your cue.</string>
     <string name="habit_widget_empty">No habit yet</string>
     <string name="habit_widget_empty_body">Make a habit and tick it from here.</string>
-    <string name="habit_widget_progress">%1$s / %2$s today</string>
     <string name="habit_widget_all_done">Everything is done today</string>
     <string name="habit_widget_streak">%1$s day run</string>
-    <string name="habit_widget_slip">Slip today</string>
-    <string name="habit_widget_clean">Clean</string>
-    <string name="habit_widget_open">Open habits</string>
     <string name="channel_habits">Habit nudges</string>
     <string name="channel_habits_description">One quiet reminder per habit, at the time you chose</string>
     <string name="habit_notification_title">%1$s · time for your habit</string>
@@ -153,5 +149,8 @@
     <!-- Redesign: the score is one number, the status is one word, the overflow is one line. -->
     <string name="habit_widget_score">%1$s / %2$s</string>
     <string name="habit_widget_remaining">%1$s left today</string>
+    <string name="habit_widget_done">%1$s is done</string>
+    <string name="habit_widget_mark">Tick off %1$s</string>
+    <string name="habit_widget_slipped">%1$s slipped today</string>
     <string name="habit_widget_more">%1$s more</string>
 </resources>

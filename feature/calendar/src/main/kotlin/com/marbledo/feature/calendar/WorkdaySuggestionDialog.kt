@@ -1,5 +1,6 @@
 package com.marbledo.feature.calendar
 
+import androidx.compose.ui.res.pluralStringResource
 import com.marbledo.core.designsystem.IosTextButton
 import com.marbledo.core.designsystem.IosAlert
 import androidx.compose.foundation.layout.Arrangement
@@ -55,10 +56,17 @@ internal fun WorkdaySuggestionDialog(
                     val count = tasks.count { !it.isArchived && !it.isCompleted && it.dueAtEpochMillis?.let { millis ->
                         Instant.ofEpochMilli(millis).atZone(zone).toLocalDate() == suggested
                     } == true }
-                    Text(TextNormalizer.formatDigits(stringResource(R.string.calendar_workday_tasks, count), numeralMode))
+                    Text(
+                        if (count == 0) stringResource(R.string.calendar_workday_free)
+                        else TextNormalizer.formatDigits(pluralStringResource(R.plurals.calendar_workday_tasks, count, count), numeralMode),
+                    )
                 } else Text(stringResource(R.string.calendar_workday_missing))
-                Text(stringResource(if (thursdayClosed) R.string.calendar_workday_thursday else R.string.calendar_workday_friday))
-                Text(stringResource(R.string.calendar_workday_caveat), style = MaterialTheme.typography.bodySmall)
+                Text(
+                    stringResource(if (thursdayClosed) R.string.calendar_workday_thursday else R.string.calendar_workday_friday) +
+                        " " + stringResource(R.string.calendar_workday_caveat),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         },
         confirmButton = {

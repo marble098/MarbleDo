@@ -1,7 +1,7 @@
 package com.marble098.marbledo.ui
 
+import com.marbledo.core.designsystem.MarbleMotion
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +31,7 @@ fun auroraBrush(
     isRtl: Boolean = LocalLayoutDirection.current == LayoutDirection.Rtl,
 ): Brush {
     val colors = MaterialTheme.colorScheme
-    val top by animateColorAsState(colors.primaryContainer, tween(900), label = "heroWash")
+    val top by animateColorAsState(colors.primaryContainer, MarbleMotion.effects(), label = "heroWash")
     val startX = if (isRtl) 1200f else 0f
     val endX = if (isRtl) 0f else 1200f
     return Brush.linearGradient(

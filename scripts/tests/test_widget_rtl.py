@@ -1,9 +1,10 @@
 """Guards for the widget right-to-left contract.
 
-Glance lays its rows out in the *device* direction, but a Persian user who picked Persian
-inside the app has to get a right-to-left widget even on an English phone. These rules keep
-the four pieces of that contract in place: a locale-bound context, an explicit direction
-flag, a mirrored body alignment, and a row helper that reverses its children.
+Glance lays its rows out in the direction of the launcher, but a Persian user who picked Persian
+inside the app has to get a right-to-left widget even on an English phone, and must not get a
+left-to-right one on a Persian phone, where the launcher already turns every row around. These
+rules keep the pieces of that contract in place: a locale-bound context, a flag that compares the
+two directions, a mirrored body alignment, and a row helper that reverses its children.
 """
 import re
 import unittest
@@ -23,8 +24,9 @@ class WidgetRtlTests(unittest.TestCase):
             with self.subTest(widget=name):
                 source = path.read_text(encoding='utf-8')
                 self.assertIn('val isRtl = settings.languageTag == "fa"', source)
+                self.assertIn('isRtl != hostReadsRightToLeft(context)', source)
                 self.assertIn(
-                    'val bodyAlignment = if (isRtl) TextAlign.End else TextAlign.Start',
+                    'val bodyAlignment = if (mirrored) TextAlign.End else TextAlign.Start',
                     source,
                 )
                 self.assertIn('context.forLanguage(settings.languageTag)', source)
@@ -43,7 +45,7 @@ class WidgetRtlTests(unittest.TestCase):
             with self.subTest(widget=name):
                 source = path.read_text(encoding='utf-8')
                 self.assertIn(
-                    '(if (isRtl) items.asReversed() else items).forEach { item -> item() }',
+                    '(if (mirrored) items.asReversed() else items).forEach { item -> item() }',
                     source,
                 )
                 self.assertGreaterEqual(source.count('directionalRow('), 2)
@@ -81,15 +83,30 @@ class WidgetRedesignTests(unittest.TestCase):
     def test_the_planner_widget_has_one_filled_surface(self):
         source = WIDGETS['countdown'].read_text(encoding='utf-8')
         # Exactly one inner card: the countdown. The header is a date, the two meta lines are
-        # sentences. The radius moved from 22 dp to 18 dp so it sits concentrically inside the
-        # 26 dp plate at its 4 dp inset; what must not change is that there is only one card.
-        self.assertEqual(1, source.count('cornerRadius(18.dp)'), 'the widget grew a second card')
+        # sentences. What must not change is that there is only one card on the plate.
+        self.assertEqual(1, source.count('WidgetCorner.CARD'), 'the widget grew a second card')
+        self.assertEqual(2, source.count('.widgetPlate('), 'only the plate and the card are filled')
         self.assertNotIn('GlanceInfoCard(', source, 'the occasions/next-task cards came back')
         self.assertIn('R.string.widget_meta_occasions', source)
         self.assertIn('R.string.widget_meta_next', source)
         # The upper-case section headers were the loudest thing on the old card.
         self.assertNotIn('R.string.widget_occasions_label', source)
         self.assertNotIn('R.string.widget_next_task_label', source)
+
+    def test_no_widget_surface_relies_on_a_clip_older_phones_lack(self):
+        """`cornerRadius` does nothing before Android 12; `widgetPlate` draws a shape there instead."""
+        for name, path in WIDGETS.items():
+            with self.subTest(widget=name):
+                source = path.read_text(encoding='utf-8')
+                self.assertNotIn('.cornerRadius(', source)
+                self.assertNotIn('.background(', source)
+
+    def test_no_widget_cuts_a_row_in_half(self):
+        for name, path in WIDGETS.items():
+            with self.subTest(widget=name):
+                source = path.read_text(encoding='utf-8')
+                self.assertIn('override val sizeMode: SizeMode = SizeMode.Exact', source)
+                self.assertIn('LocalSize.current.height', source)
 
     def test_the_habit_widget_states_its_score_once(self):
         source = WIDGETS['habits'].read_text(encoding='utf-8')

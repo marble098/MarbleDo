@@ -1,5 +1,7 @@
 package com.marble098.marbledo
 
+import androidx.compose.ui.draw.clipToBounds
+import com.marbledo.core.designsystem.iosBottomFade
 import com.marbledo.core.designsystem.iosFill
 import com.marbledo.core.designsystem.IosTextButton
 import com.marbledo.core.designsystem.IosAlert
@@ -22,12 +24,6 @@ import java.io.InputStream
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -138,14 +134,17 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
+import com.marbledo.core.designsystem.IosMotion
+import com.marbledo.core.designsystem.IosPage
+import androidx.navigation3.scene.Scene
 
 private const val UI_PREFS = "marbledo_ui"
 private const val KEY_NOTIFICATION_PROMPT_SHOWN = "notification_prompt_shown"
 
-@Serializable private data object HomeDestination : NavKey
-@Serializable private data object HabitsDestination : NavKey
-@Serializable private data object CalendarDestination : NavKey
-@Serializable private data object SettingsDestination : NavKey
+@Serializable internal data object HomeDestination : NavKey
+@Serializable internal data object HabitsDestination : NavKey
+@Serializable internal data object CalendarDestination : NavKey
+@Serializable internal data object SettingsDestination : NavKey
 
 private data class Destination(
     val route: String,
@@ -157,7 +156,7 @@ private data class Destination(
 
 /** Deep-link aliases kept for shortcuts, the quick-settings tile and calendar notifications. */
 private fun destinationForRoute(route: String): String = when (route) {
-    "tasks", "countdown", "home" -> "home"
+    "tasks", "countdown", "home", "finance" -> "home"
     "habits" -> "habits"
     "calendar" -> "calendar"
     "settings" -> "settings"
@@ -174,6 +173,7 @@ fun MarbleDoApp(
     initialDestination: String?,
     initialTaskId: Long?,
     onIntentConsumed: () -> Unit,
+    initialAddDateIso: String? = null,
 ) {
     val context = LocalContext.current
     val noAutomaticBackupMessage = stringResource(R.string.settings_no_automatic_backup)
@@ -207,6 +207,7 @@ fun MarbleDoApp(
     // Hand-offs from the calendar to the dashboard: a day to add a task on, or a task to open.
     var pendingAddDateIso by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingEditTaskId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var pendingFinance by rememberSaveable { mutableStateOf(false) }
     // Hand-off from the calendar: an occasion the user wants as a task, prep step or countdown.
     var pendingOccasionPlan by remember { mutableStateOf<OccasionPlanRequest?>(null) }
     val coroutineScope = rememberCoroutineScope()
@@ -426,177 +427,189 @@ fun MarbleDoApp(
     AppTheme(settings) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             val enabledOccasionCategories = settings.enabledOccasionCategories()
-            // Material 3 Expressive motion: the screen transition rides the theme's springs
-            // instead of a hard-coded tween, so it matches every component's timing.
-            val motion = MaterialTheme.motionScheme
+            // Every page change is the push and the pop of iOS Settings. The tabs lie side by side in the
+            // order of the bar, so a page comes from the side its tab is on.
+            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+            fun tabOf(scene: Scene<NavKey>) = destinations.indexOfFirst { it.key.toString() == scene.entries.lastOrNull()?.contentKey }
             val content: @Composable (Modifier) -> Unit = { contentModifier ->
                 NavDisplay(
                     backStack = backStack,
                     onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
                     modifier = contentModifier,
                     transitionSpec = {
-                        if (settings.reduceMotion) EnterTransition.None togetherWith ExitTransition.None
-                        else (fadeIn(motion.defaultEffectsSpec()) + slideInHorizontally(animationSpec = motion.defaultSpatialSpec()) { if (settings.languageTag == "fa") -it / 14 else it / 14 }) togetherWith fadeOut(motion.fastEffectsSpec())
+                        if (settings.reduceMotion) IosMotion.none()
+                        else IosMotion.pageTransform(forward = tabOf(targetState) > tabOf(initialState), rtl = rtl, covers = true)
                     },
                     popTransitionSpec = {
-                        if (settings.reduceMotion) EnterTransition.None togetherWith ExitTransition.None
-                        else fadeIn(motion.fastEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())
+                        if (settings.reduceMotion) IosMotion.none()
+                        else IosMotion.pageTransform(forward = tabOf(targetState) > tabOf(initialState), rtl = rtl, covers = false)
                     },
+                    // The page follows the finger: it leaves towards the trailing edge, as a pop does.
                     predictivePopTransitionSpec = {
-                        if (settings.reduceMotion) EnterTransition.None togetherWith ExitTransition.None
-                        else fadeIn(motion.fastEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())
+                        if (settings.reduceMotion) IosMotion.none()
+                        else IosMotion.pageTransform(forward = false, rtl = rtl, tracked = true)
                     },
                     entryProvider = entryProvider {
                         entry<HomeDestination> {
-                            DashboardScreen(
-                                viewModel = taskViewModel,
-                                financeRepository = financeRepository,
-                                settings = settings,
-                                occasionCatalog = occasionState.catalog,
-                                enabledOccasionCategories = enabledOccasionCategories,
-                                onOpenFocus = { task -> focusTask = task },
-                                onOpenCalendar = { navigateTo(CalendarDestination) },
-                                onViewModeChange = { mode ->
-                                    coroutineScope.launch {
-                                        settingsRepository.update { current -> current.copy(dashboardViewMode = mode) }
-                                    }
-                                },
-                                onAddCategory = { name ->
-                                    val key = TextNormalizer.searchKey(name)
-                                    coroutineScope.launch {
-                                        settingsRepository.update { current ->
-                                            if (current.taskCategories.any { TextNormalizer.searchKey(it) == key }) current
-                                            else current.copy(taskCategories = current.taskCategories + name.trim())
+                            IosPage {
+                                DashboardScreen(
+                                    viewModel = taskViewModel,
+                                    financeRepository = financeRepository,
+                                    settings = settings,
+                                    occasionCatalog = occasionState.catalog,
+                                    enabledOccasionCategories = enabledOccasionCategories,
+                                    onOpenFocus = { task -> focusTask = task },
+                                    onOpenCalendar = { navigateTo(CalendarDestination) },
+                                    onViewModeChange = { mode ->
+                                        coroutineScope.launch {
+                                            settingsRepository.update { current -> current.copy(dashboardViewMode = mode) }
                                         }
-                                    }
-                                },
-                                initialShareText = initialShareText,
-                                initialOpenAdd = initialOpenAdd,
-                                onInitialIntentConsumed = onIntentConsumed,
-                                initialAddDateIso = pendingAddDateIso,
-                                onInitialAddDateConsumed = { pendingAddDateIso = null },
-                                pendingEditTaskId = pendingEditTaskId,
-                                onPendingEditTaskConsumed = { pendingEditTaskId = null },
-                                onCalendarDisplaySelected = updateCountdownCalendar,
-                                favoriteOccasionIds = occasionState.catalog.canonicalFavoriteIds(settings.favoriteOccasionIds),
-                                onToggleFavoriteOccasion = { occasionId ->
-                                    coroutineScope.launch {
-                                        settingsRepository.update { current ->
-                                            val ids = occasionState.catalog.canonicalFavoriteIds(current.favoriteOccasionIds)
-                                            current.copy(favoriteOccasionIds =
-                                                (if (occasionId in ids) ids - occasionId else ids + occasionId).toList())
+                                    },
+                                    onAddCategory = { name ->
+                                        val key = TextNormalizer.searchKey(name)
+                                        coroutineScope.launch {
+                                            settingsRepository.update { current ->
+                                                if (current.taskCategories.any { TextNormalizer.searchKey(it) == key }) current
+                                                else current.copy(taskCategories = current.taskCategories + name.trim())
+                                            }
                                         }
-                                    }
-                                },
-                                initialPlanRequest = pendingOccasionPlan,
-                                onInitialPlanConsumed = { pendingOccasionPlan = null },
-                            )
+                                    },
+                                    initialShareText = initialShareText,
+                                    initialOpenAdd = initialOpenAdd,
+                                    onInitialIntentConsumed = onIntentConsumed,
+                                    initialAddDateIso = pendingAddDateIso,
+                                    onInitialAddDateConsumed = { pendingAddDateIso = null },
+                                    pendingEditTaskId = pendingEditTaskId,
+                                    onPendingEditTaskConsumed = { pendingEditTaskId = null },
+                                    openFinance = pendingFinance,
+                                    onFinanceOpened = { pendingFinance = false },
+                                    onCalendarDisplaySelected = updateCountdownCalendar,
+                                    favoriteOccasionIds = occasionState.catalog.canonicalFavoriteIds(settings.favoriteOccasionIds),
+                                    onToggleFavoriteOccasion = { occasionId ->
+                                        coroutineScope.launch {
+                                            settingsRepository.update { current ->
+                                                val ids = occasionState.catalog.canonicalFavoriteIds(current.favoriteOccasionIds)
+                                                current.copy(favoriteOccasionIds =
+                                                    (if (occasionId in ids) ids - occasionId else ids + occasionId).toList())
+                                            }
+                                        }
+                                    },
+                                    initialPlanRequest = pendingOccasionPlan,
+                                    onInitialPlanConsumed = { pendingOccasionPlan = null },
+                                )
+                            }
                         }
                         entry<CalendarDestination> {
-                            CalendarScreen(
-                                tasks = taskState.allTasks,
-                                catalog = occasionState.catalog,
-                                occasionState = occasionState,
-                                enabledCategories = enabledOccasionCategories,
-                                enabledCultures = settings.enabledOccasionCultures(),
-                                onCreatePreparation = { tasks -> taskViewModel.addTasks(tasks); navigateTo(HomeDestination) },
-                                languageTag = settings.languageTag,
-                                weekStartsSaturday = settings.weekStartsSaturday,
-                                lunarOffsetDays = settings.lunarOffsetDays,
-                                pickerCalendar = settings.countdownCalendar,
-                                onPickerCalendarChange = updateCountdownCalendar,
-                                thursdayWeekendEnabled = settings.thursdayWeekendEnabled,
-                                exportInProgress = calendarExporter.busy,
-                                onExport = calendarExporter.export,
-                                onAddTask = { date ->
-                                    pendingAddDateIso = date.toString()
-                                    navigateTo(HomeDestination)
-                                },
-                                onOpenTask = { task ->
-                                    pendingEditTaskId = task.id
-                                    navigateTo(HomeDestination)
-                                },
-                                favoriteOccasionIds = occasionState.catalog.canonicalFavoriteIds(settings.favoriteOccasionIds),
-                                occasionReminderLeadDays = settings.occasionReminderLeadDays,
-                                onToggleFavorite = { occasionId ->
-                                    coroutineScope.launch {
-                                        settingsRepository.update { current ->
-                                            val ids = occasionState.catalog.canonicalFavoriteIds(current.favoriteOccasionIds)
-                                            current.copy(favoriteOccasionIds =
-                                                (if (occasionId in ids) ids - occasionId else ids + occasionId).toList())
+                            IosPage {
+                                CalendarScreen(
+                                    tasks = taskState.allTasks,
+                                    catalog = occasionState.catalog,
+                                    occasionState = occasionState,
+                                    enabledCategories = enabledOccasionCategories,
+                                    enabledCultures = settings.enabledOccasionCultures(),
+                                    onCreatePreparation = { tasks -> taskViewModel.addTasks(tasks); navigateTo(HomeDestination) },
+                                    languageTag = settings.languageTag,
+                                    weekStartsSaturday = settings.weekStartsSaturday,
+                                    lunarOffsetDays = settings.lunarOffsetDays,
+                                    pickerCalendar = settings.countdownCalendar,
+                                    onPickerCalendarChange = updateCountdownCalendar,
+                                    thursdayWeekendEnabled = settings.thursdayWeekendEnabled,
+                                    exportInProgress = calendarExporter.busy,
+                                    onExport = calendarExporter.export,
+                                    onAddTask = { date ->
+                                        pendingAddDateIso = date.toString()
+                                        navigateTo(HomeDestination)
+                                    },
+                                    onOpenTask = { task ->
+                                        pendingEditTaskId = task.id
+                                        navigateTo(HomeDestination)
+                                    },
+                                    favoriteOccasionIds = occasionState.catalog.canonicalFavoriteIds(settings.favoriteOccasionIds),
+                                    occasionReminderLeadDays = settings.occasionReminderLeadDays,
+                                    onToggleFavorite = { occasionId ->
+                                        coroutineScope.launch {
+                                            settingsRepository.update { current ->
+                                                val ids = occasionState.catalog.canonicalFavoriteIds(current.favoriteOccasionIds)
+                                                current.copy(favoriteOccasionIds =
+                                                    (if (occasionId in ids) ids - occasionId else ids + occasionId).toList())
+                                            }
                                         }
-                                    }
-                                },
-                                onPlanOccasion = { request ->
-                                    pendingOccasionPlan = request
-                                    navigateTo(HomeDestination)
-                                },
-                            )
+                                    },
+                                    onPlanOccasion = { request ->
+                                        pendingOccasionPlan = request
+                                        navigateTo(HomeDestination)
+                                    },
+                                )
+                            }
                         }
                         entry<HabitsDestination> {
-                            HabitsScreen(
-                                viewModel = habitsViewModel,
-                                settings = settings,
-                                onThemeChange = { theme ->
-                                    coroutineScope.launch {
-                                        settingsRepository.update { current -> current.copy(habitTheme = theme.id) }
-                                    }
-                                },
-                                onAddWidget = {
-                                    val message = when (requestHabitWidgetPin(context)) {
-                                        HabitWidgetPinResult.REQUESTED -> R.string.settings_widget_pin_requested
-                                        HabitWidgetPinResult.UNSUPPORTED -> R.string.settings_widget_pin_unsupported
-                                        HabitWidgetPinResult.FAILED -> R.string.settings_widget_pin_failed
-                                    }
-                                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-                                },
-                            )
+                            IosPage {
+                                HabitsScreen(
+                                    viewModel = habitsViewModel,
+                                    settings = settings,
+                                    onThemeChange = { theme ->
+                                        coroutineScope.launch {
+                                            settingsRepository.update { current -> current.copy(habitTheme = theme.id) }
+                                        }
+                                    },
+                                    onAddWidget = {
+                                        val message = when (requestHabitWidgetPin(context)) {
+                                            HabitWidgetPinResult.REQUESTED -> R.string.settings_widget_pin_requested
+                                            HabitWidgetPinResult.UNSUPPORTED -> R.string.settings_widget_pin_unsupported
+                                            HabitWidgetPinResult.FAILED -> R.string.settings_widget_pin_failed
+                                        }
+                                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                                    },
+                                )
+                            }
                         }
                         entry<SettingsDestination> {
-                            SettingsScreen(
-                                settings = settings,
-                                notificationsGranted = notificationsGranted,
-                                exactAlarmGranted = exactAlarmGranted,
-                                occasionState = occasionState,
-                                onUpdate = { updated -> coroutineScope.launch { settingsRepository.update { updated } } },
-                                onAddWidget = {
-                                    val message = when (requestCountdownWidgetPin(context)) {
-                                        CountdownWidgetPinResult.REQUESTED -> R.string.settings_widget_pin_requested
-                                        CountdownWidgetPinResult.UNSUPPORTED -> R.string.settings_widget_pin_unsupported
-                                        CountdownWidgetPinResult.FAILED -> R.string.settings_widget_pin_failed
-                                    }
-                                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-                                },
-                                onExport = { showExportPasswordDialog = true },
-                                onImport = { openBackup.launch(arrayOf("application/octet-stream", "application/json", "*/*")) },
-                                onRestoreAutomatic = {
-                                    coroutineScope.launch {
-                                        runCatching {
-                                            val latest = withContext(Dispatchers.IO) {
-                                                File(context.filesDir, LocalBackupWorker.BACKUP_DIRECTORY)
-                                                    .listFiles { file -> file.name.endsWith(".mdo") }
-                                                    ?.maxByOrNull(File::lastModified)
-                                                    ?.inputStream()?.use { it.readBounded(MAX_BACKUP_FILE_BYTES) }
-                                                    ?: error(noAutomaticBackupMessage)
-                                            }
-                                            withContext(Dispatchers.Default) { BackupCodec.decode(latest) }
-                                        }.onSuccess { envelope ->
-                                            restoreEnvelope = envelope
-                                            showRestoreChoice = true
-                                        }.onFailure {
-                                            Toast.makeText(context, noAutomaticBackupMessage, Toast.LENGTH_LONG).show()
+                            IosPage {
+                                SettingsScreen(
+                                    settings = settings,
+                                    notificationsGranted = notificationsGranted,
+                                    exactAlarmGranted = exactAlarmGranted,
+                                    occasionState = occasionState,
+                                    onUpdate = { updated -> coroutineScope.launch { settingsRepository.update { updated } } },
+                                    onAddWidget = {
+                                        val message = when (requestCountdownWidgetPin(context)) {
+                                            CountdownWidgetPinResult.REQUESTED -> R.string.settings_widget_pin_requested
+                                            CountdownWidgetPinResult.UNSUPPORTED -> R.string.settings_widget_pin_unsupported
+                                            CountdownWidgetPinResult.FAILED -> R.string.settings_widget_pin_failed
                                         }
-                                    }
-                                },
-                                onRequestNotifications = {
-                                    if (Build.VERSION.SDK_INT >= 33) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    else requestNotificationPermission(context)
-                                },
-                                onRequestExactAlarm = { requestExactAlarmSettings(context) },
-                                onCheckUpdates = { openReleasePage(context) },
-                                tasks = taskState.allTasks,
-                                dayExtras = dayExtras,
-                            )
+                                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                                    },
+                                    onExport = { showExportPasswordDialog = true },
+                                    onImport = { openBackup.launch(arrayOf("application/octet-stream", "application/json", "*/*")) },
+                                    onRestoreAutomatic = {
+                                        coroutineScope.launch {
+                                            runCatching {
+                                                val latest = withContext(Dispatchers.IO) {
+                                                    File(context.filesDir, LocalBackupWorker.BACKUP_DIRECTORY)
+                                                        .listFiles { file -> file.name.endsWith(".mdo") }
+                                                        ?.maxByOrNull(File::lastModified)
+                                                        ?.inputStream()?.use { it.readBounded(MAX_BACKUP_FILE_BYTES) }
+                                                        ?: error(noAutomaticBackupMessage)
+                                                }
+                                                withContext(Dispatchers.Default) { BackupCodec.decode(latest) }
+                                            }.onSuccess { envelope ->
+                                                restoreEnvelope = envelope
+                                                showRestoreChoice = true
+                                            }.onFailure {
+                                                Toast.makeText(context, noAutomaticBackupMessage, Toast.LENGTH_LONG).show()
+                                            }
+                                        }
+                                    },
+                                    onRequestNotifications = {
+                                        if (Build.VERSION.SDK_INT >= 33) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        else requestNotificationPermission(context)
+                                    },
+                                    onRequestExactAlarm = { requestExactAlarmSettings(context) },
+                                    onCheckUpdates = { openReleasePage(context) },
+                                    tasks = taskState.allTasks,
+                                    dayExtras = dayExtras,
+                                )
+                            }
                         }
                     },
                 )
@@ -688,7 +701,7 @@ fun MarbleDoApp(
                     }
                     Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
                         CompositionLocalProvider(LocalGlassNavInset provides contentInset) {
-                            content(Modifier.widthIn(max = 880.dp).fillMaxSize())
+                            content(Modifier.widthIn(max = 880.dp).fillMaxSize().clipToBounds())
                         }
                     }
                 }
@@ -707,7 +720,9 @@ fun MarbleDoApp(
                     val contentInset = if (showDock) MarbleGlass.clearanceGap else maxOf(navBarsBottom, imeBottom)
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                         CompositionLocalProvider(LocalGlassNavInset provides contentInset) {
-                            content(Modifier.widthIn(max = 880.dp).fillMaxSize())
+                            // Rows fade out above the dock instead of being cut by it.
+                            val fade = if (showDock) Modifier.iosBottomFade() else Modifier
+                            content(Modifier.widthIn(max = 880.dp).fillMaxSize().clipToBounds().then(fade))
                         }
                     }
                     if (showDock) {
@@ -738,6 +753,8 @@ fun MarbleDoApp(
                 task = task,
                 themeId = task.countdownTheme.takeIf { com.marbledo.domain.model.CountdownTheme.isKnown(it) } ?: settings.countdownTheme,
                 calendarDisplay = settings.countdownCalendar,
+                lunarOffsetDays = settings.lunarOffsetDays,
+                lunarAnchors = occasionState.catalog.lunarAnchors,
                 onDismiss = { focusTask = null },
             )
         }
@@ -887,6 +904,18 @@ fun MarbleDoApp(
         initialDestination?.let { route ->
             val target = destinations.firstOrNull { it.route == destinationForRoute(route) }
             if (target != null) navigateTo(target.key)
+            pendingFinance = route == "finance"
+            // Without this the same row of the notification opened its page only once: the second tap
+            // brought the same route, which is no change to an effect that is still holding it.
+            onIntentConsumed()
+        }
+    }
+
+    LaunchedEffect(initialAddDateIso) {
+        initialAddDateIso?.let { date ->
+            pendingAddDateIso = date
+            navigateTo(HomeDestination)
+            onIntentConsumed()
         }
     }
 
@@ -897,7 +926,8 @@ fun MarbleDoApp(
     LaunchedEffect(initialTaskId, taskState.allTasks) {
         initialTaskId?.let { id ->
             taskState.allTasks.firstOrNull { it.id == id }?.let { task ->
-                focusTask = task
+                // A countdown opens as one; every other task opens where it can be changed.
+                if (task.countdownEnabled) focusTask = task else pendingEditTaskId = task.id
                 navigateTo(HomeDestination)
                 onIntentConsumed()
             }
@@ -907,7 +937,7 @@ fun MarbleDoApp(
 
 /** The app's direction, palette and type around [content], shared by the pages and every dialog. */
 @Composable
-private fun AppTheme(settings: AppSettings, content: @Composable () -> Unit) {
+internal fun AppTheme(settings: AppSettings, content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalLayoutDirection provides if (settings.languageTag == "fa") LayoutDirection.Rtl else LayoutDirection.Ltr,
     ) {

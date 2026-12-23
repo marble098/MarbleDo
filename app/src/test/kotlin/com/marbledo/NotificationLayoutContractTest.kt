@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Test
  * action that cannot run aborts the whole apply. The row is then dropped, and because the status-bar
  * icon belongs to the same notification, the icon disappears too.
  *
- * The builder therefore only touches an id when the look's flag allows it (`if (look.badge) { … }`)
- * or when the card is expanded (everything after `if (!expanded) return@apply`). This test parses
+ * The builder therefore only touches an id when the look's flag allows it (`if (look.badge) { … }`).
+ * This test parses
  * the builder source — so a newly added `R.id` is covered without anyone remembering to update a
  * list here — works out which guards are open at each reference, and asserts that every layout a
  * look can be rendered from declares all the ids reachable for it. The remaining tests check the
@@ -23,25 +23,21 @@ import org.junit.jupiter.api.Test
 class NotificationLayoutContractTest {
 
     /** The anatomy table; `NotificationLook.kt` carries the same flags and the test checks that. */
-    private val looks: Map<String, Map<String, Boolean>> = mapOf(
-        "classic" to mapOf("badge" to true, "chipPill" to true, "band" to false, "headerDivider" to false),
-        "minimal" to mapOf("badge" to false, "chipPill" to false, "band" to false, "headerDivider" to false),
-        "editorial" to mapOf("badge" to false, "chipPill" to false, "band" to false, "headerDivider" to true),
-        "banner" to mapOf("badge" to false, "chipPill" to false, "band" to true, "headerDivider" to false),
+    private val looks: Map<String, Set<String>> = mapOf(
+        "classic" to setOf("badge", "chipPill"),
+        "minimal" to emptySet(),
+        "editorial" to setOf("numeral", "headerDivider"),
+        "banner" to setOf("band"),
     )
 
     @Test
     fun `the look table matches NotificationLook`() {
         val source = lookSource()
         for ((key, flags) in looks) {
-            val line = Regex("""${key.uppercase()}\("$key",([^\n]*)\),""").find(source)
+            val line = Regex("""${key.uppercase()}\("$key"([^\n]*)\),""").find(source)
             assertTrue(line != null, "NotificationLook.${key.uppercase()} is missing")
-            for ((flag, value) in flags) {
-                assertTrue(
-                    line!!.groupValues[1].contains("$flag = $value"),
-                    "NotificationLook.${key.uppercase()}: expected $flag = $value",
-                )
-            }
+            val declared = Regex("""(\w+) = true""").findAll(line!!.groupValues[1]).map { it.groupValues[1] }.toSet()
+            assertEquals(flags, declared, "NotificationLook.${key.uppercase()}")
         }
     }
 
@@ -49,19 +45,15 @@ class NotificationLayoutContractTest {
     fun `every view id the builder targets exists in every layout it can render`() {
         val references = referencesByGuard(builderSource())
         assertTrue(references.isNotEmpty(), "no R.id references found in CalendarNotificationViews")
-
         for ((look, flags) in looks) {
-            for (expanded in listOf(false, true)) {
-                val required = requiredIds(references, flags, expanded)
-                for (file in layouts(look, expanded)) {
-                    val missing = required - declaredIds(file)
-                    assertTrue(
-                        missing.isEmpty(),
-                        "$look/${layoutKind(expanded)}: ${file.name} is missing $missing, " +
-                            "which CalendarNotificationViews sets — RemoteViews throws when " +
-                            "SystemUI applies it and the notification disappears",
-                    )
-                }
+            val required = requiredIds(references, flags)
+            for (file in layouts(look)) {
+                val missing = required - declaredIds(file)
+                assertTrue(
+                    missing.isEmpty(),
+                    "$look: ${file.name} is missing $missing, which CalendarNotificationViews sets — RemoteViews " +
+                        "throws when SystemUI applies it and the notification disappears",
+                )
             }
         }
     }
@@ -69,43 +61,31 @@ class NotificationLayoutContractTest {
     @Test
     fun `the branch analysis covers every id the builder references`() {
         val references = referencesByGuard(builderSource())
-
-        // With every look walked in both sizes, no reference may be dropped on the floor.
-        val everyBranch = looks.values.flatMap { flags ->
-            requiredIds(references, flags, false) + requiredIds(references, flags, true)
-        }.toSet()
+        val everyBranch = looks.values.flatMap { flags -> requiredIds(references, flags) }.toSet()
         assertEquals(references.keys, everyBranch, "the branch analysis lost track of some R.id references")
 
-        val guards = references.values.flatMap { sites -> sites.flatMap { it.guards } }.toSet()
-        val known = looks.values.first().keys
-        assertTrue(guards.all { it in known }, "unknown look guard(s) in CalendarNotificationViews: ${guards - known}")
-        assertTrue(guards.containsAll(known), "not every look flag guards a reference; saw $guards")
-        assertTrue(references.values.any { sites -> sites.any { it.expandedOnly } }, "no expanded-only reference was found")
-        assertTrue(references.values.any { sites -> sites.any { it.guards.isEmpty() && !it.expandedOnly } }, "no unconditional reference was found")
+        val guards = references.values.flatten().flatten().toSet()
+        assertEquals(looks.values.flatten().toSet(), guards, "the guards of the builder are not the flags of the looks")
+        assertTrue(references.values.any { sites -> sites.any { it.isEmpty() } }, "no unconditional reference was found")
     }
 
-    private data class Site(val guards: Set<String>, val expandedOnly: Boolean)
-
     /** Every `R.id` in the builder paired with the guards open at each of its reference sites. */
-    private fun referencesByGuard(source: String): Map<String, List<Site>> {
-        val references = LinkedHashMap<String, MutableList<Site>>()
+    private fun referencesByGuard(source: String): Map<String, List<Set<String>>> {
+        val references = LinkedHashMap<String, MutableList<Set<String>>>()
         var depth = 0
-        var expandedOnly = false
         val openGuards = LinkedHashMap<Int, String>()
 
         for (rawLine in BLOCK_COMMENT.replace(source, "").lineSequence()) {
             val code = rawLine.substringBefore("//")
             ID.findAll(code).forEach { match ->
-                references.getOrPut(match.groupValues[1]) { mutableListOf() }.add(Site(openGuards.values.toSet(), expandedOnly))
+                references.getOrPut(match.groupValues[1]) { mutableListOf() }.add(openGuards.values.toSet())
             }
             val guard = LOOK_GUARD.find(code)
-            when {
-                guard != null -> {
-                    depth++
-                    openGuards[depth] = guard.groupValues[1]
-                }
-                code.contains(EXPANDED_SPLIT) -> expandedOnly = true
-                else -> STRING.replace(code, "").forEach { char ->
+            if (guard != null) {
+                depth++
+                openGuards[depth] = guard.groupValues[1]
+            } else {
+                STRING.replace(code, "").forEach { char ->
                     when (char) {
                         '{' -> depth++
                         '}' -> {
@@ -120,12 +100,8 @@ class NotificationLayoutContractTest {
     }
 
     /** An id is required when at least one of its reference sites is reachable for the look. */
-    private fun requiredIds(references: Map<String, List<Site>>, flags: Map<String, Boolean>, expanded: Boolean): Set<String> =
-        references.filter { (_, sites) ->
-            sites.any { site ->
-                (!site.expandedOnly || expanded) && site.guards.all { guard -> flags[guard] == true }
-            }
-        }.keys
+    private fun requiredIds(references: Map<String, List<Set<String>>>, flags: Set<String>): Set<String> =
+        references.filter { (_, sites) -> sites.any(flags::containsAll) }.keys
 
     /**
      * RemoteViews may only inflate the widget classes the documented allowlist names. A plain
@@ -138,7 +114,7 @@ class NotificationLayoutContractTest {
         val layouts = layoutDirectory().listFiles { file -> file.name.startsWith("notification_") && file.extension == "xml" }
             .orEmpty()
             .sortedBy { it.name }
-        assertTrue(layouts.size >= 16, "expected the notification layouts, found ${layouts.size}")
+        assertEquals(8, layouts.size, "expected two layouts for each look")
 
         val unsupported = LinkedHashMap<String, MutableSet<String>>()
         for (file in layouts) {
@@ -157,16 +133,14 @@ class NotificationLayoutContractTest {
     @Test
     fun `every layout paints the card plate behind its content`() {
         for (look in looks.keys) {
-            for (expanded in listOf(false, true)) {
-                for (file in layouts(look, expanded)) {
-                    val source = file.readText(Charsets.UTF_8)
-                    val plateIndex = source.indexOf("@+id/notification_card_plate")
-                    assertTrue(plateIndex > 0, "${file.name}: no card plate")
-                    val owner = source.substring(0, plateIndex).substringAfterLast('<').substringBefore('\n').trim()
-                    assertEquals("ImageView", owner, "${file.name}: the plate must stay an ImageView")
-                    val elements = ELEMENT.findAll(source).map { it.groupValues[1] }.toList()
-                    assertEquals("ImageView", elements.getOrNull(1), "${file.name}: the plate is not first")
-                }
+            for (file in layouts(look)) {
+                val source = file.readText(Charsets.UTF_8)
+                val plateIndex = source.indexOf("@+id/notification_card_plate")
+                assertTrue(plateIndex > 0, "${file.name}: no card plate")
+                val owner = source.substring(0, plateIndex).substringAfterLast('<').substringBefore('\n').trim()
+                assertEquals("ImageView", owner, "${file.name}: the plate must stay an ImageView")
+                val elements = ELEMENT.findAll(source).map { it.groupValues[1] }.toList()
+                assertEquals("ImageView", elements.getOrNull(1), "${file.name}: the plate is not first")
             }
         }
     }
@@ -178,14 +152,12 @@ class NotificationLayoutContractTest {
      */
     @Test
     fun `the banner caps are never scaled`() {
-        for (expanded in listOf(false, true)) {
-            for (file in layouts("banner", expanded)) {
-                val source = file.readText(Charsets.UTF_8)
-                for (cap in listOf("notification_band_start", "notification_band_end")) {
-                    val element = source.substringAfter("@+id/$cap").substringBefore("/>")
-                    assertTrue(element.contains("android:scaleType=\"matrix\""), "${file.name}: $cap must use scaleType=matrix")
-                    assertTrue(element.contains("android:layout_width=\"20dp\""), "${file.name}: $cap must be 20dp wide")
-                }
+        for (file in layouts("banner")) {
+            val source = file.readText(Charsets.UTF_8)
+            for (cap in listOf("notification_band_start", "notification_band_end")) {
+                val element = source.substringAfter("@+id/$cap").substringBefore("/>")
+                assertTrue(element.contains("android:scaleType=\"matrix\""), "${file.name}: $cap must use scaleType=matrix")
+                assertTrue(element.contains("android:layout_width=\"20dp\""), "${file.name}: $cap must be 20dp wide")
             }
         }
         assertTrue(artworkSource().contains("const val BAND_CAP_DP = 20f"), "the cap bitmap width must match the layout")
@@ -193,17 +165,12 @@ class NotificationLayoutContractTest {
 
     private fun layoutDirectory(): File = resolve("src/main/res/layout", "../app/src/main/res/layout")
 
-    private fun layouts(look: String, expanded: Boolean): List<File> {
-        val kind = layoutKind(expanded)
-        return listOf("ltr", "rtl").map { direction ->
-            resolve(
-                "src/main/res/layout/notification_${look}_${kind}_$direction.xml",
-                "../app/src/main/res/layout/notification_${look}_${kind}_$direction.xml",
-            )
-        }
+    private fun layouts(look: String): List<File> = listOf("ltr", "rtl").map { direction ->
+        resolve(
+            "src/main/res/layout/notification_${look}_$direction.xml",
+            "../app/src/main/res/layout/notification_${look}_$direction.xml",
+        )
     }
-
-    private fun layoutKind(expanded: Boolean) = if (expanded) "expanded" else "compact"
 
     private fun declaredIds(file: File): Set<String> {
         assertTrue(file.exists(), "notification layout not found: ${file.path}")
@@ -221,8 +188,8 @@ class NotificationLayoutContractTest {
     ).readText(Charsets.UTF_8)
 
     private fun artworkSource(): String = resolve(
-        "src/main/kotlin/com/marbledo/app/notifications/NotificationArtwork.kt",
-        "../app/src/main/kotlin/com/marbledo/app/notifications/NotificationArtwork.kt",
+        "src/main/kotlin/com/marbledo/app/notifications/NotificationCardArtwork.kt",
+        "../app/src/main/kotlin/com/marbledo/app/notifications/NotificationCardArtwork.kt",
     ).readText(Charsets.UTF_8)
 
     private fun resolve(vararg candidates: String): File = candidates
@@ -244,7 +211,5 @@ class NotificationLayoutContractTest {
         val STRING = Regex("\"(?:[^\"\\\\]|\\\\.)*\"")
         /** `if (look.badge) {` and friends: the only way the builder branches on a look. */
         val LOOK_GUARD = Regex("""if \(look\.([A-Za-z]+)\) \{""")
-        /** Everything after this line runs only for the expanded card. */
-        const val EXPANDED_SPLIT = "if (!expanded) return@apply"
     }
 }

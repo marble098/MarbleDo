@@ -1,5 +1,7 @@
 package com.marbledo.feature.calendar
 
+import androidx.compose.foundation.layout.PaddingValues
+import com.marbledo.core.designsystem.iosBleed
 import com.marbledo.core.designsystem.IosSectionHeader
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
@@ -71,8 +73,9 @@ fun OccasionBloomStrip(
             }
         }
         LazyRow(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.iosBleed(),
             horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
+            contentPadding = PaddingValues(horizontal = MarbleSpacing.lg),
         ) {
             items(monthOccasions.take(24), key = { "${it.first}-${it.second.id}" }) { (day, occasion) ->
                 BloomPetal(
@@ -108,6 +111,8 @@ fun OccasionBloomStrip(
     }
 }
 
+private val HOLIDAY_DISC = Color(0xFFD70015)
+
 /**
  * One occasion pill: the day numeral in a category disc and the title. The title is allowed two
  * lines inside a wider pill, so ordinary occasion names no longer end in "…".
@@ -134,7 +139,9 @@ private fun BloomPetal(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
     ) {
-        val disc = if (isHoliday) colors.error else accent
+        // The night error is a pale red that needs dark ink; a holiday is a red disc with white on it
+        // in both themes.
+        val disc = if (isHoliday) HOLIDAY_DISC else accent
         Box(
             Modifier
                 .size(30.dp)

@@ -1,6 +1,6 @@
 <resources>
     <string name="horizon_title">Task timeline</string>
-    <string name="horizon_hint">%1$d scheduled tasks · swipe to explore</string>
+    <string name="horizon_hint">%1$d scheduled tasks. Swipe to see the rest.</string>
     <string name="horizon_include_overdue">Include overdue</string>
     <string name="horizon_reverse">Latest first</string>
     <string name="horizon_nearest">Nearest</string>
@@ -23,7 +23,7 @@
     <string name="near_global">Global</string>
     <string name="near_important">Important only</string>
     <string name="near_empty">No matching occasions in this window. Check calendar sources or filters.</string>
-    <string name="near_lunar_note">Lunar date · subject to official confirmation</string>
+    <string name="near_lunar_note">Lunar dates wait for official confirmation.</string>
     <string name="near_less">Show less</string>
     <string name="near_more">Show all %1$d</string>
     <string name="near_calendar">Open calendar</string>
