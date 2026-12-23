@@ -8,9 +8,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalSize
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
@@ -19,10 +23,9 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
-import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -44,7 +47,9 @@ import com.marbledo.core.data.db.MarbleDatabase
 import com.marbledo.core.data.repository.RoomHabitRepository
 import com.marbledo.core.data.settings.SettingsRepository
 import com.marbledo.core.designsystem.MarblePalettes
+import com.marbledo.core.designsystem.WidgetCorner
 import com.marbledo.core.designsystem.hostReadsRightToLeft
+import com.marbledo.core.designsystem.widgetPlate
 import com.marbledo.domain.model.AppSettings
 import com.marbledo.domain.model.AppThemeMode
 import com.marbledo.domain.model.Habit
@@ -60,8 +65,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
-/** How many habits fit on the widget before it offers the app instead of more rows. */
-private const val MAX_WIDGET_ROWS = 4
+/** What is above the rows, with the margins of the plate; a Persian line is about a sixth taller. */
+private val HEADER_HEIGHT = 124.dp
+
+/** A row with the gap under it. */
+private val ROW_HEIGHT = 57.dp
+
+/** The line that counts the habits that did not fit. */
+private val MORE_HEIGHT = 20.dp
+
+private fun valueToday(habit: Habit, entries: Map<Long, List<HabitEntry>>, today: LocalDate): Int =
+    HabitAnalytics.valueOn(HabitAnalytics.entriesByDate(entries[habit.id].orEmpty()), today)
 
 private val HABIT_ID_KEY = ActionParameters.Key<Long>("habitId")
 
@@ -77,6 +91,8 @@ private val HABIT_ID_KEY = ActionParameters.Key<Long>("habitId")
  * cabinet can never disagree.
  */
 class MarbleHabitWidget : GlanceAppWidget() {
+    /** The real size: it decides how many rows are shown, so none is ever cut in half. */
+    override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         // Widget updates arrive from launcher broadcasts and background jobs, so every data source
@@ -84,19 +100,29 @@ class MarbleHabitWidget : GlanceAppWidget() {
         val settings = runCatching {
             withContext(Dispatchers.IO) { SettingsRepository(context).settings.first() }
         }.getOrDefault(AppSettings())
-        val widgetContext = context.forLanguage(settings.languageTag)
         val snapshot = runCatching {
             withContext(Dispatchers.IO) {
                 val database = MarbleDatabase.create(context)
                 RoomHabitRepository(database.habitDao()).snapshot()
             }
         }.getOrDefault(HabitsSnapshot())
+        val launchComponent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.component
+        val openApp = launchComponent?.let { component -> actionStartActivity(component) }
+        provideContent {
+            GlanceTheme { HabitWidget(context, settings, snapshot, openApp?.let { GlanceModifier.clickable(it) } ?: GlanceModifier) }
+        }
+    }
+
+    /** [press] opens the app; it goes on the outer plate, so everything but the ticks is one target. */
+    @androidx.compose.runtime.Composable
+    internal fun HabitWidget(context: Context, settings: AppSettings, snapshot: HabitsSnapshot, press: GlanceModifier = GlanceModifier) {
+        val widgetContext = context.forLanguage(settings.languageTag)
         val today = LocalDate.now()
         val active = snapshot.habits.filter { !it.isArchived }
         val todays = active.filter { it.schedule.isScheduled(today) }
         val byHabit = snapshot.entries.groupBy { it.habitId }
         val done = todays.count { habit ->
-            HabitAnalytics.isDone(habit, HabitAnalytics.valueOn(HabitAnalytics.entriesByDate(byHabit[habit.id].orEmpty()), today))
+            HabitAnalytics.isDone(habit, valueToday(habit, byHabit, today))
         }
         val bestStreak = active.maxOfOrNull { habit ->
             HabitAnalytics.stats(habit, byHabit[habit.id].orEmpty(), today).currentStreak
@@ -111,7 +137,12 @@ class MarbleHabitWidget : GlanceAppWidget() {
         val isRtl = settings.languageTag == "fa"
         val mirrored = isRtl != hostReadsRightToLeft(context)
         val bodyAlignment = if (mirrored) TextAlign.End else TextAlign.Start
-        val rows = todays.take(MAX_WIDGET_ROWS)
+        // The open ones first: a finished habit has nothing left to tick. The order of the list is kept
+        // otherwise, and rows that do not fit are counted under the last one.
+        val room = LocalSize.current.height - HEADER_HEIGHT
+        val all = todays.size <= (room / ROW_HEIGHT).toInt()
+        val fits = if (all) todays.size else ((room - MORE_HEIGHT) / ROW_HEIGHT).toInt().coerceAtLeast(1)
+        val rows = todays.sortedBy { habit -> HabitAnalytics.isDone(habit, valueToday(habit, byHabit, today)) }.take(fits)
         val hidden = (todays.size - rows.size).coerceAtLeast(0)
         val score = widgetContext.getString(
             R.string.habit_widget_score,
@@ -120,122 +151,115 @@ class MarbleHabitWidget : GlanceAppWidget() {
         )
         val status = statusLine(widgetContext, done, todays.size, numeral)
 
-        val launchComponent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.component
-        val openApp = launchComponent?.let { component -> actionStartActivity(component) }
         // Same card geometry as the countdown widget: a 4 dp inset so the plate is not pressed
         // against the launcher's own corner, then a concentric 26 dp radius and even padding, so
         // the text stops colliding with the curve.
-        val base = GlanceModifier
+        val root = GlanceModifier
             .fillMaxSize()
             .padding(4.dp)
-            .background(ColorProvider(palette.backgroundTop))
-            .cornerRadius(26.dp)
+            .widgetPlate(palette.backgroundTop, WidgetCorner.PLATE)
             .padding(16.dp)
-        val root = if (openApp != null) base.clickable(openApp) else base
-
-        provideContent {
-            GlanceTheme {
-                Column(modifier = root) {
-                    // The scoreboard: one number, one status word, one streak.
-                    directionalRow(
-                        mirrored = mirrored,
+            .then(press)
+        Column(modifier = root) {
+            // The scoreboard: one number, one status word, one streak.
+            directionalRow(
+                mirrored = mirrored,
+                modifier = GlanceModifier.fillMaxWidth(),
+                items = listOf(
+                    {
+                        Column(modifier = GlanceModifier.defaultWeight()) {
+                            Text(
+                                text = widgetContext.getString(R.string.habit_widget_name),
+                                modifier = GlanceModifier.fillMaxWidth(),
+                                style = TextStyle(color = ColorProvider(palette.accent), fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = bodyAlignment),
+                                maxLines = 1,
+                            )
+                            // With no habit there is nothing to score; the card below says what to do.
+                            if (todays.isNotEmpty()) {
+                                Spacer(GlanceModifier.height(1.dp))
+                                Text(
+                                    text = score,
+                                    modifier = GlanceModifier.fillMaxWidth(),
+                                    style = TextStyle(color = ColorProvider(palette.onCard), fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = bodyAlignment),
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    text = status,
+                                    modifier = GlanceModifier.fillMaxWidth(),
+                                    style = TextStyle(color = ColorProvider(palette.muted), fontSize = 12.sp, textAlign = bodyAlignment),
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    },
+                    {
+                        if (bestStreak > 0) {
+                            Box(
+                                modifier = GlanceModifier
+                                    .widgetPlate(palette.accentSoft, WidgetCorner.PILL)
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = widgetContext.getString(
+                                        R.string.habit_widget_streak,
+                                        TextNormalizer.formatDigits(bestStreak.toString(), numeral),
+                                    ),
+                                    style = TextStyle(color = ColorProvider(palette.accent), fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    },
+                ),
+            )
+            Spacer(GlanceModifier.height(9.dp))
+            if (rows.isEmpty()) {
+                Column(
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .widgetPlate(palette.card, WidgetCorner.CARD)
+                        .padding(12.dp),
+                ) {
+                    Text(
+                        text = widgetContext.getString(R.string.habit_widget_empty),
                         modifier = GlanceModifier.fillMaxWidth(),
-                        items = listOf(
-                            {
-                                Column(modifier = GlanceModifier.defaultWeight()) {
-                                    Text(
-                                        text = widgetContext.getString(R.string.habit_widget_name),
-                                        modifier = GlanceModifier.fillMaxWidth(),
-                                        style = TextStyle(color = ColorProvider(palette.accent), fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = bodyAlignment),
-                                        maxLines = 1,
-                                    )
-                                    Spacer(GlanceModifier.height(1.dp))
-                                    Text(
-                                        text = score,
-                                        modifier = GlanceModifier.fillMaxWidth(),
-                                        style = TextStyle(color = ColorProvider(palette.onCard), fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = bodyAlignment),
-                                        maxLines = 1,
-                                    )
-                                    Text(
-                                        text = status,
-                                        modifier = GlanceModifier.fillMaxWidth(),
-                                        style = TextStyle(color = ColorProvider(palette.muted), fontSize = 12.sp, textAlign = bodyAlignment),
-                                        maxLines = 1,
-                                    )
-                                }
-                            },
-                            {
-                                if (bestStreak > 0) {
-                                    Box(
-                                        modifier = GlanceModifier
-                                            .background(ColorProvider(palette.accentSoft))
-                                            .cornerRadius(12.dp)
-                                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            text = widgetContext.getString(
-                                                R.string.habit_widget_streak,
-                                                TextNormalizer.formatDigits(bestStreak.toString(), numeral),
-                                            ),
-                                            style = TextStyle(color = ColorProvider(palette.accent), fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
-                                            maxLines = 1,
-                                        )
-                                    }
-                                }
-                            },
-                        ),
+                        style = TextStyle(color = ColorProvider(palette.onCard), fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = bodyAlignment),
+                        maxLines = 1,
                     )
-                    Spacer(GlanceModifier.height(9.dp))
-                    if (rows.isEmpty()) {
-                        Column(
-                            modifier = GlanceModifier
-                                .fillMaxWidth()
-                                .background(ColorProvider(palette.card))
-                                .cornerRadius(18.dp)
-                                .padding(12.dp),
-                        ) {
-                            Text(
-                                text = widgetContext.getString(R.string.habit_widget_empty),
-                                modifier = GlanceModifier.fillMaxWidth(),
-                                style = TextStyle(color = ColorProvider(palette.onCard), fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = bodyAlignment),
-                                maxLines = 1,
-                            )
-                            Spacer(GlanceModifier.height(3.dp))
-                            Text(
-                                text = widgetContext.getString(R.string.habit_widget_empty_body),
-                                modifier = GlanceModifier.fillMaxWidth(),
-                                style = TextStyle(color = ColorProvider(palette.muted), fontSize = 13.sp, textAlign = bodyAlignment),
-                                maxLines = 2,
-                            )
-                        }
-                    } else {
-                        rows.forEach { habit ->
-                            WidgetHabitRow(
-                                context = widgetContext,
-                                habit = habit,
-                                entries = byHabit[habit.id].orEmpty(),
-                                today = today,
-                                palette = palette,
-                                numeral = numeral,
-                                mirrored = mirrored,
-                                align = bodyAlignment,
-                            )
-                            Spacer(GlanceModifier.height(5.dp))
-                        }
-                        if (hidden > 0) {
-                            // One quiet line for the overflow, not a second numerator.
-                            Text(
-                                text = widgetContext.getString(
-                                    R.string.habit_widget_more,
-                                    TextNormalizer.formatDigits(hidden.toString(), numeral),
-                                ),
-                                modifier = GlanceModifier.fillMaxWidth(),
-                                style = TextStyle(color = ColorProvider(palette.muted), fontSize = 12.sp, textAlign = bodyAlignment),
-                                maxLines = 1,
-                            )
-                        }
-                    }
+                    Spacer(GlanceModifier.height(3.dp))
+                    Text(
+                        text = widgetContext.getString(R.string.habit_widget_empty_body),
+                        modifier = GlanceModifier.fillMaxWidth(),
+                        style = TextStyle(color = ColorProvider(palette.muted), fontSize = 13.sp, textAlign = bodyAlignment),
+                        maxLines = 2,
+                    )
+                }
+            } else {
+                rows.forEach { habit ->
+                    WidgetHabitRow(
+                        context = widgetContext,
+                        habit = habit,
+                        entries = byHabit[habit.id].orEmpty(),
+                        today = today,
+                        palette = palette,
+                        numeral = numeral,
+                        mirrored = mirrored,
+                        align = bodyAlignment,
+                    )
+                    Spacer(GlanceModifier.height(5.dp))
+                }
+                if (hidden > 0) {
+                    // One quiet line for the overflow, not a second numerator.
+                    Text(
+                        text = widgetContext.getString(
+                            R.string.habit_widget_more,
+                            TextNormalizer.formatDigits(hidden.toString(), numeral),
+                        ),
+                        modifier = GlanceModifier.fillMaxWidth(),
+                        style = TextStyle(color = ColorProvider(palette.muted), fontSize = 12.sp, textAlign = bodyAlignment),
+                        maxLines = 1,
+                    )
                 }
             }
         }
@@ -259,16 +283,14 @@ class MarbleHabitWidget : GlanceAppWidget() {
             mirrored = mirrored,
             modifier = GlanceModifier
                 .fillMaxWidth()
-                .background(ColorProvider(palette.card))
-                .cornerRadius(14.dp)
+                .widgetPlate(palette.card, WidgetCorner.ROW)
                 .padding(horizontal = 10.dp, vertical = 4.dp),
             items = listOf(
                 {
                     Box(
                         modifier = GlanceModifier
                             .size(26.dp)
-                            .background(ColorProvider(palette.accentSoft))
-                            .cornerRadius(9.dp),
+                            .widgetPlate(palette.accentSoft, WidgetCorner.ICON),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -309,26 +331,23 @@ class MarbleHabitWidget : GlanceAppWidget() {
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Box(
-                            modifier = GlanceModifier
-                                .size(28.dp)
-                                .background(ColorProvider(if (isQuit && !done) palette.track else if (done) palette.accent else palette.track))
-                                .cornerRadius(14.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = when {
-                                    isQuit && !done -> "!"
-                                    done -> "\u2713"
-                                    else -> ""
-                                },
-                                style = TextStyle(
-                                    color = ColorProvider(if (done) palette.backgroundTop else palette.onCard),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Center,
-                                ),
-                            )
+                        fun tint(color: Color) = ColorFilter.tint(ColorProvider(color))
+                        val size = GlanceModifier.size(26.dp)
+                        val slipped = isQuit && !done
+                        val label = context.getString(
+                            when {
+                                slipped -> R.string.habit_widget_slipped
+                                done -> R.string.habit_widget_done
+                                else -> R.string.habit_widget_mark
+                            },
+                            habit.name,
+                        )
+                        if (done || slipped) {
+                            val mark = if (done) R.drawable.ic_widget_tick_check else R.drawable.ic_widget_tick_cross
+                            Image(ImageProvider(R.drawable.ic_widget_tick_disc), label, size, colorFilter = tint(if (done) palette.accent else palette.muted))
+                            Image(ImageProvider(mark), null, size, colorFilter = tint(palette.backgroundTop))
+                        } else {
+                            Image(ImageProvider(R.drawable.ic_widget_tick_ring), label, size, colorFilter = tint(palette.muted))
                         }
                     }
                 },

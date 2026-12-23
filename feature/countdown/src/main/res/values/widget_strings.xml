@@ -1,14 +1,11 @@
 <resources>
-    <string name="widget_countdown_label">Next moment</string>
+    <string name="widget_countdown_label">Next moment · %1$s</string>
     <string name="widget_empty">Give a task a time and its countdown shows here.</string>
-    <string name="widget_target_date">Target · %1$s</string>
     <string name="widget_unit_days">days</string>
     <string name="widget_unit_hours">hours</string>
     <string name="widget_unit_minutes">min</string>
-    <string name="widget_occasions_label">TODAY’S OCCASIONS</string>
     <string name="widget_no_occasions">No occasion today</string>
     <string name="widget_more_occasions">and %1$s more</string>
-    <string name="widget_next_task_label">NEXT TASK</string>
     <string name="widget_no_next_task">No task is close</string>
     <!-- The redesign shows occasions and the next task as one quiet line each, not as cards. -->
     <string name="widget_meta_occasions">Occasions · %1$s</string>

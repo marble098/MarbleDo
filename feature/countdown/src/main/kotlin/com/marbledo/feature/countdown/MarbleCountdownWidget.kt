@@ -16,14 +16,14 @@ import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalSize
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
-import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
@@ -44,7 +44,9 @@ import com.marbledo.core.data.repository.RoomTaskRepository
 import com.marbledo.core.data.settings.SettingsRepository
 import com.marbledo.core.designsystem.CounterBitmap
 import com.marbledo.core.designsystem.MarblePalettes
+import com.marbledo.core.designsystem.WidgetCorner
 import com.marbledo.core.designsystem.hostReadsRightToLeft
+import com.marbledo.core.designsystem.widgetPlate
 import com.marbledo.domain.model.AppSettings
 import com.marbledo.domain.model.AppThemeMode
 import com.marbledo.domain.model.Task
@@ -68,6 +70,9 @@ import kotlinx.coroutines.withContext
  * minutes was wrong most of the time.
  */
 class MarbleCountdownWidget : GlanceAppWidget() {
+    /** The real size, so that a small widget drops a line instead of cutting it in half. */
+    override val sizeMode: SizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         // Widget updates arrive from launcher broadcasts and background jobs, so every data source
         // falls back to an empty value instead of letting an exception crash the process.
@@ -110,7 +115,7 @@ internal class PlannerWidgetState(
     val occasions: String,
     val next: String,
 ) {
-    class Countdown(val label: String, val title: String, val target: String, val readings: List<Reading>)
+    class Countdown(val label: String, val title: String, val readings: List<Reading>)
 
     /** A number as a picture in the counter font, and the word that says what it counts. */
     class Reading(val picture: Bitmap, val width: Dp, val height: Dp, val value: String, val unit: String)
@@ -175,18 +180,19 @@ internal fun plannerWidgetState(
             return PlannerWidgetState.Reading(picture, (picture.width / density).dp, (picture.height / density).dp, text, widgetContext.getString(unit))
         }
         val readings = when {
+            // Nobody plans by the hour a hundred days ahead, and three digits need the width.
+            left.days >= 100L -> listOf(reading(left.days, R.string.widget_unit_days, NUMBER_SIZE, palette.onBackground))
             left.days > 0L -> listOf(
-                reading(left.days, R.string.widget_unit_days, 50f, palette.onBackground),
-                reading(left.hours.toLong(), R.string.widget_unit_hours, 24f, palette.secondaryText),
+                reading(left.days, R.string.widget_unit_days, NUMBER_SIZE, palette.onBackground),
+                reading(left.hours.toLong(), R.string.widget_unit_hours, NUMBER_SIZE / 2, palette.secondaryText),
             )
-            left.hours > 0 -> listOf(reading(left.hours.toLong(), R.string.widget_unit_hours, 50f, palette.onBackground))
-            else -> listOf(reading(left.minutes.toLong(), R.string.widget_unit_minutes, 50f, palette.onBackground))
+            left.hours > 0 -> listOf(reading(left.hours.toLong(), R.string.widget_unit_hours, NUMBER_SIZE, palette.onBackground))
+            else -> listOf(reading(left.minutes.toLong(), R.string.widget_unit_minutes, NUMBER_SIZE, palette.onBackground))
         }
         val target = dates(due)[settings.countdownCalendar.ordinal.coerceIn(0, 2)]
         PlannerWidgetState.Countdown(
-            label = widgetContext.getString(R.string.widget_countdown_label),
+            label = widgetContext.getString(R.string.widget_countdown_label, target),
             title = it.title,
-            target = widgetContext.getString(R.string.widget_target_date, target),
             readings = readings,
         )
     }
@@ -230,8 +236,7 @@ internal fun PlannerWidget(state: PlannerWidgetState, press: GlanceModifier = Gl
         modifier = GlanceModifier
             .fillMaxSize()
             .padding(4.dp)
-            .background(ColorProvider(palette.background))
-            .cornerRadius(26.dp)
+            .widgetPlate(palette.background, WidgetCorner.PLATE)
             .padding(16.dp)
             .then(press),
         verticalAlignment = Alignment.Vertical.Top,
@@ -247,17 +252,18 @@ internal fun PlannerWidget(state: PlannerWidgetState, press: GlanceModifier = Gl
         Column(
             modifier = GlanceModifier
                 .fillMaxWidth()
-                .background(ColorProvider(palette.surface))
-                .cornerRadius(18.dp)
+                .widgetPlate(palette.surface, WidgetCorner.CARD)
                 .padding(14.dp),
         ) {
             val countdown = state.countdown
             if (countdown == null) {
                 line(state.emptyCountdown, 13, palette.onBackground, lines = 3)
             } else {
-                line(countdown.label, 12, palette.secondaryText)
                 line(countdown.title, 16, palette.onBackground, FontWeight.Bold)
+                line(countdown.label, 12, palette.secondaryText)
                 Spacer(GlanceModifier.height(12.dp))
+                // Two numbers and their words are wider than a widget of three cells.
+                val scale = if (LocalSize.current.width < 270.dp) 0.8f else 1f
                 directionalRow(
                     mirrored = mirrored,
                     modifier = GlanceModifier.fillMaxWidth(),
@@ -269,10 +275,10 @@ internal fun PlannerWidget(state: PlannerWidgetState, press: GlanceModifier = Gl
                                 Image(
                                     provider = ImageProvider(reading.picture),
                                     contentDescription = reading.value,
-                                    modifier = GlanceModifier.width(reading.width).height(reading.height),
+                                    modifier = GlanceModifier.width(reading.width * scale).height(reading.height * scale),
                                 )
                             },
-                            { Spacer(GlanceModifier.width(5.dp)) },
+                            { Spacer(GlanceModifier.width(4.dp)) },
                             {
                                 Text(
                                     text = reading.unit,
@@ -280,22 +286,32 @@ internal fun PlannerWidget(state: PlannerWidgetState, press: GlanceModifier = Gl
                                     maxLines = 1,
                                 )
                             },
-                            { if (index < countdown.readings.lastIndex) Spacer(GlanceModifier.width(14.dp)) },
+                            { if (index < countdown.readings.lastIndex) Spacer(GlanceModifier.width(12.dp)) },
                         )
                     },
                 )
-                Spacer(GlanceModifier.height(10.dp))
-                line(countdown.target, 12, palette.secondaryText)
             }
         }
 
-        // 3. Two quiet lines: what the day carries and what comes next.
-        Spacer(GlanceModifier.height(12.dp))
-        line(state.occasions, 12, palette.secondaryText)
-        Spacer(GlanceModifier.height(4.dp))
-        line(state.next, 13, palette.onBackground, FontWeight.Medium)
+        // 3. Two quiet lines: what comes next, and what the day carries when there is room for it.
+        val height = LocalSize.current.height
+        if (height >= NEXT_HEIGHT) {
+            Spacer(GlanceModifier.height(12.dp))
+            line(state.next, 13, palette.onBackground, FontWeight.Medium)
+        }
+        if (height >= FULL_HEIGHT) {
+            Spacer(GlanceModifier.height(4.dp))
+            line(state.occasions, 12, palette.secondaryText)
+        }
     }
 }
+
+/** The height of the big number, in pixels per density: the digits are about seven tenths of it. */
+private const val NUMBER_SIZE = 48f
+
+/** The heights from which on the two lines under the card are shown whole. */
+private val NEXT_HEIGHT = 275.dp
+private val FULL_HEIGHT = 295.dp
 
 /** A row whose children follow the language of the app, whatever direction the launcher lays out in. */
 @Composable
@@ -375,7 +391,8 @@ private fun widgetPalette(context: Context, mode: AppThemeMode): WidgetPalette {
     val theme = MarblePalettes.resolve(mode, dark, context.applicationContext)
     return WidgetPalette(
         background = Color(theme.background),
-        surface = Color(theme.surfaceContainer),
+        // The colour of a card in the app. The tint it had before was two steps from the plate.
+        surface = Color(theme.surface),
         onBackground = Color(theme.onBackground),
         secondaryText = Color(theme.onSurfaceVariant),
         accent = Color(theme.primary),

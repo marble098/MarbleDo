@@ -137,8 +137,7 @@
     <string name="habit_insight_stack">این عادت را به «%1$s» وصل کرده‌ای. همان لحظه یادت می‌اندازد.</string>
     <string name="habit_widget_empty">هنوز عادتی نداری</string>
     <string name="habit_widget_empty_body">یک عادت بساز و از همین‌جا تیک بزن.</string>
-    <string name="habit_widget_progress">امروز %1$s از %2$s</string>
-    <string name="habit_widget_all_done">همهٔ امروز ختم شد ✓</string>
+    <string name="habit_widget_all_done">همهٔ عادت‌های امروز انجام شد</string>
     <string name="habit_widget_streak">%1$s روز پیاپی</string>
     <string name="channel_habits">یادآوری عادت‌ها</string>
     <string name="channel_habits_description">یک یادآوری آرام برای هر عادت</string>
@@ -150,5 +149,8 @@
     <!-- بازطراحی: امتیاز یک عدد، وضعیت یک واژه، بقیهٔ فهرست یک سطر. -->
     <string name="habit_widget_score">%1$s از %2$s</string>
     <string name="habit_widget_remaining">%1$s مانده برای امروز</string>
+    <string name="habit_widget_done">%1$s انجام شده</string>
+    <string name="habit_widget_mark">تیک زدن %1$s</string>
+    <string name="habit_widget_slipped">%1$s امروز لغزش داشت</string>
     <string name="habit_widget_more">و %1$s عادت دیگر</string>
 </resources>

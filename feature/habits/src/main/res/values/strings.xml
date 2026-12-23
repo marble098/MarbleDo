@@ -137,7 +137,6 @@
     <string name="habit_insight_stack">You tied this habit to “%1$s”. That moment is your cue.</string>
     <string name="habit_widget_empty">No habit yet</string>
     <string name="habit_widget_empty_body">Make a habit and tick it from here.</string>
-    <string name="habit_widget_progress">%1$s / %2$s today</string>
     <string name="habit_widget_all_done">Everything is done today</string>
     <string name="habit_widget_streak">%1$s day run</string>
     <string name="channel_habits">Habit nudges</string>
@@ -150,5 +149,8 @@
     <!-- Redesign: the score is one number, the status is one word, the overflow is one line. -->
     <string name="habit_widget_score">%1$s / %2$s</string>
     <string name="habit_widget_remaining">%1$s left today</string>
+    <string name="habit_widget_done">%1$s is done</string>
+    <string name="habit_widget_mark">Tick off %1$s</string>
+    <string name="habit_widget_slipped">%1$s slipped today</string>
     <string name="habit_widget_more">%1$s more</string>
 </resources>
