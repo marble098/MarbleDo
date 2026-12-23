@@ -430,7 +430,9 @@ def occasion_section() -> str:
     label = text("notification_occasions_label", size=SECTION_LABEL, color=OCCASION, bold=True,
                  width="0dp", weight=1)
     heading = linear([icon, label], orientation="horizontal", gravity="start|center_vertical", margin_top=6)
-    body = text("notification_occasions_text", size=OCCASIONS, color=MUTED, max_lines=2, margin_top=4)
+    # One line: the overflow count already rides at the end of the list, so a second line of names
+    # only made the expanded card tall without telling the reader anything new.
+    body = text("notification_occasions_text", size=OCCASIONS, color=MUTED, max_lines=1, margin_top=4)
     return linear([divider, heading, body], orientation="vertical", view_id="notification_occasions_container")
 
 
@@ -467,6 +469,10 @@ def compact(look: Look) -> str:
 
 def expanded(look: Look) -> str:
     """The opened card: header, the tasks, then the occasions when the day has any.
+
+    The expanded card keeps two lines for the focus task, and its occasions are one line: the names
+    are already listed in the collapsed card's count, and the second line of names was the piece of
+    the tall card that said the least.
 
     The expanded card uses the available width deliberately — 12 dp side insets and 12 dp vertical
     breathing room — with a larger gap above the task block than below it, so the sections read as

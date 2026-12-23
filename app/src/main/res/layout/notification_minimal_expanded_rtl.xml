@@ -251,7 +251,7 @@
                     android:ellipsize="end"
                     android:fontFamily="@font/vazirmatn_variable"
                     android:includeFontPadding="false"
-                    android:maxLines="2"
+                    android:maxLines="1"
                     android:textAlignment="viewStart"
                     android:textColor="@color/notification_card_muted"
                     android:textDirection="firstStrong"

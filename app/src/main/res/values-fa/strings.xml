@@ -416,4 +416,9 @@
     <string name="dash_hero_all_done">همه انجام شد</string>
     <string name="dash_progress_done_total">%1$d از %2$d انجام شد</string>
     <string name="dash_add_first_task">افزودن اولین کار</string>
+    <string name="finance_sort_due">سررسید</string>
+    <string name="finance_sort_amount">مبلغ</string>
+    <string name="finance_sort_recent">جدیدترین</string>
+    <string name="finance_progress_title">پیشرفت تسویه</string>
+    <string name="finance_progress_value">%1$d از %2$d تسویه شده</string>
 </resources>

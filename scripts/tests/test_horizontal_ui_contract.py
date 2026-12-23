@@ -105,7 +105,8 @@ class HorizontalNotificationTests(unittest.TestCase):
             with self.subTest(layout=name):
                 self.assertIsNot(parents[label], parents[value])
                 self.assertEqual('match_parent', value.get(ANDROID + 'layout_width'))
-                self.assertEqual('2', value.get(ANDROID + 'maxLines'))
+                # One line: the names are a glance, and the second line made the expanded card tall.
+                self.assertEqual('1', value.get(ANDROID + 'maxLines'))
                 # The heading row is the icon and the label, full width.
                 self.assertIs(parents[label], parents[ids['notification_occasions_icon']])
                 self.assertEqual('horizontal', parents[label].get(ANDROID + 'orientation'))

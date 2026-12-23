@@ -1,5 +1,7 @@
 package com.marble098.marbledo
 
+import androidx.compose.foundation.background
+import kotlin.math.roundToInt
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -104,6 +106,7 @@ import kotlinx.coroutines.launch
 
 private enum class FinanceListKind { ALL, DEBTS, CHECKS }
 private enum class FinanceStatusFilter { ALL, OPEN, OVERDUE, SETTLED }
+private enum class FinanceSort { DUE, AMOUNT, RECENT }
 private enum class FinanceEditorKind { DEBT, CHECK }
 
 private data class FinanceRecord(
@@ -190,6 +193,7 @@ fun FinanceMonitoringCard(
 
     var listKindName by rememberSaveable { mutableStateOf(FinanceListKind.ALL.name) }
     var statusFilterName by rememberSaveable { mutableStateOf(FinanceStatusFilter.ALL.name) }
+    var sortName by rememberSaveable { mutableStateOf(FinanceSort.DUE.name) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var editorKindName by rememberSaveable { mutableStateOf<String?>(null) }
     var editingDebtId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -197,9 +201,12 @@ fun FinanceMonitoringCard(
     val editingDebt = remember(debts, editingDebtId) { editingDebtId?.let { id -> debts.firstOrNull { it.id == id } } }
     val editingCheck = remember(checks, editingCheckId) { editingCheckId?.let { id -> checks.firstOrNull { it.id == id } } }
     var showAllRecords by rememberSaveable { mutableStateOf(false) }
+    // A failed paid/cleared toggle used to vanish silently; the row now says so until the next try.
+    var toggleFailed by rememberSaveable { mutableStateOf(false) }
 
     val listKind = FinanceListKind.entries.firstOrNull { it.name == listKindName } ?: FinanceListKind.ALL
     val statusFilter = FinanceStatusFilter.entries.firstOrNull { it.name == statusFilterName } ?: FinanceStatusFilter.ALL
+    val sort = FinanceSort.entries.firstOrNull { it.name == sortName } ?: FinanceSort.DUE
     val query = remember(searchQuery) { TextNormalizer.searchKey(searchQuery) }
     val matchingRecords = remember(records, listKind, statusFilter, query, today, zone) {
         records.filter { record ->
@@ -221,7 +228,18 @@ fun FinanceMonitoringCard(
             typeMatches && statusMatches && (query.isBlank() || query in text)
         }
     }
-    val visibleRecords = if (showAllRecords) matchingRecords else matchingRecords.take(5)
+    // Due date is the default order from `records`; the other two re-sort the filtered list. Settled
+    // items sink below open ones in the amount sort so the list still reads top-down.
+    val sortedRecords = remember(matchingRecords, sort) {
+        when (sort) {
+            FinanceSort.DUE -> matchingRecords
+            FinanceSort.AMOUNT -> matchingRecords.sortedWith(
+                compareBy<FinanceRecord> { it.settled }.thenByDescending { it.amount },
+            )
+            FinanceSort.RECENT -> matchingRecords.sortedByDescending { it.id }
+        }
+    }
+    val visibleRecords = if (showAllRecords) sortedRecords else sortedRecords.take(5)
     val nextDue = remember(records, today, zone) {
         records.asSequence()
             .filter { !it.settled && it.dueAtEpochMillis != null }
@@ -307,6 +325,14 @@ fun FinanceMonitoringCard(
         }
 
         FinanceOverviewPanel(insights, settings.languageTag, numeralMode)
+
+        if (records.isNotEmpty()) {
+            FinanceSettledProgress(
+                settled = records.count { it.settled },
+                total = records.size,
+                numeralMode = numeralMode,
+            )
+        }
 
         if (insights.overdueCount > 0) {
             Surface(
@@ -413,8 +439,27 @@ fun FinanceMonitoringCard(
                         )
                     }
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
+                ) {
+                    FinanceSort.entries.forEach { option ->
+                        FilterChip(
+                            selected = sort == option,
+                            onClick = { sortName = option.name; showAllRecords = false },
+                            label = { Text(stringResource(sortLabel(option))) },
+                        )
+                    }
+                }
                 }
 
+                if (toggleFailed) {
+                    Text(
+                        stringResource(R.string.finance_save_failed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.error,
+                    )
+                }
                 if (matchingRecords.isEmpty()) {
                     Surface(
                         shape = MaterialTheme.shapes.large,
@@ -450,11 +495,12 @@ fun FinanceMonitoringCard(
                             },
                             onToggle = {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                toggleFailed = false
                                 scope.launch {
                                     runCatching {
                                         if (record.isDebt) onToggleDebtPaid(record.id)
                                         else onToggleCheckCleared(record.id)
-                                    }
+                                    }.onFailure { toggleFailed = true }
                                 }
                             },
                         )
@@ -501,6 +547,63 @@ fun FinanceMonitoringCard(
                 editingCheckId = null
             },
         )
+    }
+}
+
+/**
+ * How much of the ledger is settled, as a share of the records rather than of the amounts: a mix of
+ * currencies has no meaningful sum. A plain bar, so the state reads at a glance.
+ */
+@Composable
+private fun FinanceSettledProgress(settled: Int, total: Int, numeralMode: NumeralMode) {
+    val colors = MaterialTheme.colorScheme
+    val fraction = if (total <= 0) 0f else (settled.toFloat() / total).coerceIn(0f, 1f)
+    val percent = (fraction * 100).roundToInt()
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = colors.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(MarbleSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.finance_progress_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.onSurface,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    TextNormalizer.formatDigits("$percent%", numeralMode),
+                    style = MarbleTextStyles.cardTitle,
+                    color = colors.secondary,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp)
+                    .clip(CircleShape)
+                    .background(colors.surfaceVariant),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(fraction)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(colors.secondary),
+                )
+            }
+            Text(
+                TextNormalizer.formatDigits(stringResource(R.string.finance_progress_value, settled, total), numeralMode),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -1289,6 +1392,12 @@ private fun listKindLabel(kind: FinanceListKind): Int = when (kind) {
     FinanceListKind.ALL -> R.string.finance_filter_all
     FinanceListKind.DEBTS -> R.string.finance_filter_debts
     FinanceListKind.CHECKS -> R.string.finance_filter_checks
+}
+
+private fun sortLabel(sort: FinanceSort): Int = when (sort) {
+    FinanceSort.DUE -> R.string.finance_sort_due
+    FinanceSort.AMOUNT -> R.string.finance_sort_amount
+    FinanceSort.RECENT -> R.string.finance_sort_recent
 }
 
 private fun statusFilterLabel(filter: FinanceStatusFilter): Int = when (filter) {

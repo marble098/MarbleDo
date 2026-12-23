@@ -416,4 +416,9 @@
     <string name="dash_hero_all_done">All done</string>
     <string name="dash_progress_done_total">%1$d of %2$d done</string>
     <string name="dash_add_first_task">Add your first task</string>
+    <string name="finance_sort_due">Due date</string>
+    <string name="finance_sort_amount">Amount</string>
+    <string name="finance_sort_recent">Newest</string>
+    <string name="finance_progress_title">Settled progress</string>
+    <string name="finance_progress_value">%1$d of %2$d settled</string>
 </resources>
