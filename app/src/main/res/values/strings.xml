@@ -405,7 +405,7 @@
     <string name="dash_hero_today_label">Tasks for today</string>
     <string name="dash_hero_open_count">%1$d tasks left</string>
     <string name="dash_hero_all_done">All done</string>
-    <string name="dash_progress_done_total">%1$d of %2$d done</string>
+    <string name="dash_progress_done_total">All tasks · %1$d of %2$d done</string>
     <string name="dash_add_first_task">Add your first task</string>
     <string name="finance_sort_due">Due date</string>
     <string name="finance_sort_amount">Amount</string>

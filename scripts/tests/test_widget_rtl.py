@@ -83,15 +83,30 @@ class WidgetRedesignTests(unittest.TestCase):
     def test_the_planner_widget_has_one_filled_surface(self):
         source = WIDGETS['countdown'].read_text(encoding='utf-8')
         # Exactly one inner card: the countdown. The header is a date, the two meta lines are
-        # sentences. The radius moved from 22 dp to 18 dp so it sits concentrically inside the
-        # 26 dp plate at its 4 dp inset; what must not change is that there is only one card.
-        self.assertEqual(1, source.count('cornerRadius(18.dp)'), 'the widget grew a second card')
+        # sentences. What must not change is that there is only one card on the plate.
+        self.assertEqual(1, source.count('WidgetCorner.CARD'), 'the widget grew a second card')
+        self.assertEqual(2, source.count('.widgetPlate('), 'only the plate and the card are filled')
         self.assertNotIn('GlanceInfoCard(', source, 'the occasions/next-task cards came back')
         self.assertIn('R.string.widget_meta_occasions', source)
         self.assertIn('R.string.widget_meta_next', source)
         # The upper-case section headers were the loudest thing on the old card.
         self.assertNotIn('R.string.widget_occasions_label', source)
         self.assertNotIn('R.string.widget_next_task_label', source)
+
+    def test_no_widget_surface_relies_on_a_clip_older_phones_lack(self):
+        """`cornerRadius` does nothing before Android 12; `widgetPlate` draws a shape there instead."""
+        for name, path in WIDGETS.items():
+            with self.subTest(widget=name):
+                source = path.read_text(encoding='utf-8')
+                self.assertNotIn('.cornerRadius(', source)
+                self.assertNotIn('.background(', source)
+
+    def test_no_widget_cuts_a_row_in_half(self):
+        for name, path in WIDGETS.items():
+            with self.subTest(widget=name):
+                source = path.read_text(encoding='utf-8')
+                self.assertIn('override val sizeMode: SizeMode = SizeMode.Exact', source)
+                self.assertIn('LocalSize.current.height', source)
 
     def test_the_habit_widget_states_its_score_once(self):
         source = WIDGETS['habits'].read_text(encoding='utf-8')

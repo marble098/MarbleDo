@@ -1,5 +1,6 @@
 package com.marble098.marbledo
 
+import com.marbledo.core.designsystem.IosIconButton
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -33,7 +34,6 @@ import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -851,7 +851,7 @@ private fun FinanceRecordRow(
                 )
             }
         }
-        IconButton(onClick = onToggle, modifier = Modifier.semantics { contentDescription = toggleLabel }) {
+        IosIconButton(onClick = onToggle, modifier = Modifier.semantics { contentDescription = toggleLabel }) {
             Icon(
                 if (record.settled) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
                 contentDescription = null,

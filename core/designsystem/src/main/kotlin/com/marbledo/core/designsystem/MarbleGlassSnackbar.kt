@@ -9,10 +9,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -73,12 +71,12 @@ fun MarbleGlassSnackbar(
                     .padding(vertical = MarbleSpacing.sm),
             )
             data.visuals.actionLabel?.let { label ->
-                TextButton(onClick = { data.performAction() }) {
+                IosTextButton(onClick = { data.performAction() }) {
                     Text(label, color = scheme.primary)
                 }
             }
             if (data.visuals.withDismissAction) {
-                IconButton(onClick = { data.dismiss() }) {
+                IosIconButton(onClick = { data.dismiss() }) {
                     Icon(
                         imageVector = Icons.Filled.Close,
                         contentDescription = dismissLabel,

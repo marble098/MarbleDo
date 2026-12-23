@@ -117,7 +117,8 @@ fun HabitsScreen(
     }
     val weekPlanned = remember(weekOverview) { weekOverview.count { it.state != HabitDayState.OFF } }
     val weekDone = remember(weekOverview) {
-        weekOverview.count { it.state == HabitDayState.DONE || it.state == HabitDayState.PARTIAL }
+        // Only whole days. A day with one of four habits kept used to count, so the line said "7 of 7".
+        weekOverview.count { it.state == HabitDayState.DONE }
     }
 
     val list = rememberLazyListState()
@@ -189,7 +190,6 @@ fun HabitsScreen(
                     badge = drawerBadge(buildHabits.size, buildHabits.count { isDoneToday(it, state) }, numeralMode),
                     icon = Icons.Outlined.Inventory2,
                     expanded = buildOpen,
-                    reduceMotion = settings.reduceMotion,
                     palette = cabinet,
                     onToggle = { buildOpen = !buildOpen },
                     caption = stringResource(R.string.habit_order_hint),
@@ -214,10 +214,8 @@ fun HabitsScreen(
                     badge = drawerBadge(quitHabits.size, quitHabits.count { isDoneToday(it, state) }, numeralMode),
                     icon = Icons.Outlined.Block,
                     expanded = quitOpen,
-                    reduceMotion = settings.reduceMotion,
                     palette = cabinet,
                     onToggle = { quitOpen = !quitOpen },
-                    caption = stringResource(R.string.habit_order_hint),
                 ) {
                     if (quitHabits.isEmpty()) {
                         EmptyDrawerText(stringResource(R.string.habit_empty_quit), cabinet)
@@ -241,7 +239,6 @@ fun HabitsScreen(
                         badge = habitNumber(archived.size, numeralMode),
                         icon = Icons.Outlined.Inventory2,
                         expanded = archivedOpen,
-                        reduceMotion = settings.reduceMotion,
                         palette = cabinet,
                         onToggle = { archivedOpen = !archivedOpen },
                     ) {

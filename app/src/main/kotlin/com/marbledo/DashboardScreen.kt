@@ -1,12 +1,19 @@
 package com.marble098.marbledo
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.offset
+import com.marbledo.feature.tasks.taskIsOverdue
+import com.marbledo.feature.tasks.taskTickColor
+import com.marbledo.feature.tasks.taskTickFill
+import com.marbledo.core.designsystem.IosProgressBar
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import com.marbledo.core.designsystem.CounterDigits
 import com.marbledo.feature.calendar.LunarAnchors
 import com.marbledo.feature.countdown.CountdownCard
 import com.marbledo.core.designsystem.IosTitleBar
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.sp
 import com.marbledo.core.designsystem.IosElevation
@@ -33,7 +40,6 @@ import com.marbledo.feature.tasks.TaskChangeKind
 import android.content.Context
 import java.time.temporal.ChronoUnit
 import com.marbledo.core.designsystem.iosPositive
-import com.marbledo.core.designsystem.iosFill
 import com.marbledo.core.designsystem.IosTextButton
 import com.marbledo.core.designsystem.IosSeparator
 import com.marbledo.core.designsystem.IosSegmentedControl
@@ -536,8 +542,8 @@ fun DashboardScreen(
                             )
                         }
                     }
-                    if (searchOpen) {
-                        block {
+                    block {
+                        AnimatedVisibility(visible = searchOpen, enter = IosMotion.unfold(), exit = IosMotion.fold()) {
                             IosSearchField(
                                 value = state.query,
                                 onValueChange = viewModel::setQuery,
@@ -546,10 +552,14 @@ fun DashboardScreen(
                             )
                         }
                     }
-                    if (categoriesOpen && categoryChoices.isNotEmpty()) {
-                        block {
+                    block {
+                        AnimatedVisibility(
+                            visible = categoriesOpen && categoryChoices.isNotEmpty(),
+                            enter = IosMotion.unfold(),
+                            exit = IosMotion.fold(),
+                            modifier = Modifier.iosBleed(),
+                        ) {
                                 LazyRow(
-                                    modifier = Modifier.iosBleed(),
                                     horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
                                     contentPadding = PaddingValues(horizontal = MarbleSpacing.lg),
                                 ) {
@@ -681,6 +691,7 @@ fun DashboardScreen(
                                         row.forEach { task ->
                                             TaskGridCard(
                                                 task = task,
+                                                overdue = taskIsOverdue(task.isCompleted, task.isArchived, task.dueAtEpochMillis, task.isAllDay, nowEpoch, zone),
                                                 selected = task.id in state.selectedIds,
                                                 onToggle = {
                                                     haptics.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -747,6 +758,7 @@ fun DashboardScreen(
                                             grouped.tasks.forEachIndexed { index, task ->
                                                 item(key = "timeline-${task.id}") {
                                                     TaskTimelineItem(
+                                                        isFirst = index == 0,
                                                         task = task,
                                                         isLast = index == grouped.tasks.lastIndex,
                                                         selected = task.id in state.selectedIds,
@@ -783,22 +795,8 @@ fun DashboardScreen(
                         }
                     }
 
-                    block {
-                        IosGroup {
-                            IosRow(
-                                title = stringResource(R.string.dash_create_countdown),
-                                subtitle = stringResource(R.string.dash_countdown_none_title).takeIf { heroCountdown == null },
-                                icon = Icons.Outlined.Timer,
-                                iconColor = IosColors.Orange,
-                                chevron = true,
-                                onClick = { showCreateCountdown = true },
-                            )
-                        }
-                    }
-
-                    if (heroCountdown == null) {
-                        // Nothing to count down to yet: the row above is the whole section.
-                    } else when (settings.dashboardViewMode) {
+                    // With nothing to count down to, the row that makes one (below) is the whole section.
+                    if (heroCountdown != null) when (settings.dashboardViewMode) {
                         DashboardViewMode.GRID -> {
                             // Every countdown becomes a card; the first one is just the most urgent stop.
                             block {
@@ -860,6 +858,20 @@ fun DashboardScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+
+                    // Adding comes after what is already there, as in every other list.
+                    block {
+                        IosGroup {
+                            IosRow(
+                                title = stringResource(R.string.dash_create_countdown),
+                                subtitle = stringResource(R.string.dash_countdown_none_title).takeIf { heroCountdown == null },
+                                icon = Icons.Outlined.Timer,
+                                iconColor = IosColors.Orange,
+                                chevron = true,
+                                onClick = { showCreateCountdown = true },
+                            )
                         }
                     }
 
@@ -1144,7 +1156,8 @@ private fun LazyListScope.block(key: Any? = null, content: @Composable () -> Uni
     Layout(content = content) { measurables, constraints ->
         val placed = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
         val height = placed.sumOf { it.height }
-        val gap = if (height == 0) 0 else IosMetrics.groupGap.roundToPx()
+        // A block that is folding away takes its gap with it instead of dropping it at the end.
+        val gap = minOf(height, IosMetrics.groupGap.roundToPx())
         layout(constraints.maxWidth, height + gap) {
             var y = 0
             placed.forEach { it.placeRelative(0, y); y += it.height }
@@ -1184,11 +1197,6 @@ private fun TaskListHeader(
 ) {
     val colors = MaterialTheme.colorScheme
     val numeralMode = LocalNumeralMode.current
-    val fraction by animateFloatAsState(
-        if (totalCount > 0) (doneCount.toFloat() / totalCount).coerceIn(0f, 1f) else 0f,
-        MarbleMotion.spatial(),
-        label = "listProgress",
-    )
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.md)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1222,21 +1230,11 @@ private fun TaskListHeader(
                     color = colors.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(CircleShape)
-                        .background(iosFill()),
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(fraction)
-                            .fillMaxHeight()
-                            .clip(CircleShape)
-                            .background(IosColors.Green),
-                    )
-                }
+                IosProgressBar(
+                    progress = if (totalCount > 0) doneCount.toFloat() / totalCount else 0f,
+                    color = IosColors.Green,
+                    height = 6.dp,
+                )
             }
             IosFilledButton(
                 onClick = onAdd,
@@ -1589,12 +1587,13 @@ private fun DashboardModeSwitcher(mode: DashboardViewMode, onSelect: (DashboardV
 }
 
 /**
- * One task on the vertical timeline: a coloured node with a continuous connecting line, then the
- * full task card with all its interactions.
+ * One task on the vertical timeline: a coloured node on a line that runs unbroken from the first task to
+ * the last, then the full task card with all its interactions.
  */
 @Composable
 private fun TaskTimelineItem(
     task: Task,
+    isFirst: Boolean,
     isLast: Boolean,
     selected: Boolean,
     onToggle: () -> Unit,
@@ -1607,23 +1606,20 @@ private fun TaskTimelineItem(
     onLongPress: () -> Unit,
 ) {
     val railColor = priorityColor(task.priority)
+    val road = MaterialTheme.colorScheme.outlineVariant
+    val gap = if (isLast) 0.dp else MarbleSpacing.sm
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Column(
-            Modifier.width(24.dp).fillMaxHeight(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Spacer(Modifier.height(18.dp))
-            Box(Modifier.size(10.dp).clip(CircleShape).background(railColor))
-            if (!isLast) {
-                Spacer(Modifier.height(4.dp))
-                Box(
-                    Modifier
-                        .width(2.dp)
-                        .weight(1f)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
-                )
-            }
+        Canvas(Modifier.width(20.dp).fillMaxHeight()) {
+            val x = if (layoutDirection == LayoutDirection.Rtl) size.width - 6.dp.toPx() else 6.dp.toPx()
+            // Half way down the card, where its tick stands.
+            val node = Offset(x, (size.height - gap.toPx()) / 2f)
+            drawLine(
+                road,
+                Offset(x, if (isFirst) node.y else 0f),
+                Offset(x, if (isLast) node.y else size.height),
+                2.dp.toPx(),
+            )
+            drawCircle(railColor, 5.dp.toPx(), node)
         }
         TaskRowCard(
             task = task,
@@ -1636,7 +1632,7 @@ private fun TaskTimelineItem(
             onPin = onPin,
             onToggleCountdown = onToggleCountdown,
             onLongPress = onLongPress,
-            modifier = Modifier.weight(1f).padding(bottom = if (isLast) 0.dp else MarbleSpacing.sm),
+            modifier = Modifier.weight(1f).padding(bottom = gap),
         )
     }
 }
@@ -1646,6 +1642,7 @@ private fun TaskTimelineItem(
 @Composable
 private fun TaskGridCard(
     task: Task,
+    overdue: Boolean,
     selected: Boolean,
     onToggle: () -> Unit,
     onEdit: () -> Unit,
@@ -1664,10 +1661,11 @@ private fun TaskGridCard(
             .combinedClickable(onClick = onEdit, onLongClick = onLongPress, role = Role.Button),
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(MarbleSpacing.md),
+            Modifier.fillMaxWidth().padding(start = MarbleSpacing.lg, end = MarbleSpacing.md, top = MarbleSpacing.sm, bottom = MarbleSpacing.md),
             verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xs),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // The tap area of the tick reaches past the text below it, so the ring itself stands on its line.
+            Row(Modifier.absorbStart(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 // A real checkbox for accessibility services, not a 22dp bare clickable box
                 // (docs/UI_COUNCIL_REVIEW.md, D-6).
                 Box(
@@ -1680,7 +1678,7 @@ private fun TaskGridCard(
                         .semantics(mergeDescendants = true) { contentDescription = task.title },
                     contentAlignment = Alignment.Center,
                 ) {
-                    IosTick(checked = task.isCompleted, size = 24.dp, fill = accentColor)
+                    IosTick(checked = task.isCompleted, size = 24.dp, fill = taskTickFill(task), ring = taskTickColor(task))
                 }
                 Text(
                     task.title,
@@ -1696,7 +1694,7 @@ private fun TaskGridCard(
                 task.dueAtEpochMillis?.let { localizedTaskDateTime(it, task.isAllDay) }
                     ?: stringResource(R.string.dash_group_no_date),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1706,7 +1704,7 @@ private fun TaskGridCard(
                     Text(
                         task.category,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.tertiary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1714,6 +1712,13 @@ private fun TaskGridCard(
             }
         }
     }
+}
+
+/** Lets a row begin [reach] before its column does, without moving the end of the row. */
+private fun Modifier.absorbStart(reach: Dp): Modifier = layout { measurable, constraints ->
+    val extra = reach.roundToPx()
+    val placeable = measurable.measure(constraints.offset(horizontal = extra))
+    layout((placeable.width - extra).coerceAtLeast(0), placeable.height) { placeable.placeRelative(-extra, 0) }
 }
 
 /**
@@ -1731,28 +1736,33 @@ private fun CountdownRoad(
 ) {
     val numeralMode = LocalNumeralMode.current
     IosGroup(modifier) {
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = MarbleSpacing.sm, vertical = MarbleSpacing.lg),
-            verticalAlignment = Alignment.Top,
-        ) {
-            RoadStop(title = stringResource(R.string.dash_days_today), days = null, first = true, last = countdowns.isEmpty())
-            countdowns.forEachIndexed { index, task ->
-                // "Now" comes from the screen's ticking state, not a fresh clock read mid-composition (D-8).
-                val due = task.dueAtEpochMillis ?: nowEpochMillis
-                val calendarDays = calendarDaysUntil(due, nowEpochMillis)
-                // Full days, as on the countdown above: 23 days and 18 hours are not 24 days here and 23 there.
-                val days = ((due - nowEpochMillis) / 86_400_000L).coerceAtLeast(1L)
-                RoadStop(
-                    title = task.title,
-                    // Today and tomorrow have a name.
-                    days = if (calendarDays > 1L) TextNormalizer.formatDigits(days.toString(), numeralMode) else null,
-                    near = daysLeftLabel(calendarDays).takeIf { calendarDays <= 1L },
-                    unit = stringResource(if (days == 1L) R.string.dash_road_one_day else R.string.dash_road_day),
-                    first = false,
-                    last = index == countdowns.lastIndex,
-                    onClick = { onOpenFocus(task) },
-                    onLongPress = { onEdit(task) },
-                )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // Few stops share the whole width; many keep a readable one and scroll.
+            val stopWidth = ((maxWidth - MarbleSpacing.sm * 2) / (countdowns.size + 1)).coerceAtLeast(96.dp)
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = MarbleSpacing.sm, vertical = MarbleSpacing.lg),
+                verticalAlignment = Alignment.Top,
+            ) {
+                RoadStop(title = stringResource(R.string.dash_days_today), width = stopWidth, days = null, first = true, last = countdowns.isEmpty())
+                countdowns.forEachIndexed { index, task ->
+                    // "Now" comes from the screen's ticking state, not a fresh clock read mid-composition (D-8).
+                    val due = task.dueAtEpochMillis ?: nowEpochMillis
+                    val calendarDays = calendarDaysUntil(due, nowEpochMillis)
+                    // Full days, as on the countdown above: 23 days and 18 hours are not 24 days here and 23 there.
+                    val days = ((due - nowEpochMillis) / 86_400_000L).coerceAtLeast(1L)
+                    RoadStop(
+                        title = task.title,
+                        width = stopWidth,
+                        // Today and tomorrow have a name.
+                        days = if (calendarDays > 1L) TextNormalizer.formatDigits(days.toString(), numeralMode) else null,
+                        near = daysLeftLabel(calendarDays).takeIf { calendarDays <= 1L },
+                        unit = stringResource(if (days == 1L) R.string.dash_road_one_day else R.string.dash_road_day),
+                        first = false,
+                        last = index == countdowns.lastIndex,
+                        onClick = { onOpenFocus(task) },
+                        onLongPress = { onEdit(task) },
+                    )
+                }
             }
         }
     }
@@ -1769,6 +1779,7 @@ internal fun calendarDaysUntil(due: Long, now: Long, zone: ZoneId = ZoneId.syste
 @Composable
 private fun RoadStop(
     title: String,
+    width: Dp,
     days: String?,
     first: Boolean,
     last: Boolean,
@@ -1782,7 +1793,7 @@ private fun RoadStop(
     val ground = MaterialTheme.colorScheme.surface
     Column(
         Modifier
-            .width(if (first) 72.dp else 104.dp)
+            .width(width)
             .clip(MaterialTheme.shapes.medium)
             .then(if (onClick != null) Modifier.combinedClickable(onClick = onClick, onLongClick = onLongPress, role = Role.Button) else Modifier)
             .padding(vertical = MarbleSpacing.sm),

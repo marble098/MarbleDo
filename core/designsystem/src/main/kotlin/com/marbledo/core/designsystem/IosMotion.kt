@@ -116,6 +116,29 @@ object IosMotion {
         }
     }
 
+    /**
+     * The next or the previous one of the same kind, such as a month: both travel the whole width side
+     * by side, and nothing dims.
+     */
+    fun turn(forward: Boolean, rtl: Boolean): ContentTransform {
+        val from = if (forward != rtl) 1 else -1
+        return ContentTransform(
+            targetContentEnter = slideInHorizontally(spring(0.42f)) { width -> width * from },
+            initialContentExit = slideOutHorizontally(spring(0.42f)) { width -> -width * from },
+            sizeTransform = SizeTransform(clip = true) { _, _ -> spring(0.42f) },
+        )
+    }
+
+    /**
+     * One thing in the place of another: a title, a panel inside a card. The old one is gone before the
+     * new one shows, so two texts never lie on top of each other, and the size follows on a spring.
+     */
+    fun swap(): ContentTransform = ContentTransform(
+        targetContentEnter = fadeIn(tween(180, delayMillis = 90)),
+        initialContentExit = fadeOut(tween(90)),
+        sizeTransform = SizeTransform(clip = false) { _, _ -> spring(0.36f) },
+    )
+
     /** What every transition becomes when the user asked for less motion. */
     fun none(): ContentTransform = ContentTransform(EnterTransition.None, ExitTransition.None)
 

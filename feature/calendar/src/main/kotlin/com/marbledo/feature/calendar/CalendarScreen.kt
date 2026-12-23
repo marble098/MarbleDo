@@ -1,5 +1,11 @@
 package com.marbledo.feature.calendar
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import com.marbledo.core.designsystem.IosIconButton
+import com.marbledo.core.designsystem.IosSpinner
+import kotlin.math.abs
 import com.marbledo.core.designsystem.IosMotion
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.marbledo.core.designsystem.iosTopFade
@@ -26,7 +32,6 @@ import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.AccountBalance
 import com.marbledo.core.designsystem.IosColors
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,8 +70,6 @@ import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import com.marbledo.core.designsystem.IosChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -421,11 +424,22 @@ fun CalendarScreen(
                             contentPadding = PaddingValues(horizontal = MarbleSpacing.sm, vertical = MarbleSpacing.md),
                         ) {
                             WeekdayHeader(weekStartsSaturday, thursdayWeekendEnabled)
-                            Column(
+                            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+                            val still = LocalReduceMotion.current
+                            AnimatedContent(
+                                targetState = monthData,
+                                contentKey = { it.year * 12 + it.monthIndex },
+                                transitionSpec = {
+                                    val forward = targetState.year * 12 + targetState.monthIndex > initialState.year * 12 + initialState.monthIndex
+                                    if (still) IosMotion.none() else IosMotion.turn(forward, rtl)
+                                },
+                                modifier = Modifier.monthSwipe(rtl) { step -> monthOffset += step },
+                                label = "month",
+                            ) { month -> Column(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
-                                monthData.cells.chunked(7).forEach { week ->
+                                month.cells.chunked(7).forEach { week ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -451,7 +465,7 @@ fun CalendarScreen(
                                         }
                                     }
                                 }
-                            }
+                            } }
                         }
                     }
                     item {
@@ -886,9 +900,10 @@ private fun CalendarCommandCard(
                     color = colors.onSurfaceVariant,
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
-                Crossfade(
+                val still = LocalReduceMotion.current
+                AnimatedContent(
                     targetState = monthLabel,
-                    animationSpec = MarbleMotion.effects(),
+                    transitionSpec = { if (still) IosMotion.none() else IosMotion.swap() },
                     label = "calendarMonthLabel",
                 ) { label ->
                     Text(
@@ -994,7 +1009,7 @@ private fun OccasionBrowseToolbar(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        IconButton(onClick = onToggleSearch) {
+        IosIconButton(onClick = onToggleSearch) {
             Icon(
                 if (searchOpen) Icons.Outlined.Close else Icons.Outlined.Search,
                 contentDescription = stringResource(R.string.calendar_search_occasions),
@@ -1002,7 +1017,7 @@ private fun OccasionBrowseToolbar(
             )
         }
         Box {
-            IconButton(onClick = onOpenFilters) {
+            IosIconButton(onClick = onOpenFilters) {
                 Icon(
                     Icons.Outlined.FilterAlt,
                     contentDescription = stringResource(R.string.calendar_filters_title),
@@ -1025,19 +1040,34 @@ private fun OccasionBrowseToolbar(
                 }
             }
         }
-        IconButton(enabled = canExport && !exportInProgress, onClick = onExport) {
-                if (exportInProgress) {
-                    // Material 3 Expressive replaces the indeterminate spinner with a loading
-                    // indicator that morphs between rounded polygons.
-                    LoadingIndicator(modifier = Modifier.size(20.dp))
-                } else {
+        IosIconButton(onClick = onExport, enabled = canExport && !exportInProgress) {
+            if (exportInProgress) {
+                IosSpinner()
+            } else {
                 Icon(
                     Icons.Outlined.IosShare,
                     contentDescription = stringResource(R.string.calendar_export_ics),
-                    tint = MaterialTheme.colorScheme.primary.copy(alpha = if (canExport) 1f else 0.4f),
+                    tint = MaterialTheme.colorScheme.primary,
                 )
             }
         }
+    }
+}
+
+/**
+ * A flick over the grid turns the month, the way a page is turned in the reading direction. It is
+ * counted when the finger lifts, so a slow drag that comes back changes nothing.
+ */
+private fun Modifier.monthSwipe(rtl: Boolean, onStep: (Int) -> Unit): Modifier = pointerInput(rtl) {
+    var travelled = 0f
+    detectHorizontalDragGestures(
+        onDragStart = { travelled = 0f },
+        onDragEnd = {
+            if (abs(travelled) > 56.dp.toPx()) onStep(if ((travelled > 0f) == rtl) 1 else -1)
+        },
+    ) { change, amount ->
+        change.consume()
+        travelled += amount
     }
 }
 
@@ -1096,10 +1126,9 @@ private fun DayCellView(
         selected -> colors.onPrimary
         cell.isToday -> colors.onPrimaryContainer
         !cell.inDisplayedMonth -> colors.onSurface.copy(alpha = 0.62f)
-        // Weekends are a property of the date, not an error; semantic red on a whole column read as
-        // "something is wrong with these days". The holiday stays red because it is a real state.
-        isHoliday -> colors.error
-        isWeekend -> colors.onSurface.copy(alpha = 0.78f)
+        // Closed days are red, as on every printed Iranian calendar, under the red name of their
+        // column. A greyed Friday looked like a day of the next month. A holiday is bold as well.
+        isHoliday || isWeekend -> colors.error
         else -> colors.onSurface
     }
     val animatedBackground by animateColorAsState(numberBackground, MarbleMotion.fastEffects(), label = "dayCellBackground")
@@ -1153,11 +1182,9 @@ private fun DayCellView(
             )
         }
         // One tidy strip: at most three dots, one per distinct category, plus a task dot (V-6).
-        if (cell.inDisplayedMonth) {
-            EnhancedDayBloomDot(occasions = occasions, taskCount = cell.taskCount)
-        } else {
-            // Keep every row the same height so the grid never jumps between weeks.
-            Box(Modifier.height(8.dp))
+        // The strip keeps its height when it is empty, so every week of the month is equally tall.
+        Box(Modifier.height(8.dp), contentAlignment = Alignment.Center) {
+            if (cell.inDisplayedMonth) EnhancedDayBloomDot(occasions = occasions, taskCount = cell.taskCount)
         }
     }
 }
@@ -1357,7 +1384,7 @@ private fun DayNote(text: String) {
 
 @Composable
 private fun FavoriteStar(isFavorite: Boolean, onToggle: () -> Unit) {
-    IconButton(onClick = onToggle) {
+    IosIconButton(onClick = onToggle) {
         Icon(
             if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
             contentDescription = stringResource(

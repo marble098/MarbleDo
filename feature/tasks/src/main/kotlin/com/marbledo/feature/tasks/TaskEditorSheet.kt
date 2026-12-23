@@ -1,5 +1,8 @@
 package com.marbledo.feature.tasks
 
+import androidx.compose.foundation.layout.PaddingValues
+import com.marbledo.core.designsystem.iosBleed
+import com.marbledo.core.designsystem.IosIconButton
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.foundation.selection.toggleable
@@ -51,8 +54,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.marbledo.core.designsystem.IosChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import com.marbledo.core.designsystem.IosSheet
 import com.marbledo.core.designsystem.IosTextField
@@ -328,7 +329,7 @@ fun TaskEditorSheet(
                                 singleLine = true,
                                 modifier = Modifier.weight(1f),
                             )
-                            IconButton(onClick = { checklist.removeAt(index) }) {
+                            IosIconButton(onClick = { checklist.removeAt(index) }) {
                                 Icon(
                                     Icons.Outlined.Close,
                                     contentDescription = stringResource(R.string.tasks_checklist_remove),
@@ -391,7 +392,7 @@ fun TaskEditorSheet(
                         supportingText = if (linkValid) null else ({ Text(stringResource(R.string.tasks_link_invalid)) }),
                         trailingIcon = {
                             if (linkValid && link.isNotBlank()) {
-                                IconButton(onClick = { runCatching { uriHandler.openUri(link.trim()) } }) {
+                                IosIconButton(onClick = { runCatching { uriHandler.openUri(link.trim()) } }) {
                                     Icon(
                                         Icons.Outlined.OpenInNew,
                                         contentDescription = stringResource(R.string.tasks_link_open),
@@ -412,7 +413,7 @@ fun TaskEditorSheet(
                             onClickLabel = stringResource(R.string.tasks_attachment_open),
                             onClick = { openAttachment(context, uriString) },
                             trailing = {
-                                IconButton(onClick = { attachment = null }) {
+                                IosIconButton(onClick = { attachment = null }) {
                                     Icon(
                                         Icons.Outlined.Close,
                                         contentDescription = stringResource(R.string.tasks_attachment_remove),
@@ -431,7 +432,11 @@ fun TaskEditorSheet(
                 }
 
                 SheetSection(stringResource(R.string.tasks_color)) {
-                    LazyRow(modifier = Modifier.selectableGroup()) {
+                    LazyRow(
+                        // The first dot, not its 48 dp tap area, stands on the margin.
+                        modifier = Modifier.iosBleed().selectableGroup(),
+                        contentPadding = PaddingValues(horizontal = MarbleSpacing.lg - 7.dp),
+                    ) {
                         itemsIndexed(taskColorOptions) { index, option ->
                             val selectedSwatch = colorArgb == option
                             val colorLabel = stringResource(
@@ -488,7 +493,7 @@ fun TaskEditorSheet(
                     }
                 }
             }
-            HorizontalDivider()
+            IosSeparator(startInset = 0.dp)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically,

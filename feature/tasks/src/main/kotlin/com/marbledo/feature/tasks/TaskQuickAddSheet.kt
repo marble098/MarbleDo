@@ -1,5 +1,8 @@
 package com.marbledo.feature.tasks
 
+import androidx.compose.foundation.layout.PaddingValues
+import com.marbledo.core.designsystem.iosBleed
+import com.marbledo.core.designsystem.IosIconButton
 import androidx.compose.foundation.layout.ColumnScope
 import com.marbledo.core.designsystem.IosSwitchRow
 import com.marbledo.core.designsystem.IosSegmentedControl
@@ -28,7 +31,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -41,7 +43,6 @@ import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.marbledo.core.designsystem.IosChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import com.marbledo.core.designsystem.IosSheet
 import com.marbledo.core.designsystem.IosTextField
@@ -336,7 +337,7 @@ fun TaskQuickAddSheet(
             modifier = Modifier.padding(horizontal = MarbleSpacing.sm),
             leading = { IosTextButton(onClick = onDismiss) { Text(stringResource(R.string.tasks_cancel)) } },
             trailing = {
-                IconButton(onClick = { showVoiceGuide = true }) {
+                IosIconButton(onClick = { showVoiceGuide = true }) {
                     Icon(Icons.Outlined.Mic, contentDescription = stringResource(R.string.tasks_voice_input), tint = MaterialTheme.colorScheme.primary)
                 }
             },
@@ -361,7 +362,7 @@ fun TaskQuickAddSheet(
                     placeholder = { Text(stringResource(R.string.tasks_quick_add_hint), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                     trailingIcon = {
                         if (input.isNotBlank()) {
-                            IconButton(onClick = { input = "" }) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.tasks_clear_input)) }
+                            IosIconButton(onClick = { input = "" }) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.tasks_clear_input)) }
                         }
                     },
                     singleLine = true,
@@ -573,7 +574,11 @@ internal fun SheetSection(title: String, content: @Composable ColumnScope.() -> 
 /** The user's categories as chips, with "none" first and "new" last. */
 @Composable
 internal fun CategoryChips(categories: List<String>, selected: String, onSelect: (String) -> Unit, onCreate: () -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
+    LazyRow(
+        modifier = Modifier.iosBleed(),
+        contentPadding = PaddingValues(horizontal = MarbleSpacing.lg),
+        horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
+    ) {
         item {
             IosChip(
                 selected = selected.isBlank(),

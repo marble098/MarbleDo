@@ -20,6 +20,9 @@ import com.marbledo.core.designsystem.IosAlert
 import com.marbledo.core.designsystem.IosColors
 import com.marbledo.core.designsystem.IosRow
 import com.marbledo.core.designsystem.IosGroup
+import com.marbledo.core.designsystem.IosMotion
+import com.marbledo.core.designsystem.iosBleed
+import androidx.compose.animation.AnimatedVisibility
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -129,7 +132,11 @@ internal fun ScheduleTimeline(
     fun digits(text: String) = TextNormalizer.formatDigits(text, settings.numeralMode)
     Column(verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
         IosSectionHeader(stringResource(R.string.horizon_title))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
+        LazyRow(
+            modifier = Modifier.iosBleed(),
+            horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
+            contentPadding = PaddingValues(horizontal = MarbleSpacing.lg),
+        ) {
             item {
                 IosChip(
                     selected = includeOverdue,
@@ -159,7 +166,12 @@ internal fun ScheduleTimeline(
                 Text(stringResource(R.string.horizon_empty), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             }
         } else {
-            LazyRow(state = listState, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyRow(
+                state = listState,
+                modifier = Modifier.iosBleed(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = MarbleSpacing.lg),
+            ) {
                 items(ordered, key = { it.id }) { task ->
                     TimelineCard(
                         task = task,
@@ -288,9 +300,13 @@ internal fun ComingEventsCard(index: OccasionIndex, year: Int, today: Long, favo
     }
     val colors = MaterialTheme.colorScheme
     fun digits(text: String) = TextNormalizer.formatDigits(text, settings.numeralMode)
+    // Said once under the list, not under the name of every lunar occasion in it.
+    val shown = if (expanded) rows else rows.take(NEAR_PREVIEW)
+    val lunar = shown.any { it.occasion.calendar == OccasionCalendar.LUNAR }
+    val window = digits(stringResource(R.string.near_window, days))
     IosGroup(
         header = stringResource(R.string.near_title),
-        footer = digits(stringResource(R.string.near_window, days)),
+        footer = if (lunar) "$window. ${stringResource(R.string.near_lunar_note)}" else window,
         headerTrailing = {
             Text(
                 stringResource(R.string.near_customize),
@@ -300,7 +316,7 @@ internal fun ComingEventsCard(index: OccasionIndex, year: Int, today: Long, favo
             )
         },
     ) {
-        if (configure) {
+        AnimatedVisibility(visible = configure, enter = IosMotion.unfold(), exit = IosMotion.fold()) { Column {
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
                 contentPadding = PaddingValues(start = IosMetrics.inset, end = IosMetrics.inset, top = MarbleSpacing.md),
@@ -333,7 +349,7 @@ internal fun ComingEventsCard(index: OccasionIndex, year: Int, today: Long, favo
                 }
             }
             IosSeparator()
-        }
+        } }
         if (rows.isEmpty()) {
             Text(
                 stringResource(R.string.near_empty),
@@ -342,18 +358,20 @@ internal fun ComingEventsCard(index: OccasionIndex, year: Int, today: Long, favo
                 modifier = Modifier.padding(IosMetrics.inset),
             )
         }
-        val displayed = if (expanded) rows else rows.take(NEAR_PREVIEW)
-        displayed.forEachIndexed { index, item ->
+        @Composable
+        fun occasion(index: Int, item: UpcomingOccasion) {
             if (index > 0) IosSeparator(startInset = IosMetrics.tileSeparatorInset)
-            val date = PersianDateUtils.fullDateWithWeekday(item.epochMillis, settings.languageTag, settings.numeralMode, zone)
-            val note = stringResource(R.string.near_lunar_note)
             IosRow(
                 title = item.occasion.title(settings.languageTag),
-                subtitle = if (item.occasion.calendar == OccasionCalendar.LUNAR) "$date\n$note" else date,
+                subtitle = PersianDateUtils.fullDateWithWeekday(item.epochMillis, settings.languageTag, settings.numeralMode, zone),
                 icon = if (item.isFavorite) Icons.Outlined.Star else occasionIcon(item.occasion.category),
                 iconColor = if (item.isFavorite) IosColors.Yellow else occasionTile(item.occasion.category, item.occasion.isHoliday),
                 value = digits(if (item.daysUntil == 0L) stringResource(R.string.horizon_today) else stringResource(R.string.horizon_days, item.daysUntil)),
             )
+        }
+        rows.take(NEAR_PREVIEW).forEachIndexed { index, item -> occasion(index, item) }
+        AnimatedVisibility(visible = expanded, enter = IosMotion.unfold(), exit = IosMotion.fold()) {
+            Column { rows.drop(NEAR_PREVIEW).forEachIndexed { index, item -> occasion(NEAR_PREVIEW + index, item) } }
         }
         IosSeparator()
         if (rows.size > NEAR_PREVIEW) {

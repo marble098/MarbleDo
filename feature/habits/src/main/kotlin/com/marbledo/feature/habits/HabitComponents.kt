@@ -1,8 +1,10 @@
 package com.marbledo.feature.habits
 
+import androidx.compose.ui.draw.drawBehind
+import com.marbledo.core.designsystem.IosMotion
+import com.marbledo.core.designsystem.IosTick
+import java.time.LocalDate
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.foundation.layout.heightIn
 import com.marbledo.core.designsystem.iosFill
 import com.marbledo.core.designsystem.IosStepper
@@ -10,15 +12,8 @@ import com.marbledo.core.designsystem.IosProgressBar
 import com.marbledo.core.designsystem.IosSectionFooter
 import com.marbledo.core.designsystem.IosMetrics
 import com.marbledo.core.designsystem.IosExpandChevron
-import com.marbledo.core.designsystem.IosColors
 import com.marbledo.core.designsystem.IosGroup
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,7 +55,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -153,19 +147,17 @@ fun HabitRing(
                 style = Stroke(width = stroke, cap = StrokeCap.Round),
             )
             if (animated > 0f) {
-                // sweepGradient starts at 3 o'clock; rotate it so the highlight begins at the top
-                // with the arc instead of jumping halfway around the ring.
-                rotate(degrees = -90f, pivot = center) {
-                    drawArc(
-                        brush = Brush.sweepGradient(listOf(palette.accent.copy(alpha = 0.55f), palette.accent)),
-                        startAngle = 0f,
-                        sweepAngle = 360f * animated,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = stroke, cap = StrokeCap.Round),
-                    )
-                }
+                // One flat colour. A sweep gradient painted the round start of the arc in its last
+                // colour, which left a dark dot at twelve o'clock.
+                drawArc(
+                    color = palette.accent,
+                    startAngle = -90f,
+                    sweepAngle = 360f * animated,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round),
+                )
             }
         }
         content()
@@ -213,43 +205,55 @@ private fun heatColorFor(day: HabitDay?, palette: HabitPalette): Color {
     }
 }
 
-/** The current week at a glance: seven dots, today outlined. */
+/**
+ * Seven days at a glance, each a small ring that closes as far as the day was kept. A whole day is a
+ * filled disc with a tick, a day without a plan only a faint outline, and today carries the accent on
+ * its name.
+ */
 @Composable
 fun HabitWeekStrip(
     days: List<HabitDay>,
     palette: HabitPalette,
     languageTag: String,
     modifier: Modifier = Modifier,
+    today: LocalDate = LocalDate.now(),
 ) {
     Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         days.forEach { day ->
-            val isToday = day.state == HabitDayState.TODAY
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val isToday = day.date == today
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     weekdayShortLabel(day.date.dayOfWeek.value, languageTag),
                     style = MaterialTheme.typography.labelSmall,
-                    color = palette.muted,
+                    fontWeight = if (isToday) FontWeight.Bold else null,
+                    color = if (isToday) palette.accent else palette.muted,
                 )
-                Spacer(Modifier.height(6.dp))
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .then(if (isToday) Modifier.border(1.5.dp, palette.accent, CircleShape) else Modifier)
-                        .background(heatColorFor(day, palette)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (day.state == HabitDayState.DONE) {
-                        Icon(
-                            Icons.Outlined.Check,
-                            contentDescription = null,
-                            tint = palette.backgroundTop,
-                            modifier = Modifier.size(15.dp),
-                        )
-                    }
-                }
+                HabitDayRing(day, palette)
             }
         }
+    }
+}
+
+@Composable
+private fun HabitDayRing(day: HabitDay, palette: HabitPalette) {
+    val share by animateFloatAsState(day.share.coerceIn(0f, 1f), MarbleMotion.spatial(), label = "habitDay")
+    val planned = day.state != HabitDayState.OFF && day.state != HabitDayState.FUTURE
+    val done = day.state == HabitDayState.DONE
+    Box(
+        Modifier.size(32.dp).drawBehind {
+            if (done) {
+                drawCircle(palette.accent)
+            } else {
+                val line = (if (planned) 4.dp else 1.5.dp).toPx()
+                val ring = Size(size.width - line, size.height - line)
+                val corner = Offset(line / 2f, line / 2f)
+                drawArc(palette.track, 0f, 360f, false, corner, ring, style = Stroke(line))
+                if (share > 0f) drawArc(palette.accent, -90f, 360f * share, false, corner, ring, style = Stroke(line, cap = StrokeCap.Round))
+            }
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (done) Icon(Icons.Outlined.Check, contentDescription = null, tint = palette.backgroundTop, modifier = Modifier.size(17.dp))
     }
 }
 
@@ -443,7 +447,6 @@ fun HabitDrawer(
     caption: String? = null,
     icon: ImageVector,
     expanded: Boolean,
-    reduceMotion: Boolean,
     palette: HabitPalette,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
@@ -473,14 +476,8 @@ fun HabitDrawer(
         }
         AnimatedVisibility(
             visible = expanded,
-            // Effects and spatial movement come from the theme's motion scheme, so the drawer
-            // opens with the same timing as every other surface in the app (principle 6).
-            enter = if (reduceMotion) EnterTransition.None else {
-                fadeIn(MarbleMotion.effects()) + expandVertically(MarbleMotion.spatial())
-            },
-            exit = if (reduceMotion) ExitTransition.None else {
-                fadeOut(MarbleMotion.effects()) + shrinkVertically(MarbleMotion.spatial())
-            },
+            enter = IosMotion.unfold(),
+            exit = IosMotion.fold(),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 IosGroup { content() }
@@ -619,21 +616,18 @@ private fun HabitDayControl(
                 )
             }
         } else {
+            val markLabel = stringResource(R.string.habit_mark_done)
             Box(
                 modifier = Modifier
                     // 48dp target: 46dp was one of the smallest touch targets left in the app
                     // (docs/UI_COUNCIL_REVIEW.md, D-1).
                     .size(48.dp)
                     .clip(CircleShape)
+                    .semantics { contentDescription = markLabel }
                     .toggleable(value = stats.todayDone, role = Role.Checkbox) { onToggleDone() },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    if (stats.todayDone) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                    contentDescription = stringResource(R.string.habit_mark_done),
-                    tint = if (stats.todayDone) IosColors.Green else MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.size(28.dp),
-                )
+                IosTick(checked = stats.todayDone, size = 28.dp)
             }
         }
     }
@@ -776,7 +770,9 @@ private fun habitMetaLine(
         stringResource(R.string.habit_stat_streak)
     }
     val phase = habitPhaseLabel(stats.phase)
-    return "$unit $streak · $phase"
+    // "Current run 0" says nothing; before the first kept day the phase is the whole story.
+    val run = if (habit.kind == HabitKind.QUIT) stats.cleanDays else stats.currentStreak
+    return if (run == 0) phase else "$unit $streak · $phase"
 }
 
 @Composable

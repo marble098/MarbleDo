@@ -98,6 +98,18 @@ fun priorityColor(priority: TaskPriority): Color {
     }
 }
 
+/** The ring of a task's tick: its own colour when it has one, otherwise how urgent it is. */
+@Composable
+fun taskTickColor(task: Task): Color = when {
+    task.colorArgb != DEFAULT_TASK_COLOR_ARGB -> Color(task.colorArgb.toInt())
+    task.priority == TaskPriority.NORMAL -> MaterialTheme.colorScheme.outline
+    else -> priorityColor(task.priority)
+}
+
+/** What the tick fills with once the task is done. */
+fun taskTickFill(task: Task): Color =
+    if (task.colorArgb == DEFAULT_TASK_COLOR_ARGB) IosColors.Green else Color(task.colorArgb.toInt())
+
 @Composable
 fun priorityLabel(priority: TaskPriority): String = when (priority) {
     TaskPriority.LOW -> stringResource(R.string.tasks_priority_low)
@@ -167,12 +179,7 @@ fun TaskRowCard(
     last: Boolean = true,
 ) {
     var menuExpanded by rememberSaveable(task.id) { mutableStateOf(false) }
-    // A task keeps its own colour when it has one; otherwise the ring says how urgent it is.
-    val tickColor = when {
-        task.colorArgb != DEFAULT_TASK_COLOR_ARGB -> Color(task.colorArgb.toInt())
-        task.priority == TaskPriority.NORMAL -> MaterialTheme.colorScheme.outline
-        else -> priorityColor(task.priority)
-    }
+    val tickColor = taskTickColor(task)
     val hasCountdown = task.dueAtEpochMillis != null && task.countdownEnabled
     val numeralMode = LocalNumeralMode.current
     val zone = remember { ZoneId.systemDefault() }
@@ -272,7 +279,7 @@ fun TaskRowCard(
             ) {
                 IosTick(
                     checked = task.isCompleted,
-                    fill = if (task.colorArgb == DEFAULT_TASK_COLOR_ARGB) IosColors.Green else tickColor,
+                    fill = taskTickFill(task),
                     ring = tickColor,
                 )
             }

@@ -405,7 +405,7 @@
     <string name="dash_hero_today_label">کارهای امروز</string>
     <string name="dash_hero_open_count">%1$d کار مانده</string>
     <string name="dash_hero_all_done">همه انجام شد</string>
-    <string name="dash_progress_done_total">%1$d از %2$d انجام شد</string>
+    <string name="dash_progress_done_total">همهٔ کارها · %1$d از %2$d انجام شد</string>
     <string name="dash_add_first_task">افزودن اولین کار</string>
     <string name="finance_sort_due">سررسید</string>
     <string name="finance_sort_amount">مبلغ</string>

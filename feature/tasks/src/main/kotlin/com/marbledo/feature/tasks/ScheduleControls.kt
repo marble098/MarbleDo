@@ -1,11 +1,14 @@
 package com.marbledo.feature.tasks
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import com.marbledo.core.designsystem.IosChip
+import com.marbledo.core.designsystem.iosBleed
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.marbledo.core.designsystem.MarbleSpacing
 import com.marbledo.domain.model.NumeralMode
@@ -51,6 +54,8 @@ internal fun ScheduleQuickChips(
 ) {
     val hasSchedule = !schedule.isEmpty
     LazyRow(
+        modifier = Modifier.iosBleed(),
+        contentPadding = PaddingValues(horizontal = MarbleSpacing.lg),
         horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
     ) {
         item {
@@ -80,12 +85,15 @@ internal fun ScheduleQuickChips(
         }
     }
     LazyRow(
+        modifier = Modifier.iosBleed(),
+        contentPadding = PaddingValues(horizontal = MarbleSpacing.lg),
         horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
     ) {
         item {
             IosChip(
-                selected = hasSchedule && schedule.time == null,
-                onClick = { onPickTime(null) },
+                // No hour is "anytime" also while there is no day yet: a row of choices always shows its answer.
+                selected = schedule.time == null,
+                onClick = { if (hasSchedule) onPickTime(null) },
                 label = { Text(stringResource(R.string.tasks_anytime)) },
             )
         }

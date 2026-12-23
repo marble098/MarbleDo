@@ -1,9 +1,9 @@
 package com.marbledo.feature.calendar
 
+import com.marbledo.core.designsystem.IosIconButton
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.outlined.Timer
 import com.marbledo.core.designsystem.iosPositive
 import com.marbledo.core.designsystem.MarbleSpacing
@@ -95,7 +95,7 @@ fun OccasionPlanSheet(
             modifier = Modifier.padding(horizontal = MarbleSpacing.sm),
             leading = { IosTextButton(onClick = onDismiss) { Text(stringResource(R.string.calendar_close)) } },
             trailing = {
-                IconButton(onClick = onToggleFavorite) {
+                IosIconButton(onClick = onToggleFavorite) {
                     Icon(
                         if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
                         contentDescription = stringResource(if (isFavorite) R.string.calendar_favorite_remove else R.string.calendar_favorite_add),

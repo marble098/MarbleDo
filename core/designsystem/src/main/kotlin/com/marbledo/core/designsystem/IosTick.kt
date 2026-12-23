@@ -1,5 +1,11 @@
 package com.marbledo.core.designsystem
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
@@ -57,3 +63,36 @@ fun IosTick(
         }
     }
 }
+
+/** The system's activity indicator: eight spokes, one step at a time, the leading one the darkest. */
+@Composable
+fun IosSpinner(modifier: Modifier = Modifier, size: Dp = 20.dp, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    val turn = if (LocalReduceMotion.current) {
+        0f
+    } else {
+        rememberInfiniteTransition(label = "iosSpinner").animateFloat(
+            initialValue = 0f,
+            targetValue = SPOKES.toFloat(),
+            animationSpec = infiniteRepeatable(tween(800, easing = LinearEasing)),
+            label = "iosSpinnerTurn",
+        ).value
+    }
+    Canvas(modifier.size(size)) {
+        val unit = this.size.minDimension
+        val lead = turn.toInt()
+        repeat(SPOKES) { spoke ->
+            val age = (lead - spoke).mod(SPOKES)
+            rotate(360f / SPOKES * spoke) {
+                drawLine(
+                    color = color.copy(alpha = 1f - age * 0.11f),
+                    start = Offset(unit / 2f, unit * 0.06f),
+                    end = Offset(unit / 2f, unit * 0.26f),
+                    strokeWidth = unit * 0.1f,
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
+    }
+}
+
+private const val SPOKES = 8

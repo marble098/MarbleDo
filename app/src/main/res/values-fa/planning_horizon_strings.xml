@@ -23,7 +23,7 @@
     <string name="near_global">جهانی</string>
     <string name="near_important">فقط مهم‌ها</string>
     <string name="near_empty">در این بازه مناسبتی مطابق فیلتر نیست. منابع و فیلتر تقویم را بررسی کنید.</string>
-    <string name="near_lunar_note">تاریخ قمری؛ تابع تأیید رسمی</string>
+    <string name="near_lunar_note">تاریخ‌های قمری تابع تأیید رسمی‌اند.</string>
     <string name="near_less">نمایش کمتر</string>
     <string name="near_more">نمایش هر %1$d مناسبت</string>
     <string name="near_calendar">باز کردن تقویم</string>
