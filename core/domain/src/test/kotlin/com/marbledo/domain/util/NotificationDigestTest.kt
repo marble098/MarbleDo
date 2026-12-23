@@ -54,6 +54,20 @@ class NotificationDigestTest {
     }
 
     @Test
+    fun `a picked day names only its own payments`() {
+        val debts = listOf(
+            Debt(1, "Rent", 900.0, dueAtEpochMillis = at(5)),
+            Debt(2, "Small", 100.0, dueAtEpochMillis = at(5)),
+            Debt(3, "Late", 5000.0, dueAtEpochMillis = at(-2)),
+        )
+        val payment = NotificationDigest.paymentOn(debts, emptyList(), today.plusDays(5), today, zone)!!
+        assertEquals("Rent", payment.title)
+        assertEquals(1, payment.more)
+        assertEquals(5, payment.daysUntil)
+        assertNull(NotificationDigest.paymentOn(debts, emptyList(), today.plusDays(4), today, zone))
+    }
+
+    @Test
     fun `only habits to do today are counted`() {
         val water = Habit(1, "Water", tracking = HabitTracking.COUNT, dailyTarget = 8, startDate = "2026-12-01")
         val read = Habit(2, "Read", startDate = "2026-12-01")

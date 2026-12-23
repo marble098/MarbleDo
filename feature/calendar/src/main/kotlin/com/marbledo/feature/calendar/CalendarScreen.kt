@@ -1,5 +1,8 @@
 package com.marbledo.feature.calendar
 
+import com.marbledo.core.designsystem.IosMotion
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.marbledo.core.designsystem.iosTopFade
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.outlined.IosShare
@@ -405,8 +408,10 @@ fun CalendarScreen(
                 // vertically scrolling card under a weighted lazy grid, which trapped scroll
                 // gestures and crushed the grid in landscape (docs/UI_COUNCIL_REVIEW.md, C-3).
                 // 42 fixed cells do not need a lazy grid, so the month is plain rows now.
+                val monthList = rememberLazyListState()
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    state = monthList,
+                    modifier = Modifier.fillMaxWidth().weight(1f).iosTopFade(monthList),
                     contentPadding = PaddingValues(bottom = MarbleSpacing.lg + LocalGlassNavInset.current),
                     verticalArrangement = Arrangement.spacedBy(IosMetrics.groupGap),
                 ) {
@@ -502,8 +507,10 @@ fun CalendarScreen(
                         stringResource(R.string.calendar_holidays_count, monthHolidayDays).takeIf { monthHolidayDays > 0 },
                         stringResource(R.string.calendar_tasks_count, monthTasksCount).takeIf { monthTasksCount > 0 },
                     ).joinToString(" · ")
+                    val agendaList = rememberLazyListState()
                     LazyColumn(
-                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        state = agendaList,
+                        modifier = Modifier.fillMaxWidth().weight(1f).iosTopFade(agendaList),
                         contentPadding = PaddingValues(
                             start = MarbleSpacing.lg,
                             end = MarbleSpacing.lg,
@@ -567,7 +574,11 @@ fun CalendarScreen(
                             onExport(CalendarExportRequest("MarbleDo-$scopeLabel.ics", entries))
                         },
                     )
-                    AnimatedVisibility(visible = occasionSearchOpen || occasionQuery.isNotBlank()) {
+                    AnimatedVisibility(
+                        visible = occasionSearchOpen || occasionQuery.isNotBlank(),
+                        enter = IosMotion.unfold(),
+                        exit = IosMotion.fold(),
+                    ) {
                         IosSearchField(
                             value = occasionQuery,
                             onValueChange = { occasionQuery = it },
@@ -684,8 +695,10 @@ fun CalendarScreen(
                             Modifier.weight(1f),
                         )
                     } else {
+                        val occasionList = rememberLazyListState()
                         LazyColumn(
-                            modifier = Modifier.weight(1f),
+                            state = occasionList,
+                            modifier = Modifier.weight(1f).iosTopFade(occasionList),
                             contentPadding = PaddingValues(
                                 start = MarbleSpacing.lg,
                                 end = MarbleSpacing.lg,

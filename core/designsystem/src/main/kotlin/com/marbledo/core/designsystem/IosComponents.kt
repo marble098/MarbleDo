@@ -2,40 +2,18 @@
 
 package com.marbledo.core.designsystem
 
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.material.icons.outlined.UnfoldMore
-import androidx.compose.material.icons.outlined.ChevronLeft
-import kotlin.math.roundToInt
-import kotlin.math.abs
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.drop
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,13 +22,19 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -59,21 +43,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -81,33 +64,53 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
@@ -115,8 +118,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 
 // The controls an iOS Settings page is made of. Screens in every module build from these, so the
 // whole app shares one row height, one switch, one segmented control and one sheet.
@@ -155,20 +164,43 @@ fun IosLargeTitle(
                 modifier = Modifier.semantics { heading() },
             )
         }
-        actions?.invoke(this)
+        // The buttons are 48 dp targets around a smaller circle; the circle is what lines up with the
+        // edge of the blocks below.
+        if (actions != null) Row(Modifier.offset(x = CIRCLE_INSET + MarbleSpacing.xs), content = actions)
     }
 }
 
 /** The bar of a pushed page: a round back button and a centred title. */
 @Composable
-fun IosPageHeader(title: String, backLabel: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun IosPageHeader(title: String, backLabel: String, onBack: () -> Unit, modifier: Modifier = Modifier, state: LazyListState? = null) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Box(modifier.fillMaxWidth().heightIn(min = 52.dp), contentAlignment = Alignment.Center) {
+    // Pinned over a list, the bar gets its page colour only once rows are under it.
+    val veiled by remember(state) {
+        derivedStateOf { state != null && (state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0) }
+    }
+    val veil by animateFloatAsState(if (veiled) 1f else 0f, MarbleMotion.fastEffects(), label = "iosPageHeader")
+    val page = MaterialTheme.colorScheme.background
+    Box(
+        modifier
+            .fillMaxWidth()
+            .drawBehind {
+                if (veil > 0f) {
+                    val reach = size.height + 14.dp.toPx()
+                    drawRect(
+                        Brush.verticalGradient(0f to page.copy(alpha = veil), 0.76f to page.copy(alpha = veil), 1f to page.copy(alpha = 0f), endY = reach),
+                        size = Size(size.width, reach),
+                    )
+                }
+            }
+            .padding(horizontal = if (state != null) MarbleSpacing.lg else 0.dp)
+            .heightIn(min = IosMetrics.pageBar),
+        contentAlignment = Alignment.Center,
+    ) {
         IosCircleButton(
             icon = if (rtl) Icons.Outlined.ChevronRight else Icons.Outlined.ChevronLeft,
             contentDescription = backLabel,
             onClick = onBack,
-            modifier = Modifier.align(Alignment.CenterStart),
+            modifier = Modifier.align(Alignment.CenterStart).offset(x = -CIRCLE_INSET),
         )
         Text(
             title,
@@ -471,10 +503,19 @@ fun IosSwitchRow(
     iconColor: Color = IosColors.Blue,
     enabled: Boolean = true,
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val haptics = LocalHapticFeedback.current
     Row(
         modifier
             .fillMaxWidth()
-            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+            .toggleable(
+                value = checked,
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = { on -> haptics.performHapticFeedback(iosToggleHaptic(on)); onCheckedChange(on) },
+            )
             .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .heightIn(min = IosMetrics.rowHeight)
             .padding(horizontal = IosMetrics.inset, vertical = 10.dp),
@@ -483,7 +524,7 @@ fun IosSwitchRow(
     ) {
         if (icon != null) IosIconTile(icon, iconColor)
         IosRowText(title, subtitle, Modifier.weight(1f))
-        IosSwitch(checked = checked, onCheckedChange = null)
+        IosSwitch(checked = checked, onCheckedChange = null, interactionSource = interaction)
     }
 }
 
@@ -508,22 +549,27 @@ fun IosCheckRow(
     ) {
         leading?.invoke()
         IosRowText(title, subtitle, Modifier.weight(1f))
-        if (selected) {
-            Icon(
-                Icons.Outlined.Check,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp),
-            )
-        }
+        // The tick keeps its place when it is absent, so a longer title does not re-wrap on a tap.
+        val shown by animateFloatAsState(if (selected) 1f else 0f, MarbleMotion.fastEffects(), label = "iosTick")
+        Icon(
+            Icons.Outlined.Check,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(22.dp).graphicsLayer {
+                alpha = shown
+                scaleX = 0.7f + 0.3f * shown
+                scaleY = 0.7f + 0.3f * shown
+            },
+        )
     }
 }
 
 // ---- Controls -----------------------------------------------------------------------------------
 
 /**
- * The iOS toggle: a wide green track and a white pill that slides along it. Pass a null
- * [onCheckedChange] when the surrounding row already owns the toggle.
+ * The iOS toggle: a wide green track and a white pill that slides along it and stretches while a
+ * finger is on it. Pass a null [onCheckedChange] when the surrounding row already owns the toggle, and
+ * hand over the row's [interactionSource] so the pill still answers the finger.
  */
 @Composable
 fun IosSwitch(
@@ -531,39 +577,58 @@ fun IosSwitch(
     onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    interactionSource: MutableInteractionSource? = null,
 ) {
     val dark = iosIsDark()
     val on = if (dark) Color(0xFF30D158) else IosColors.Green
     val off = if (dark) Color(0xFF48484A) else Color(0xFFDCDCE0)
-    val track by animateColorAsState(if (checked) on else off, MarbleMotion.fastEffects(), label = "iosSwitchTrack")
-    val thumb by animateDpAsState(if (checked) 24.dp else 2.dp, MarbleMotion.spatial(), label = "iosSwitchThumb")
+    val interaction = interactionSource ?: remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val haptics = LocalHapticFeedback.current
+    val track by animateColorAsState(if (checked) on else off, MarbleMotion.effects(), label = "iosSwitchTrack")
+    val position by animateFloatAsState(if (checked) 1f else 0f, MarbleMotion.spatial(), label = "iosSwitchThumb")
+    val stretch by animateDpAsState(if (pressed && enabled) 5.dp else 0.dp, MarbleMotion.fastEffects(), label = "iosSwitchStretch")
     Box(
         modifier
             .then(
                 if (onCheckedChange != null) {
                     Modifier
                         .minimumInteractiveComponentSize()
-                        .clip(CircleShape)
-                        .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+                        .toggleable(
+                            value = checked,
+                            interactionSource = interaction,
+                            indication = null,
+                            enabled = enabled,
+                            role = Role.Switch,
+                            onValueChange = { next -> haptics.performHapticFeedback(iosToggleHaptic(next)); onCheckedChange(next) },
+                        )
                 } else {
                     Modifier
                 },
             )
-            .alpha(if (enabled) 1f else DISABLED_ALPHA)
-            .size(width = 62.dp, height = 28.dp)
-            .clip(CircleShape)
-            .background(track),
+            // One layer for the whole control: faded apart, the pill's shadow showed through it.
+            .graphicsLayer { alpha = if (enabled) 1f else DISABLED_ALPHA; clip = true; shape = CircleShape }
+            .size(width = SWITCH_WIDTH, height = 28.dp)
+            .drawBehind { drawRect(track) },
         contentAlignment = Alignment.CenterStart,
     ) {
+        val width = SWITCH_THUMB + stretch
         Box(
             Modifier
-                .offset(x = thumb)
-                .size(width = 36.dp, height = 24.dp)
-                .shadow(2.dp, CircleShape)
+                .offset { IntOffset((2.dp + (SWITCH_WIDTH - 4.dp - width) * position).roundToPx(), 0) }
+                .size(width = width, height = 24.dp)
+                .iosShadow(CircleShape, IosElevation.THUMB)
                 .background(Color.White, CircleShape),
         )
     }
 }
+
+private val SWITCH_WIDTH = 62.dp
+private val SWITCH_THUMB = 36.dp
+
+/** The tick a phone gives when something is switched on or off. */
+internal fun iosToggleHaptic(on: Boolean): HapticFeedbackType =
+    if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff
 
 /** A grey capsule with one raised segment. Segments are tabs for accessibility services. */
 @Composable
@@ -574,15 +639,7 @@ fun IosSegmentedControl(
     modifier: Modifier = Modifier,
     icons: List<ImageVector>? = null,
 ) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(CircleShape)
-            .background(iosFill())
-            .padding(3.dp)
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
+    IosSegmentTrack(count = options.size, selectedIndex = selectedIndex, modifier = modifier) {
         options.forEachIndexed { index, label ->
             val selected = index == selectedIndex
             IosSegment(
@@ -597,6 +654,50 @@ fun IosSegmentedControl(
     }
 }
 
+/**
+ * The capsule and the raised thumb of a segmented control. There is one thumb and it slides to the
+ * segment that was tapped; [content] is one [IosSegment] of equal weight per option on top of it.
+ */
+@Composable
+fun IosSegmentTrack(
+    count: Int,
+    selectedIndex: Int,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val position by animateFloatAsState(selectedIndex.coerceAtLeast(0).toFloat(), MarbleMotion.spatial(), label = "iosSegmentThumb")
+    val haptics = LocalHapticFeedback.current
+    var last by remember { mutableIntStateOf(selectedIndex) }
+    LaunchedEffect(selectedIndex) {
+        if (last != selectedIndex) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        last = selectedIndex
+    }
+    val raised = if (iosIsDark()) Color(0xFF636366) else Color.White
+    Layout(
+        contents = listOf(
+            { Box(Modifier.iosShadow(CircleShape, IosElevation.THUMB).background(raised, CircleShape)) },
+            {
+                // Touch feedback of a segment is the thumb coming over, not a grey flash.
+                CompositionLocalProvider(LocalIndication provides IosFadeIndication) {
+                    Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(SEGMENT_GAP), content = content)
+                }
+            },
+        ),
+        modifier = modifier.fillMaxWidth().clip(CircleShape).background(iosFill()).padding(3.dp),
+    ) { (thumb, row), constraints ->
+        val segments = row.first().measure(constraints)
+        val gap = SEGMENT_GAP.toPx()
+        val width = (segments.width - gap * (count - 1)) / count.coerceAtLeast(1)
+        val pill = thumb.first().measure(Constraints.fixed(width.roundToInt().coerceAtLeast(0), segments.height))
+        layout(segments.width, segments.height) {
+            if (selectedIndex >= 0) pill.placeRelative((position * (width + gap)).roundToInt(), 0)
+            segments.placeRelative(0, 0)
+        }
+    }
+}
+
+private val SEGMENT_GAP = 2.dp
+
 /** One segment. The caller supplies its width and its `selectable` through [modifier]. */
 @Composable
 fun IosSegment(
@@ -605,18 +706,8 @@ fun IosSegment(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
 ) {
-    val raised = if (iosIsDark()) Color(0xFF636366) else Color.White
-    val pill by animateColorAsState(
-        if (selected) raised else raised.copy(alpha = 0f),
-        MarbleMotion.fastEffects(),
-        label = "iosSegment",
-    )
     Column(
-        Modifier
-            .shadow(if (selected) 2.dp else 0.dp, CircleShape)
-            .clip(CircleShape)
-            .background(pill)
-            .then(modifier)
+        modifier
             .heightIn(min = 40.dp)
             .padding(horizontal = 6.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -625,6 +716,7 @@ fun IosSegment(
         if (icon != null) {
             Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp))
         } else {
+            // A word that does not fit gets a little smaller first; only then is it cut.
             Text(
                 label,
                 style = MaterialTheme.typography.labelLarge,
@@ -633,6 +725,11 @@ fun IosSegment(
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = MaterialTheme.typography.labelLarge.fontSize * 0.7f,
+                    maxFontSize = MaterialTheme.typography.labelLarge.fontSize,
+                    stepSize = 0.5.sp,
+                ),
             )
         }
     }
@@ -654,23 +751,31 @@ fun IosChip(
 ) {
     val colors = MaterialTheme.colorScheme
     val fill by animateColorAsState(
-        if (selected) colors.primary else iosFill().compositeOverSurface(),
-        MarbleMotion.fastEffects(),
+        if (selected) colors.primary else iosOpaqueFill(),
+        MarbleMotion.effects(),
         label = "iosChip",
     )
+    // The words change with the fill. Switching at once, they were white on grey for a moment.
+    val ink by animateColorAsState(if (selected) colors.onPrimary else colors.onSurface, MarbleMotion.effects(), label = "iosChipInk")
     Row(
         modifier
             .minimumInteractiveComponentSize()
-            .clip(CircleShape)
-            .background(fill)
-            .selectable(selected = selected, enabled = enabled, role = Role.Checkbox, onClick = onClick)
+            .selectable(
+                selected = selected,
+                interactionSource = null,
+                indication = CHIP_PRESS,
+                enabled = enabled,
+                role = Role.Checkbox,
+                onClick = onClick,
+            )
+            .drawBehind { drawRoundRect(fill, cornerRadius = CornerRadius(size.minDimension / 2)) }
             .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .heightIn(min = 34.dp)
             .padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        CompositionLocalProvider(LocalContentColor provides if (selected) colors.onPrimary else colors.onSurface) {
+        CompositionLocalProvider(LocalContentColor provides ink) {
             ProvideTextStyle(MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium)) {
                 leadingIcon?.invoke()
                 label()
@@ -680,16 +785,12 @@ fun IosChip(
     }
 }
 
-/** The fill colour made opaque, so an animated chip never blends through a transparent frame. */
+private val CHIP_PRESS = IosSinkIndication(depth = 0.05f)
+private val BUTTON_PRESS = IosSinkIndication(depth = 0.03f)
+
+/** The grey of a chip or a secondary button, made opaque so nothing shows through it in motion. */
 @Composable
-private fun Color.compositeOverSurface(): Color {
-    val base = if (iosIsDark()) Color(0xFF1C1C1E) else Color.White
-    return Color(
-        red = red * alpha + base.red * (1 - alpha),
-        green = green * alpha + base.green * (1 - alpha),
-        blue = blue * alpha + base.blue * (1 - alpha),
-    )
-}
+private fun iosOpaqueFill(): Color = iosFill().compositeOver(MaterialTheme.colorScheme.surface)
 
 enum class IosButtonStyle { FILLED, TINTED, GRAY, DESTRUCTIVE }
 
@@ -707,22 +808,17 @@ fun IosButton(
     val (container, ink) = when (style) {
         IosButtonStyle.FILLED -> colors.primary to colors.onPrimary
         IosButtonStyle.TINTED -> colors.primaryContainer to colors.onPrimaryContainer
-        IosButtonStyle.GRAY -> iosFill().compositeOverSurface() to colors.onSurface
+        IosButtonStyle.GRAY -> iosOpaqueFill() to colors.onSurface
         IosButtonStyle.DESTRUCTIVE -> colors.errorContainer to colors.onErrorContainer
     }
-    Button(
+    IosCapsule(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 50.dp),
+        modifier = modifier,
         enabled = enabled,
-        shape = CircleShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = container,
-            contentColor = ink,
-            disabledContainerColor = iosFill().compositeOverSurface(),
-            disabledContentColor = colors.onSurfaceVariant,
-        ),
-        elevation = null,
+        container = container,
+        ink = ink,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+        minHeight = 50.dp,
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.padding(end = 6.dp).size(20.dp))
@@ -752,15 +848,25 @@ fun IosTextButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     val inAlert = LocalIosAlertAction.current
-    TextButton(
-        onClick = onClick,
-        modifier = if (inAlert) modifier.fillMaxWidth().heightIn(min = 48.dp) else modifier,
-        enabled = enabled,
-        shape = CircleShape,
-        colors = if (inAlert) colors.copy(containerColor = iosFill(), disabledContainerColor = iosFill()) else colors,
-        contentPadding = contentPadding,
+    val ink = if (enabled) colors.contentColor else colors.disabledContentColor
+    Row(
+        modifier
+            .then(if (inAlert) Modifier.fillMaxWidth().heightIn(min = 48.dp) else Modifier.minimumInteractiveComponentSize())
+            .clickable(
+                interactionSource = null,
+                indication = if (inAlert) BUTTON_PRESS else IosFadeIndication,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .then(if (inAlert) Modifier.background(iosFill(), CircleShape) else Modifier)
+            .padding(contentPadding),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        ProvideTextStyle(MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)) { content() }
+        CompositionLocalProvider(LocalContentColor provides ink) {
+            ProvideTextStyle(MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)) { content() }
+        }
     }
 }
 
@@ -771,8 +877,9 @@ fun IosFilledButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+    minHeight: Dp = 48.dp,
     content: @Composable RowScope.() -> Unit,
-) = IosCapsule(onClick, modifier, enabled, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, contentPadding, content)
+) = IosCapsule(onClick, modifier, enabled, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, contentPadding, minHeight, content)
 
 /** The grey capsule beside a filled one. */
 @Composable
@@ -781,8 +888,9 @@ fun IosGrayButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+    minHeight: Dp = 48.dp,
     content: @Composable RowScope.() -> Unit,
-) = IosCapsule(onClick, modifier, enabled, iosFill().compositeOverSurface(), MaterialTheme.colorScheme.primary, contentPadding, content)
+) = IosCapsule(onClick, modifier, enabled, iosOpaqueFill(), MaterialTheme.colorScheme.primary, contentPadding, minHeight, content)
 
 @Composable
 private fun IosCapsule(
@@ -792,23 +900,44 @@ private fun IosCapsule(
     container: Color,
     ink: Color,
     contentPadding: PaddingValues,
+    minHeight: Dp = 48.dp,
     content: @Composable RowScope.() -> Unit,
 ) {
-    Button(
-        onClick = onClick,
-        modifier = modifier.heightIn(min = 48.dp),
-        enabled = enabled,
-        shape = CircleShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = container,
-            contentColor = ink,
-            disabledContainerColor = iosFill().compositeOverSurface(),
-            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        ),
-        elevation = null,
-        contentPadding = contentPadding,
+    val fill by animateColorAsState(if (enabled) container else iosOpaqueFill(), MarbleMotion.effects(), label = "iosCapsule")
+    Row(
+        modifier
+            // A lower capsule keeps a 48 dp target around it.
+            .minimumInteractiveComponentSize()
+            .heightIn(min = minHeight)
+            .clickable(interactionSource = null, indication = BUTTON_PRESS, enabled = enabled, role = Role.Button, onClick = onClick)
+            .drawBehind { drawRoundRect(fill, cornerRadius = CornerRadius(size.minDimension / 2)) }
+            .padding(contentPadding),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        ProvideTextStyle(MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)) { content() }
+        CompositionLocalProvider(LocalContentColor provides if (enabled) ink else MaterialTheme.colorScheme.onSurfaceVariant) {
+            ProvideTextStyle(MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)) { content() }
+        }
+    }
+}
+
+/** A bare glyph that can be tapped: a 48 dp target that goes pale under the finger. */
+@Composable
+fun IosIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val ink = LocalContentColor.current
+    Box(
+        modifier
+            .minimumInteractiveComponentSize()
+            .size(40.dp)
+            .clickable(interactionSource = null, indication = IosFadeIndication, enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides if (enabled) ink else ink.copy(alpha = ink.alpha * DISABLED_ALPHA)) { content() }
     }
 }
 
@@ -826,11 +955,11 @@ fun IosStepper(
         modifier.clip(CircleShape).background(iosFill()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = { onValueChange(value - 1) }, enabled = value > range.first) {
+        IosIconButton(onClick = { onValueChange(value - 1) }, enabled = value > range.first) {
             Icon(Icons.Outlined.Remove, contentDescription = decreaseLabel, modifier = Modifier.size(20.dp))
         }
         Box(Modifier.size(width = 1.dp, height = 20.dp).background(iosSeparatorColor()))
-        IconButton(onClick = { onValueChange(value + 1) }, enabled = value < range.last) {
+        IosIconButton(onClick = { onValueChange(value + 1) }, enabled = value < range.last) {
             Icon(Icons.Outlined.Add, contentDescription = increaseLabel, modifier = Modifier.size(20.dp))
         }
     }
@@ -845,25 +974,32 @@ fun IosCircleButton(
     modifier: Modifier = Modifier,
     filled: Boolean = false,
     enabled: Boolean = true,
+    tint: Color = Color.Unspecified,
 ) {
     val colors = MaterialTheme.colorScheme
-    IconButton(onClick = onClick, enabled = enabled, modifier = modifier) {
-        Box(
-            Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(if (filled) colors.primary else colors.surface),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                icon,
-                contentDescription = contentDescription,
-                tint = if (filled) colors.onPrimary else colors.primary,
-                modifier = Modifier.size(21.dp),
-            )
-        }
+    val glyph = if (tint != Color.Unspecified) tint else if (filled) colors.onPrimary else colors.primary
+    Box(
+        modifier
+            .minimumInteractiveComponentSize()
+            .size(CIRCLE)
+            .clickable(interactionSource = null, indication = CIRCLE_PRESS, enabled = enabled, role = Role.Button, onClick = onClick)
+            .background(if (filled) colors.primary else colors.surface, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icon,
+            contentDescription = contentDescription,
+            tint = glyph.copy(alpha = if (enabled) 1f else DISABLED_ALPHA),
+            modifier = Modifier.size(22.dp),
+        )
     }
 }
+
+private val CIRCLE = 40.dp
+
+/** The part of a 48 dp target that lies outside the drawn circle, on each side. */
+private val CIRCLE_INSET = (48.dp - CIRCLE) / 2
+private val CIRCLE_PRESS = IosSinkIndication(depth = 0.08f)
 
 /** A thin rounded progress line. */
 @Composable
@@ -927,7 +1063,7 @@ fun IosSearchField(
                     field()
                 }
                 if (value.isNotEmpty()) {
-                    IconButton(onClick = { onValueChange("") }) {
+                    IosIconButton(onClick = { onValueChange("") }) {
                         Icon(
                             Icons.Filled.Cancel,
                             contentDescription = clearLabel,
@@ -1005,59 +1141,6 @@ fun IosTextField(
 
 // ---- Menus and sheets ---------------------------------------------------------------------------
 
-/** The rounded pull-down menu. */
-@Composable
-fun IosMenu(
-    expanded: Boolean,
-    onDismissRequest: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    DropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismissRequest,
-        modifier = modifier.widthIn(min = 210.dp),
-        shape = RoundedCornerShape(22.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 0.dp,
-        shadowElevation = 14.dp,
-        content = content,
-    )
-}
-
-/** A menu line: the tick leads, the word follows and the glyph sits at the end. */
-@Composable
-fun IosMenuItem(
-    text: String,
-    onClick: () -> Unit,
-    selected: Boolean? = null,
-    icon: ImageVector? = null,
-    destructive: Boolean = false,
-    enabled: Boolean = true,
-    trailing: (@Composable () -> Unit)? = null,
-) {
-    val ink = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-    DropdownMenuItem(
-        text = { Text(text, style = MaterialTheme.typography.bodyLarge, color = ink) },
-        onClick = onClick,
-        enabled = enabled,
-        leadingIcon = if (selected == null) {
-            null
-        } else {
-            {
-                if (selected) {
-                    Icon(Icons.Outlined.Check, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
-                }
-            }
-        },
-        trailingIcon = if (icon == null) {
-            trailing
-        } else {
-            { Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp)) }
-        },
-    )
-}
-
 /** The modal sheet: large rounded top corners, the grouped page colour and a short grabber. */
 @Composable
 fun IosSheet(
@@ -1066,18 +1149,27 @@ fun IosSheet(
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
-        modifier = modifier,
-        sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp),
-        containerColor = MaterialTheme.colorScheme.background,
-        contentColor = MaterialTheme.colorScheme.onBackground,
-        tonalElevation = 0.dp,
-        dragHandle = { IosGrabber() },
-        content = content,
-    )
+    val rows = LocalIndication.current
+    // Material makes the grabber a button. A row wash behind it painted a grey band over the sheet.
+    CompositionLocalProvider(LocalIndication provides IosFadeIndication) {
+        ModalBottomSheet(
+            onDismissRequest = onDismissRequest,
+            modifier = modifier,
+            sheetState = sheetState,
+            shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp),
+            containerColor = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onBackground,
+            tonalElevation = 0.dp,
+            // iOS only dims what is behind a sheet a little, so the page stays recognisable.
+            scrimColor = Color.Black.copy(alpha = if (iosIsDark()) 0.48f else 0.22f),
+            dragHandle = { IosGrabber() },
+        ) {
+            CompositionLocalProvider(LocalIndication provides rows) { content() }
+        }
+    }
 }
+
+private val ALERT_SHAPE = RoundedCornerShape(34.dp)
 
 /** True inside the action row of an alert, where text buttons become capsules. */
 private val LocalIosAlertAction = compositionLocalOf { false }
@@ -1101,12 +1193,12 @@ fun IosAlert(
     text: (@Composable () -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    BasicAlertDialog(onDismissRequest = onDismissRequest, modifier = modifier.widthIn(max = 380.dp)) {
+    IosFloatingWindow(onDismissRequest = onDismissRequest) {
         Surface(
-            shape = RoundedCornerShape(34.dp),
+            modifier = modifier.widthIn(max = 340.dp).fillMaxWidth().iosShadow(ALERT_SHAPE, IosElevation.ALERT),
+            shape = ALERT_SHAPE,
             color = if (iosIsDark()) colors.surfaceContainerHigh else colors.surface,
             contentColor = colors.onSurface,
-            shadowElevation = 18.dp,
         ) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
                 Column(
@@ -1118,7 +1210,7 @@ fun IosAlert(
                         ProvideTextStyle(MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)) { title() }
                     }
                     if (text != null) {
-                        CompositionLocalProvider(LocalIosFieldColor provides iosFill().compositeOverSurface()) {
+                        CompositionLocalProvider(LocalIosFieldColor provides iosOpaqueFill()) {
                             ProvideTextStyle(MaterialTheme.typography.bodyMedium) { text() }
                         }
                     }

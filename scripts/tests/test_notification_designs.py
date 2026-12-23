@@ -11,29 +11,38 @@ APP = '{http://schemas.android.com/apk/res-auto}'
 # The anatomy of each look. scripts/generate_notification_layouts.py writes the XML from the same
 # table and NotificationLook.kt carries the same flags; the tests below hold all three together.
 LOOKS = {
-    'classic': dict(badge=True, chip_pill=True, band=False, header_divider=False),
-    'minimal': dict(badge=False, chip_pill=False, band=False, header_divider=False),
-    'editorial': dict(badge=False, chip_pill=False, band=False, header_divider=True),
-    'banner': dict(badge=False, chip_pill=False, band=True, header_divider=False),
+    'classic': dict(badge=True, chip_pill=True, numeral=False, band=False, header_divider=False),
+    'minimal': dict(badge=False, chip_pill=False, numeral=False, band=False, header_divider=False),
+    'editorial': dict(badge=False, chip_pill=False, numeral=True, band=False, header_divider=True),
+    'banner': dict(badge=False, chip_pill=False, numeral=False, band=True, header_divider=False),
 }
-FLAG_NAMES = {'badge': 'badge', 'chip_pill': 'chipPill', 'band': 'band', 'header_divider': 'headerDivider'}
+FLAG_NAMES = {'badge': 'badge', 'chip_pill': 'chipPill', 'numeral': 'numeral', 'band': 'band', 'header_divider': 'headerDivider'}
+LAYOUTS = ROOT / 'app/src/main/res/layout'
+NOTIFICATIONS = ROOT / 'app/src/main/kotlin/com/marbledo/app/notifications'
+PREVIEW = ROOT / 'app/src/main/kotlin/com/marbledo/NotificationPreviewCard.kt'
+
+
+def layout(design, direction):
+    return LAYOUTS / f'notification_{design}_{direction}.xml'
 
 
 class NotificationDesignTests(unittest.TestCase):
     def test_every_design_has_explicit_direction_and_bounded_text(self):
-        for design in ('classic', 'minimal', 'editorial', 'banner'):
-            for size in ('compact', 'expanded'):
-                for direction in ('rtl', 'ltr'):
-                    with self.subTest(design=design, size=size, direction=direction):
-                        path = ROOT / f'app/src/main/res/layout/notification_{design}_{size}_{direction}.xml'
-                        tree = ET.parse(path)
-                        self.assertEqual(direction, tree.getroot().get(ANDROID + 'layoutDirection'))
-                        for text in tree.iter('TextView'):
-                            view_id = text.get(ANDROID + 'id', '').split('/')[-1]
-                            mixed = {'notification_task_title', 'notification_task_second_title', 'notification_task_meta', 'notification_task_second_meta', 'notification_occasions_text', 'notification_payment_text'}
-                            self.assertEqual('firstStrong' if view_id in mixed else direction, text.get(ANDROID + 'textDirection'))
-                            self.assertEqual('viewStart', text.get(ANDROID + 'textAlignment'))
-                            self.assertIsNotNone(text.get(ANDROID + 'maxLines'))
+        mixed = {'notification_task_title', 'notification_task_second_title', 'notification_task_meta',
+                 'notification_task_second_meta', 'notification_occasions_text', 'notification_payment_text'}
+        for design in LOOKS:
+            for direction in ('rtl', 'ltr'):
+                with self.subTest(design=design, direction=direction):
+                    tree = ET.parse(layout(design, direction))
+                    self.assertEqual(direction, tree.getroot().get(ANDROID + 'layoutDirection'))
+                    for text in tree.iter('TextView'):
+                        view_id = text.get(ANDROID + 'id', '').split('/')[-1]
+                        self.assertEqual('firstStrong' if view_id in mixed else direction, text.get(ANDROID + 'textDirection'))
+                        # A day of the strip is centred over its disc; every sentence starts at its edge.
+                        in_strip = view_id.startswith('notification_day_')
+                        self.assertEqual('center' if in_strip else 'viewStart', text.get(ANDROID + 'textAlignment'))
+                        self.assertIsNotNone(text.get(ANDROID + 'maxLines'))
+                        self.assertGreaterEqual(int(text.get(ANDROID + 'textSize').removesuffix('sp')), 11, view_id)
 
     def test_every_selectable_design_is_wired_to_a_layout_pair_and_strings(self):
         views = (ROOT / 'app/src/main/kotlin/com/marbledo/app/notifications/CalendarNotificationViews.kt').read_text()
@@ -44,8 +53,8 @@ class NotificationDesignTests(unittest.TestCase):
                 self.assertIn(f'{design.upper()}("{design}"', look)
                 self.assertIn(f'NotificationLook.{design.upper()} ->', views)
                 self.assertIn(f'"{design}" to R.string.notification_design_{design}', settings)
-                self.assertIn(f'R.layout.notification_{design}_compact_ltr', views)
-                self.assertIn(f'R.layout.notification_{design}_expanded_ltr', views)
+                self.assertIn(f'R.layout.notification_{design}_ltr', views)
+                self.assertIn(f'R.layout.notification_{design}_rtl', views)
                 for values in ('values', 'values-fa'):
                     strings = (ROOT / f'app/src/main/res/{values}/strings.xml').read_text()
                     self.assertIn(f'name="notification_design_{design}"', strings)
@@ -59,36 +68,27 @@ class NotificationDesignTests(unittest.TestCase):
         ):
             self.assertNotIn('color = Color.Transparent,\n        shadowElevation', (ROOT / path).read_text())
 
-    def test_compact_badge_fits_android_12_collapsed_height(self):
-        """Android 12 clips the collapsed row at 48 dp, so the badge plus its row padding must fit."""
-        for design, look in LOOKS.items():
-            if not look['badge']:
-                continue
-            for direction in ('rtl', 'ltr'):
-                path = ROOT / f'app/src/main/res/layout/notification_{design}_compact_{direction}.xml'
-                root = ET.parse(path).getroot()
-                badge = next(v for v in root.iter() if v.get(ANDROID + 'id', '').endswith('/notification_badge'))
-                paddings = [
-                    int(v.get(ANDROID + 'paddingTop').removesuffix('dp')) + int(v.get(ANDROID + 'paddingBottom').removesuffix('dp'))
-                    for v in root.iter() if v.get(ANDROID + 'paddingTop')
-                ]
-                height = int(badge.get(ANDROID + 'layout_height').removesuffix('dp')) + max(paddings, default=0)
-                with self.subTest(design=design, direction=direction):
-                    self.assertLessEqual(height, 48, str(path))
+    def test_the_collapsed_row_is_the_platforms_own(self):
+        """No custom collapsed layout: Android 12 gives one 48 dp and clips the rest on some phones."""
+        self.assertEqual(8, len(list(LAYOUTS.glob('notification_*.xml'))))
+        source = (NOTIFICATIONS / 'PersistentCalendarNotification.kt').read_text()
+        self.assertNotIn('setCustomContentView', source)
+        self.assertIn('.setContentTitle(today.collapsedTitle)', source)
 
-    def test_cards_fill_system_width_and_expanded_layouts_get_roomy_content_insets(self):
-        for path in sorted((ROOT / 'app/src/main/res/layout').glob('notification_*.xml')):
+    def test_cards_fill_the_system_width_and_keep_one_side_padding(self):
+        for path in sorted(LAYOUTS.glob('notification_*.xml')):
             root = ET.parse(path).getroot()
             with self.subTest(layout=path.name):
                 self.assertEqual('match_parent', root.get(ANDROID + 'layout_width'))
-            if '_expanded_' not in path.name:
-                continue
-            content = list(root)[1]  # the plate is the first child, the card content is the second
-            if '_banner_' in path.name:
-                content = list(content)[1]  # banner header, then the padded body
-            self.assertEqual('12dp', content.get(ANDROID + 'paddingStart'), path.name)
-            self.assertEqual('12dp', content.get(ANDROID + 'paddingEnd'), path.name)
-            self.assertEqual('12dp', content.get(ANDROID + 'paddingBottom'), path.name)
+                content = list(root)[1]  # the plate is the first child, the card content is the second
+                blocks = [content]
+                if '_banner_' in path.name:
+                    header, body = list(content)
+                    blocks = [body, next(v for v in header.iter() if v.get(ANDROID + 'id', '').endswith('/notification_header'))]
+                for block in blocks:
+                    self.assertEqual('12dp', block.get(ANDROID + 'paddingStart'))
+                    self.assertEqual('12dp', block.get(ANDROID + 'paddingEnd'))
+                self.assertEqual('10dp', blocks[0].get(ANDROID + 'paddingBottom'))
 
     def test_the_card_paints_its_own_plate(self):
         """A custom row sits inside SystemUI's shade, so it has to own its background.
@@ -136,7 +136,7 @@ class NotificationDesignTests(unittest.TestCase):
             'GridView', 'StackView', 'Space',
         }
         layouts = sorted((ROOT / 'app/src/main/res/layout').glob('notification_*.xml'))
-        self.assertGreaterEqual(len(layouts), 16)
+        self.assertEqual(8, len(layouts))
         for path in layouts:
             for element in ET.parse(path).getroot().iter():
                 self.assertIn(
@@ -156,33 +156,27 @@ class NotificationDesignTests(unittest.TestCase):
         """
         look_kt = (ROOT / 'app/src/main/kotlin/com/marbledo/app/notifications/NotificationLook.kt').read_text()
         for design, look in LOOKS.items():
-            line = re.search(rf'{design.upper()}\("{design}",(.*?)\),\n', look_kt).group(1)
+            line = re.search(rf'{design.upper()}\("{design}"(.*?)\),\n', look_kt).group(1)
             kotlin = {key: f'{camel} = true' in line for key, camel in FLAG_NAMES.items()}
             self.assertEqual(look, kotlin, f'NotificationLook.{design.upper()} disagrees with the layouts table')
-            for size in ('compact', 'expanded'):
-                for direction in ('rtl', 'ltr'):
-                    path = ROOT / f'app/src/main/res/layout/notification_{design}_{size}_{direction}.xml'
-                    ids = {v.get(ANDROID + 'id', '').split('/')[-1] for v in ET.parse(path).getroot().iter()}
-                    with self.subTest(design=design, size=size, direction=direction):
-                        self.assertEqual(look['badge'], 'notification_badge' in ids)
-                        self.assertEqual(look['chip_pill'], 'notification_state_chip_plate' in ids)
-                        # One surface only: no look paints a fill under the tasks any more.
-                        self.assertNotIn('notification_task_panel', ids)
-                        self.assertNotIn('notification_accent_rule', ids)
-                        self.assertEqual(look['band'], {'notification_band_start', 'notification_band_fill', 'notification_band_end'} <= ids)
-                        self.assertEqual(look['header_divider'], 'notification_header_divider' in ids)
-                        # The skeleton every look shares.
-                        for shared in ('notification_card_plate', 'notification_title', 'notification_state_container',
-                                       'notification_state_label', 'notification_state_icon', 'notification_tasks_container',
-                                       'notification_task_title', 'notification_task_meta'):
-                            self.assertIn(shared, ids)
+            for direction in ('rtl', 'ltr'):
+                ids = {v.get(ANDROID + 'id', '').split('/')[-1] for v in ET.parse(layout(design, direction)).getroot().iter()}
+                with self.subTest(design=design, direction=direction):
+                    self.assertEqual(look['badge'], 'notification_badge' in ids)
+                    self.assertEqual(look['chip_pill'], 'notification_state_chip_plate' in ids)
+                    self.assertEqual(look['numeral'], 'notification_numeral' in ids)
+                    self.assertEqual(look['band'], {'notification_band_start', 'notification_band_fill', 'notification_band_end'} <= ids)
+                    self.assertEqual(look['header_divider'], 'notification_header_divider' in ids)
+                    # One surface only: no look paints a fill or a rule at the tasks any more.
+                    self.assertNotIn('notification_task_panel', ids)
+                    self.assertNotIn('notification_accent_rule', ids)
 
     def test_nothing_with_a_corner_is_a_stretched_bitmap(self):
         """A rounded bitmap under `fitXY` turns its corners into ellipses; shapes carry the corners.
 
-        The plate, the state pill and the hairlines are shape drawables (they scale exactly), and
-        the only bitmaps on the card are the banner caps, which are drawn with `scaleType="matrix"`
-        so they are never scaled at all. The band is three slices for exactly that reason.
+        The plate, the state pill and the hairlines are shape drawables, which scale exactly. The
+        banner caps are bitmaps drawn with `scaleType="matrix"`, so they are never scaled at all, and
+        every other picture is drawn at the size of its view, which the constants below hold in step.
         """
         for path in sorted((ROOT / 'app/src/main/res/layout').glob('notification_*.xml')):
             for view in ET.parse(path).getroot().iter('ImageView'):
@@ -196,7 +190,7 @@ class NotificationDesignTests(unittest.TestCase):
                         self.assertEqual('fitXY', scale)
                     src = view.get(ANDROID + 'src', '')
                     if view_id in ('notification_card_plate', 'notification_state_chip_plate',
-                                   'notification_occasions_divider', 'notification_header_divider'):
+                                   'notification_digest_divider', 'notification_header_divider'):
                         self.assertTrue(src.startswith('@drawable/notification_'), f'{view_id} must be a shape drawable')
                         drawable = (ROOT / 'app/src/main/res/drawable' / (src.split('/')[-1] + '.xml')).read_text()
                         self.assertIn('<shape', drawable)
@@ -205,12 +199,19 @@ class NotificationDesignTests(unittest.TestCase):
             for view in ET.parse(path).getroot().iter():
                 self.assertIsNone(view.get(ANDROID + 'background'), f'{path.name}: {view.tag} paints a background')
         views = (ROOT / 'app/src/main/kotlin/com/marbledo/app/notifications/CalendarNotificationViews.kt').read_text()
-        artwork = (ROOT / 'app/src/main/kotlin/com/marbledo/app/notifications/NotificationArtwork.kt').read_text()
+        artwork = (NOTIFICATIONS / 'NotificationCardArtwork.kt').read_text()
         for gone in ('chipPill(', 'focusPlate(', 'accentRule(', 'verticalRule('):
             self.assertNotIn(gone, views)
             self.assertNotIn(f'fun {gone}', artwork)
         self.assertIn('fun bandCap(', artwork)
-        self.assertIn('BAND_CAP_DP = 20f', artwork)
+        for constant, view_id in (('BAND_CAP_DP', 'notification_band_start'), ('TILE_DP', 'notification_badge'), ('DOT_DP', 'notification_day_0_dot'),
+                                  ('MARK_DP', 'notification_occasions_icon'), ('NUMERAL_HEIGHT_DP', 'notification_numeral'), ('PROGRESS_DP', 'notification_progress')):
+            size = re.search(rf'const val {constant} = (\d+)f', artwork).group(1)
+            axis = 'layout_width' if constant == 'BAND_CAP_DP' else 'layout_height'
+            for path in LAYOUTS.glob('notification_*.xml'):
+                for view in ET.parse(path).iter('ImageView'):
+                    if view.get(ANDROID + 'id').endswith('/' + view_id):
+                        self.assertEqual(f'{size}dp', view.get(ANDROID + axis), f'{path.name}: {view_id}')
 
     def test_the_card_follows_the_app_theme_not_the_device_night_mode(self):
         """Every drawable the builder picks by lightness is a literal colour with a light/dark twin."""
@@ -251,7 +252,7 @@ class NotificationDesignTests(unittest.TestCase):
         self.assertNotIn('setColorFilter', code)
         self.assertIn('setImageViewResource(R.id.notification_state_chip_plate', code)
         # Each look-specific action is guarded by the look's flag.
-        for flag, needle in (('badge', 'R.id.notification_badge'), ('chipPill', 'R.id.notification_state_chip_plate'),
+        for flag, needle in (('badge', 'R.id.notification_badge'), ('numeral', 'R.id.notification_numeral'), ('chipPill', 'R.id.notification_state_chip_plate'),
                              ('band', 'R.id.notification_band_fill'), ('headerDivider', 'R.id.notification_header_divider')):
             with self.subTest(flag=flag):
                 guarded = re.search(rf'if \(look\.{flag}\) \{{(.*?)\n            \}}', code, flags=re.S)
@@ -262,14 +263,17 @@ class NotificationDesignTests(unittest.TestCase):
     def test_settings_preview_uses_compose_without_android_view_interop(self):
         """The preview is Compose, and it branches on the same look flags as the layouts."""
         settings = (ROOT / 'app/src/main/kotlin/com/marbledo/SettingsScreen.kt').read_text()
-        self.assertNotIn('AndroidView', settings)
-        self.assertIn('val look = NotificationLook.from(settings.notificationDesign)', settings)
+        preview = PREVIEW.read_text()
+        self.assertNotIn('AndroidView', settings + preview)
+        self.assertIn('val look = NotificationLook.from(settings.notificationDesign)', preview)
         self.assertIn('NotificationLivePreviewCard(', settings)
         self.assertIn('settings_notification_preview', settings)
-        self.assertIn('DesignSchematic(NotificationLook.from(design))', settings)
-        for flag in ('look.badge', 'look.chipPill', 'look.band', 'look.headerDivider'):
+        self.assertIn('DesignSchematic(NotificationLook.from(design)', settings)
+        for flag in ('look.badge', 'look.chipPill', 'look.numeral', 'look.band', 'look.headerDivider'):
             with self.subTest(flag=flag):
-                self.assertIn(flag, settings)
+                self.assertIn(flag, preview)
+        # One object feeds both, so a word can never read differently in the preview.
+        self.assertIn('PersistentCalendarNotification.buildCard(', preview)
         # No string comparisons against design names remain outside the option table.
         self.assertNotIn('design == "minimal"', settings)
         self.assertNotIn('design == "editorial"', settings)
@@ -292,46 +296,53 @@ class NotificationDesignTests(unittest.TestCase):
         db = (ROOT / 'core/data/src/main/kotlin/com/marbledo/core/data/db/MarbleDatabase.kt').read_text()
         self.assertNotIn('takeIf { it.isOpen }', db)
 
-    def test_expanded_notifications_have_two_sections_and_a_state(self):
-        """Priority 1 is the tasks, priority 2 the rest of the day, and the state is a word in a colour."""
+    def test_every_card_has_the_four_blocks(self):
+        """The date with its state, the strip of days, the tasks, and the rest of the day."""
         for design in LOOKS:
             for direction in ('rtl', 'ltr'):
-                compact = (ROOT / f'app/src/main/res/layout/notification_{design}_compact_{direction}.xml').read_text()
-                expanded = (ROOT / f'app/src/main/res/layout/notification_{design}_expanded_{direction}.xml').read_text()
-                for markup, size in ((compact, 'compact'), (expanded, 'expanded')):
-                    with self.subTest(design=design, direction=direction, size=size):
-                        self.assertIn('@+id/notification_state_container', markup)
-                        self.assertIn('@+id/notification_state_label', markup)
-                        self.assertIn('@+id/notification_state_icon', markup)
-                        self.assertIn('@+id/notification_tasks_container', markup)
-                        self.assertIn('@+id/notification_task_title', markup)
-                        self.assertNotIn('notification_progress', markup)
-                        self.assertNotIn('notification_mood_pill', markup)
-                for part in ('container', 'divider'):
-                    self.assertIn(f'@+id/notification_digest_{part}', expanded)
-                    self.assertNotIn(f'@+id/notification_digest_{part}', compact)
-                for row in ('occasions', 'payment', 'habits'):
-                    self.assertIn(f'@+id/notification_{row}_row', expanded)
+                markup = layout(design, direction).read_text()
+                with self.subTest(design=design, direction=direction):
+                    for view in ('title', 'dates', 'state_container', 'state_label', 'state_icon', 'days', 'progress',
+                                 'tasks_container', 'task_row', 'task_second_row', 'digest_container', 'digest_divider',
+                                 'occasions_row', 'payment_row', 'habits_row'):
+                        self.assertEqual(1, markup.count(f'"@+id/notification_{view}"'), view)
+                    self.assertNotIn('notification_mood_pill', markup)
 
-    def test_task_line_budgets_preserve_the_collapsed_card_and_expanded_reading(self):
-        """One line collapsed (48dp host budget), two expanded; never below 11sp.
-
-        Two lines is the budget the expanded card can afford next to the second task and the
-        digest. How many more tasks there are is in the heading ("کارها · ۶"), not in a row.
-        """
+    def test_the_strip_has_seven_equal_days_that_can_be_tapped(self):
+        views = (NOTIFICATIONS / 'CalendarNotificationViews.kt').read_text()
+        days = (ROOT / 'core/domain/src/main/kotlin/com/marbledo/domain/util/NotificationDays.kt').read_text()
+        self.assertIn('const val COUNT = 7', days)
+        self.assertIn('setOnClickPendingIntent(ids.cell, taps.day(day.date))', views)
+        self.assertIn('setContentDescription(ids.cell, day.spoken)', views)
         for design in LOOKS:
             for direction in ('rtl', 'ltr'):
-                compact = ET.parse(ROOT / f'app/src/main/res/layout/notification_{design}_compact_{direction}.xml')
-                expanded = ET.parse(ROOT / f'app/src/main/res/layout/notification_{design}_expanded_{direction}.xml')
-                for tree, minimum in ((compact, 1), (expanded, 2)):
-                    titles = [v for v in tree.iter('TextView') if (v.get(ANDROID + 'id') or '').endswith('/notification_task_title')]
-                    with self.subTest(design=design, direction=direction, minimum=minimum):
-                        self.assertEqual(1, len(titles), 'exactly one task title per card')
-                        self.assertGreaterEqual(int(titles[0].get(ANDROID + 'maxLines')), minimum)
-                        self.assertEqual('end', titles[0].get(ANDROID + 'ellipsize'))
-                    for view in tree.iter('TextView'):
-                        size = int(view.get(ANDROID + 'textSize').removesuffix('sp'))
-                        self.assertGreaterEqual(size, 11, f'{design}: {view.get(ANDROID + "id")} is {size}sp')
+                ids = {v.get(ANDROID + 'id', '').split('/')[-1]: v for v in ET.parse(layout(design, direction)).iter()}
+                with self.subTest(design=design, direction=direction):
+                    cells = list(ids['notification_days'])
+                    self.assertEqual([f'notification_day_{i}' for i in range(7)],
+                                     [c.get(ANDROID + 'id').split('/')[-1] for c in cells])
+                    for index, cell in enumerate(cells):
+                        self.assertEqual(('0dp', '1'), (cell.get(ANDROID + 'layout_width'), cell.get(ANDROID + 'layout_weight')))
+                        for part in ('name', 'mark', 'number', 'dot'):
+                            self.assertIn(ids[f'notification_day_{index}_{part}'], cell.iter())
+
+    def test_a_tapped_day_goes_back_to_today(self):
+        """The strip turns the card in place, and a card left on Thursday would lie an hour later."""
+        receiver = (NOTIFICATIONS / 'NotificationDayReceiver.kt').read_text()
+        worker = (NOTIFICATIONS / 'PersistentCalendarNotificationWorker.kt').read_text()
+        manifest = (ROOT / 'app/src/main/AndroidManifest.xml').read_text()
+        self.assertIn('PersistentCalendarNotificationWorker.scheduleReturn(', receiver)
+        self.assertIn('const val RETURN_SECONDS = ', worker)
+        self.assertRegex(manifest, r'NotificationDayReceiver"\s+android:enabled="true"\s+android:exported="false"')
+
+    def test_the_first_task_may_wrap_and_the_second_may_not(self):
+        for design in LOOKS:
+            for direction in ('rtl', 'ltr'):
+                ids = {v.get(ANDROID + 'id', '').split('/')[-1]: v for v in ET.parse(layout(design, direction)).iter('TextView')}
+                with self.subTest(design=design, direction=direction):
+                    self.assertEqual('2', ids['notification_task_title'].get(ANDROID + 'maxLines'))
+                    self.assertEqual('1', ids['notification_task_second_title'].get(ANDROID + 'maxLines'))
+                    self.assertEqual('end', ids['notification_task_title'].get(ANDROID + 'ellipsize'))
 
     def test_the_state_ink_is_chosen_against_the_surface_it_sits_on(self):
         """On a pill the word reads on the pill; on the band it is the band's ink; else the plate's.
@@ -340,29 +351,28 @@ class NotificationDesignTests(unittest.TestCase):
         about how it reads on its own soft pill or on the accent band. The three cases are decided
         once in the builder and mirrored by the preview, so neither can paint a word the other won't.
         """
-        views = (ROOT / 'app/src/main/kotlin/com/marbledo/app/notifications/CalendarNotificationViews.kt').read_text()
-        look = (ROOT / 'app/src/main/kotlin/com/marbledo/app/notifications/NotificationLook.kt').read_text()
-        settings = (ROOT / 'app/src/main/kotlin/com/marbledo/SettingsScreen.kt').read_text()
+        views = (NOTIFICATIONS / 'CalendarNotificationViews.kt').read_text()
+        look = (NOTIFICATIONS / 'NotificationLook.kt').read_text()
+        preview = PREVIEW.read_text()
         self.assertIn('look.chipPill -> NotificationChipFills.ink(colors, state)', views)
         self.assertIn('look.band -> onAccent', views)
-        self.assertIn('setTextColor(R.id.notification_state_label, stateInk)', views)
+        self.assertIn('words(R.id.notification_state_label, card.stateLabel, stateInk)', views)
         self.assertIn('MarbleContrast.readable(palette.stateHue(state), fill(state, palette.isDark), MarbleContrast.TEXT_MINIMUM)', look)
-        self.assertIn('look.chipPill -> Color(NotificationChipFills.ink(shade, content.state))', settings)
-        self.assertIn('look.band -> onAccent', settings)
+        self.assertIn('look.chipPill -> Color(NotificationChipFills.ink(shade, card.state))', preview)
+        self.assertIn('look.band -> Color(shade.onAccent)', preview)
 
-    def test_the_state_mark_has_a_static_fallback_tint(self):
-        """With no builder running, the white vector must not be left white on a pale pill."""
-        for design in LOOKS:
-            for direction in ('rtl', 'ltr'):
-                for size in ('compact', 'expanded'):
-                    path = ROOT / f'app/src/main/res/layout/notification_{design}_{size}_{direction}.xml'
-                    icons = [v for v in ET.parse(path).iter('ImageView') if (v.get(ANDROID + 'id') or '').endswith('/notification_state_icon')]
-                    with self.subTest(design=design, direction=direction, size=size):
-                        self.assertEqual(1, len(icons), 'exactly one state mark per card')
-                        self.assertEqual('@color/notification_state_overdue', icons[0].get(APP + 'tint'))
+    def test_no_image_carries_a_static_tint(self):
+        """A tint in the layout wins over the colour of the picture the builder sets.
+
+        The dot of three looks was red on a free day too wherever the tint was honoured.
+        """
+        for path in sorted(LAYOUTS.glob('notification_*.xml')):
+            for view in ET.parse(path).iter('ImageView'):
+                self.assertIsNone(view.get(APP + 'tint'), path.name)
+                self.assertIsNone(view.get(ANDROID + 'tint'), path.name)
 
     def test_the_layouts_are_generated_from_one_table(self):
-        """Sixteen hand-written files drifted; one table cannot. Regenerate with --check."""
+        """Hand-written files drifted; one table cannot. Regenerate with --check."""
         import subprocess
         import sys
         result = subprocess.run(
@@ -373,13 +383,10 @@ class NotificationDesignTests(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
 
     def test_direction_pairs_are_identical_apart_from_the_direction(self):
-        for design in ('classic', 'minimal', 'editorial', 'banner'):
-            for size in ('compact', 'expanded'):
-                with self.subTest(design=design, size=size):
-                    base = ROOT / f'app/src/main/res/layout/notification_{design}_{size}'
-                    rtl = base.with_name(base.name + '_rtl.xml').read_text(encoding='utf-8')
-                    ltr = base.with_name(base.name + '_ltr.xml').read_text(encoding='utf-8')
-                    self.assertEqual(rtl.replace('"rtl"', '"ltr"'), ltr)
+        for design in LOOKS:
+            with self.subTest(design=design):
+                rtl, ltr = (layout(design, direction).read_text(encoding='utf-8') for direction in ('rtl', 'ltr'))
+                self.assertEqual(rtl.replace('"rtl"', '"ltr"'), ltr)
 
     def test_every_text_states_its_colour(self):
         """A custom card inherits SystemUI's text colour; in one of the two themes it vanishes."""
@@ -391,61 +398,45 @@ class NotificationDesignTests(unittest.TestCase):
     def test_the_card_has_exactly_one_fill_and_it_is_the_plate(self):
         """No look paints a second surface under the tasks, and none draws a rule beside them.
 
-        Both used to exist: a tonal panel under the task block and, for the editorial look, a 3 dp
-        vertical accent rule beside it. On a real phone the panel read as a box stuck onto the card
-        (the "yellow box" the redesign was asked to remove) and the rule landed on the first letter
-        of the task title in RTL. The plate is now the only fill on the card, and the space between
-        sections does the separating.
+        A tonal panel under the task block once read as a box stuck onto the card, and a vertical
+        accent rule landed on the first letter of the title in RTL. The plate is the only surface; what
+        else fills its parent is a pill, a disc of the strip or the band of the header.
         """
+        allowed = {'notification_card_plate', 'notification_state_chip_plate', 'notification_band_fill'}
+        allowed |= {f'notification_day_{index}_mark' for index in range(7)}
+        for path in sorted(LAYOUTS.glob('notification_*.xml')):
+            root = ET.parse(path).getroot()
+            with self.subTest(layout=path.name):
+                fills = {
+                    v.get(ANDROID + 'id', '').split('/')[-1] for v in root.iter('ImageView')
+                    if v.get(ANDROID + 'layout_height') == 'match_parent' and v.get(ANDROID + 'scaleType') == 'fitXY'
+                }
+                self.assertIn('notification_card_plate', fills)
+                self.assertLessEqual(fills, allowed)
+
+    def test_the_other_calendars_have_a_line_of_their_own(self):
+        """The Jalali date leads; the Gregorian and the lunar date stand under it, never beside it.
+
+        In one line with the Jalali date they were cut to "قمری ۹ ج…" on every narrow phone. They were
+        then dropped, and are back in a line as wide as the card, where the longest pair fits.
+        """
+        source = (NOTIFICATIONS / 'PersistentCalendarNotification.kt').read_text()
+        self.assertIn('PersianDateUtils.lunarDate(', source)
+        self.assertIn('PersianDateUtils.gregorianMonthNames(language)', source)
+        self.assertIn('${shown.year}', source)
+        self.assertIn('card.otherDates', (NOTIFICATIONS / 'CalendarNotificationViews.kt').read_text())
+        self.assertIn('card.otherDates', PREVIEW.read_text())
         for design in LOOKS:
-            for path in sorted((ROOT / 'app/src/main/res/layout').glob(f'notification_{design}_*.xml')):
-                root = ET.parse(path).getroot()
-                containers = [v for v in root.iter() if v.get(ANDROID + 'id', '').endswith('/notification_next_container')]
-                with self.subTest(layout=path.name):
-                    self.assertEqual(1, len(containers))
-                    # The task block is a plain vertical stack: its only child is the rows.
-                    self.assertEqual('LinearLayout', containers[0].tag)
-                    self.assertEqual('vertical', containers[0].get(ANDROID + 'orientation'))
-                    # No image anywhere inside the block: no panel behind it, no rule beside it.
-                    self.assertEqual([], [v for v in containers[0].iter('ImageView')])
-                    # And no other full-height fill on the card: the plate is the only surface.
-                    fills = {
-                        v.get(ANDROID + 'id', '').split('/')[-1]
-                        for parent in root.iter() for v in parent
-                        if v.get(ANDROID + 'layout_height') == 'match_parent'
-                        and v.get(ANDROID + 'scaleType') == 'fitXY'
-                        and v.tag == 'ImageView'
-                    }
-                    # (The banner's band is a header fill, not a surface under the tasks.)
-                    self.assertTrue(fills <= {
-                        'notification_card_plate', 'notification_state_chip_plate',
-                        'notification_band_start', 'notification_band_fill', 'notification_band_end',
-                    }, fills)
-                    self.assertIn('notification_card_plate', fills)
-
-    def test_the_card_states_one_calendar_only(self):
-        """"۲۸ آبان ۱۴۰۵" is the card's only date — no Gregorian, no lunar, at either size.
-
-        The old card stacked three calendars into one low-contrast line under the header, which
-        truncated to "قمری ۹ ج…" on every narrow phone and asked the reader to work out which date
-        belonged to which task. A notification is a two-second summary, so it states the Jalali
-        date with its year and leaves the cross-check to the calendar screen.
-        """
-        source = (ROOT / 'app/src/main/kotlin/com/marbledo/app/notifications/PersistentCalendarNotification.kt').read_text()
-        views = (ROOT / 'app/src/main/kotlin/com/marbledo/app/notifications/CalendarNotificationViews.kt').read_text()
-        preview = (ROOT / 'app/src/main/kotlin/com/marbledo/SettingsScreen.kt').read_text()
-        # The title is the day, the month *and* the year, with no weekday pushing it out.
-        self.assertIn('${today.year}', source)
-        for text in (source, views, preview):
-            self.assertNotIn('secondaryDatesLine', text)
-            self.assertNotIn('notification_secondary_dates', text)
-        self.assertNotIn('notification_secondary_dates', (ROOT / 'app/src/main/res/values/intelligent_planning_strings.xml').read_text())
-        self.assertNotIn('notification_secondary_dates', (ROOT / 'app/src/main/res/values-fa/intelligent_planning_strings.xml').read_text())
-        for design in ('classic', 'minimal', 'editorial', 'banner'):
-            for size in ('compact', 'expanded'):
-                for direction in ('rtl', 'ltr'):
-                    layout = (ROOT / f'app/src/main/res/layout/notification_{design}_{size}_{direction}.xml').read_text()
-                    self.assertNotIn('notification_secondary_dates', layout)
+            for direction in ('rtl', 'ltr'):
+                root = ET.parse(layout(design, direction)).getroot()
+                parents = {child: parent for parent in root.iter() for child in parent}
+                ids = {v.get(ANDROID + 'id', '').split('/')[-1]: v for v in root.iter()}
+                dates = ids['notification_dates']
+                with self.subTest(design=design, direction=direction):
+                    self.assertEqual('match_parent', dates.get(ANDROID + 'layout_width'))
+                    column = parents[dates]
+                    self.assertEqual('vertical', column.get(ANDROID + 'orientation'))
+                    self.assertIs(column, parents[parents[ids['notification_title']]])
 
     def test_a_task_row_says_when_and_nothing_else(self):
         """A row is "title … ۱۳:۰۰". The priority and the category are not in the card.
@@ -470,11 +461,10 @@ class NotificationDesignTests(unittest.TestCase):
         With the plate as the only one it stayed 0x0, so the pill of the classic look was never drawn.
         """
         for direction in ('rtl', 'ltr'):
-            for size in ('compact', 'expanded'):
-                root = ET.parse(ROOT / f'app/src/main/res/layout/notification_classic_{size}_{direction}.xml').getroot()
-                chip = next(v for v in root.iter('FrameLayout') if (v.get(ANDROID + 'id') or '').endswith('/notification_state_container'))
-                stretched = [child for child in chip if child.get(ANDROID + 'layout_width') == 'match_parent']
-                self.assertGreaterEqual(len(stretched), 2, f'{size} {direction}')
+            root = ET.parse(layout('classic', direction)).getroot()
+            chip = next(v for v in root.iter('FrameLayout') if (v.get(ANDROID + 'id') or '').endswith('/notification_state_container'))
+            stretched = [child for child in chip if child.get(ANDROID + 'layout_width') == 'match_parent']
+            self.assertGreaterEqual(len(stretched), 2, direction)
 
     def test_the_plate_outline_is_a_faint_line(self):
         """Android reads eight digits as ARGB. Written the CSS way round, #EFECF61A was a solid yellow ring."""
@@ -494,37 +484,20 @@ class NotificationDesignTests(unittest.TestCase):
 class NotificationThemeTests(unittest.TestCase):
     """The shade follows the app theme, not a hard-coded indigo."""
 
-    def test_accent_text_ids_match_the_layouts(self):
-        """Every id the builder tints is exactly one the layout paints in the accent colour.
-
-        The builder tints the compact and the expanded card separately, so each side is compared
-        with the layouts of that size. An id that is tinted but not declared would make RemoteViews
-        throw while SystemUI applies the row; an id that is declared but never tinted would keep
-        the night resource — the device theme — instead of the app theme.
-        """
-        views = (ROOT / 'app/src/main/kotlin/com/marbledo/app/notifications/CalendarNotificationViews.kt').read_text()
-        # The accent is painted at run time, so the layouts state the accent only as a *fallback*
-        # for the views the builder always recolours. Those ids are exactly the ones the builder
-        # re-tints from the palette; anything else would keep the night resource, i.e. the device
-        # theme, instead of the app theme.
-        # The state label states the *state's* colour (red for overdue, the accent for today), so
-        # it is stated in the layout and then re-stated by the builder; the tasks heading is the
-        # one label that is always the brand accent.
-        compact = set()
-        expanded = {'notification_tasks_label'}
-        self.assertIn('setTextColor(R.id.notification_state_label, stateInk)', views)
-        self.assertIn('setTextColor(R.id.notification_tasks_label, accent)', views)
-        for design in ('classic', 'minimal', 'editorial', 'banner'):
+    def test_the_builder_states_the_colour_of_every_text(self):
+        """A text the builder never recolours would keep the night resource, the colour of the phone's
+        theme and not of the app's."""
+        views = (NOTIFICATIONS / 'CalendarNotificationViews.kt').read_text()
+        helper = views.split('fun words(id: Int', 1)[1].split('}', 1)[0]
+        self.assertIn('setTextColor(id, color)', helper)
+        # Every `setTextViewText` goes through the helper, so no text can be set without a colour.
+        self.assertEqual(1, views.count('setTextViewText('))
+        named = set(re.findall(r'words\(R\.id\.(\w+)', views)) | set(re.findall(r'R\.id\.(notification_\w+_(?:name|number|title|text|meta))\b', views))
+        for design in LOOKS:
             for direction in ('rtl', 'ltr'):
-                for size, expected in (('compact', compact), ('expanded', expanded)):
-                    path = ROOT / f'app/src/main/res/layout/notification_{design}_{size}_{direction}.xml'
-                    actual = {
-                        view.get(ANDROID + 'id').split('/')[-1]
-                        for view in ET.parse(path).iter()
-                        if view.get(ANDROID + 'textColor') == '@color/notification_card_accent'
-                    }
-                    with self.subTest(layout=path.name):
-                        self.assertEqual(expected, actual, str(path))
+                texts = {v.get(ANDROID + 'id').split('/')[-1] for v in ET.parse(layout(design, direction)).iter('TextView')}
+                with self.subTest(design=design, direction=direction):
+                    self.assertLessEqual(texts, named)
 
     def test_the_palette_plates_match_the_drawables(self):
         """The palette checks text against a plate, so the plate constants must be the real fills.
@@ -551,14 +524,13 @@ class NotificationThemeTests(unittest.TestCase):
         """
         source = (ROOT / 'app/src/main/kotlin/com/marbledo/app/notifications/PersistentCalendarNotification.kt').read_text()
         theme = (ROOT / 'app/src/main/kotlin/com/marbledo/app/notifications/NotificationTheme.kt').read_text()
-        self.assertIn('notificationPalette(notificationContext, settings.themeMode)', source)
+        self.assertIn('notificationPalette(localized, settings.themeMode)', source)
         self.assertIn('MarblePalettes.resolve(', theme)
         self.assertIn('settings.themeMode', source)
         # A theme switch has to change the signature, otherwise the posted row is never updated.
         signature = source.split('val signature = listOf(')[1].split(')\n')[0]
         self.assertIn('settings.themeMode', signature)
-        # Both the collapsed and the expanded card are handed the same palette.
-        self.assertGreaterEqual(source.count('shade,'), 2, 'a card view is built without the palette')
+        self.assertIn('NotificationLook.from(settings.notificationDesign), shade,', source, 'the card is built without the palette')
 
     def test_every_plain_notification_uses_the_theme_accent(self):
         for name in ('ReminderReceiver.kt', 'CalendarOccurrenceWorker.kt'):
@@ -580,30 +552,3 @@ class NotificationThemeTests(unittest.TestCase):
         app = (ROOT / 'app/src/main/kotlin/com/marbledo/MarbleDoApp.kt').read_text()
         habit_effect = app.split('updateMarbleHabitWidgets(context)')[0].rsplit('LaunchedEffect(', 1)[1]
         self.assertIn('settings.themeMode', habit_effect)
-
-
-def _block_after(source: str, marker: str) -> str:
-    """The brace-balanced body of the first block that starts at ``marker``."""
-    start = source.index(marker) + len(marker)
-    depth = 1
-    for index in range(start, len(source)):
-        if source[index] == '{':
-            depth += 1
-        elif source[index] == '}':
-            depth -= 1
-            if depth == 0:
-                return source[start:index]
-    raise AssertionError(f'unbalanced block after {marker!r}')
-
-
-def _split_else(block: str):
-    """Split a block on its top-level ``} else {``, or return None when it has no else branch."""
-    depth = 0
-    for index, char in enumerate(block):
-        if char == '{':
-            depth += 1
-        elif char == '}':
-            depth -= 1
-            if depth == 0 and block[index:index + 9].startswith('} else {'):
-                return block[:index], block[index + 8:]
-    return None

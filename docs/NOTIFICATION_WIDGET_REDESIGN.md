@@ -1,5 +1,8 @@
 # Notification redesign — two sections, the task first
 
+> History of an earlier pass. The card as it is now is described in
+> [HORIZONTAL_NOTIFICATION_CONTRACT.md](HORIZONTAL_NOTIFICATION_CONTRACT.md).
+
 The first pass on this card was subtraction: it removed labels, killed the progress row's second
 reading, and turned the occasions into one value line. This second pass fixes what subtraction could
 not: the card still mixed two unrelated kinds of information, and the line that mattered most — the

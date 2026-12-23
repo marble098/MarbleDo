@@ -1,86 +1,61 @@
 package com.marbledo
 
+import com.marble098.marbledo.notifications.NotificationCard
+import com.marble098.marbledo.notifications.NotificationLine
+import com.marble098.marbledo.notifications.NotificationLook
 import com.marble098.marbledo.notifications.NotificationMood
 import com.marble098.marbledo.notifications.NotificationState
-import com.marble098.marbledo.notifications.PersistentCalendarNotification.NotificationBoxContent
+import com.marble098.marbledo.notifications.NotificationTask
+import java.time.LocalDate
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/** Spoken content must follow the visible rows, without hidden tasks or duplicate dates. */
+/** Spoken content must follow the visible rows, without hidden tasks or a word said twice. */
 class NotificationAccessibilityTest {
-    private fun content() = NotificationBoxContent(
-        title = "Jalali date",
+    private fun card() = NotificationCard(
+        date = LocalDate.of(2026, 12, 23),
+        isToday = true,
+        title = "Wednesday 2 Dey 1405",
+        dateTitle = "2 Dey 1405",
+        monthTitle = "Wednesday · Dey 1405",
+        weekday = "Wednesday",
+        dayNumber = "2",
+        otherDates = "Dec 23, 2026  ·  13 Rajab 1448",
+        collapsedTitle = "Wednesday 2 Dey · Dec 23 · 13 Rajab",
+        isHoliday = false,
         state = NotificationState.TODAY,
-        stateLabel = "Due today",
-        tasksLabel = "Tasks · 4",
-        tasksSummary = "1 of 4 done today",
-        taskTitle = "First task",
-        taskMetaLine = "09:00",
-        taskOverdue = false,
-        secondTaskTitle = "Second task",
-        secondTaskMetaLine = "10:00",
-        secondTaskOverdue = false,
-        emptyTaskText = "Nothing due",
-        occasionsLine = "Occasion name",
-        occasionsMeta = "Holiday",
-        paymentLine = "Rent · 900",
-        paymentMeta = "Tomorrow",
-        focusTaskId = 1L,
-        overdueCount = 0,
-        overdueTasks = emptyList(),
+        stateLabel = "4 tasks",
+        progress = 0.25f,
+        progressLabel = "1 of 4 done today",
+        tasks = listOf(NotificationTask(1L, "First task", "09:00", isLate = false), NotificationTask(2L, "Second task", null, isLate = false)),
+        emptyText = "Nothing due",
+        occasions = NotificationLine("Occasion name", "Holiday"),
+        payment = NotificationLine("Rent · 900", "Tomorrow"),
         mood = NotificationMood.TASKS_DUE,
-        dayDigits = "20",
-        badgeDayDigits = "29",
-        monthLabel = "Aban",
+        statusDigits = "2",
     )
 
     @Test
-    fun `collapsed speech includes full task text but not expanded only rows`() {
+    fun `speech follows the dates, the state, the tasks and the digest, each with its value`() {
         assertEquals(
-            "Jalali date. Due today. First task. 09:00",
-            content().accessibilityText(expanded = false),
+            "Wednesday 2 Dey 1405. Dec 23, 2026  ·  13 Rajab 1448. 4 tasks. 1 of 4 done today. First task. 09:00. " +
+                "Second task. Occasion name. Holiday. Rent · 900. Tomorrow",
+            card().spoken(),
         )
     }
 
     @Test
-    fun `expanded speech follows date, tasks and digest, each with its value`() {
-        assertEquals(
-            "Jalali date. Due today. Tasks · 4. 1 of 4 done today. First task. 09:00. " +
-                "Second task. 10:00. Occasion name. Holiday. Rent · 900. Tomorrow",
-            content().accessibilityText(expanded = true),
-        )
+    fun `an empty day says so and announces no invisible row`() {
+        val empty = card().copy(tasks = emptyList(), progress = 0f, progressLabel = null, occasions = null, payment = null)
+        assertEquals("Wednesday 2 Dey 1405. Dec 23, 2026  ·  13 Rajab 1448. 4 tasks. Nothing due", empty.spoken())
     }
 
     @Test
-    fun `the state is spoken once and no cross-check date is spoken at all`() {
-        // The card states "۳ عقب‌افتاده" in its chip only; the old spoken text said it twice (once
-        // in the header, once over the task list) and added a Gregorian/lunar line nobody asked
-        // for. Both duplicates are gone, in the speech as well as on the card.
-        for (expanded in listOf(false, true)) {
-            val spoken = content().accessibilityText(expanded)
-            assertEquals(1, spoken.split("Due today").size - 1, "the state is spoken more than once: $spoken")
-            assertTrue(!spoken.contains("Gregorian"), "a cross-check date is still spoken: $spoken")
-        }
-    }
-
-    @Test
-    fun `empty day does not announce invisible headings`() {
-        val empty = content().copy(
-            hasTask = false,
-            taskTitle = null,
-            taskMetaLine = null,
-            secondTaskTitle = null,
-            secondTaskMetaLine = null,
-            occasionsLine = "",
-            occasionsMeta = null,
-            paymentLine = "",
-            paymentMeta = null,
-        )
-        assertEquals("Jalali date. Due today. Nothing due", empty.accessibilityText(expanded = false))
-        assertEquals(
-            "Jalali date. Due today. Nothing due",
-            empty.accessibilityText(expanded = true),
-        )
+    fun `the headline never repeats what the look shows beside it`() {
+        // The tile of the classic look says the weekday, the poster shows the day as a large number.
+        assertEquals("2 Dey 1405", card().headline(NotificationLook.CLASSIC))
+        assertEquals("Wednesday · Dey 1405", card().headline(NotificationLook.EDITORIAL))
+        assertEquals("Wednesday 2 Dey 1405", card().headline(NotificationLook.MINIMAL))
+        assertEquals("Wednesday 2 Dey 1405", card().headline(NotificationLook.BANNER))
     }
 }

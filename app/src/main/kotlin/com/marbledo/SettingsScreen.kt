@@ -1,18 +1,23 @@
 package com.marble098.marbledo
 
+import com.marbledo.core.designsystem.LocalNumeralMode
+import com.marbledo.core.designsystem.IosMotion
+import com.marbledo.core.designsystem.IosPage
+import com.marbledo.core.designsystem.IosTitleBar
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.rememberTransition
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.Dp
 import kotlin.math.roundToInt
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyListScope
-import com.marbledo.core.designsystem.MarbleMotion
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.AnimatedContent
-import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.Numbers
@@ -72,13 +77,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Alarm
@@ -89,14 +92,11 @@ import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PrivacyTip
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -107,6 +107,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -114,32 +115,22 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import com.marble098.marbledo.notifications.NotificationArtwork
-import com.marble098.marbledo.notifications.NotificationChipFills
 import com.marble098.marbledo.notifications.NotificationLook
 import com.marble098.marbledo.notifications.NotificationMood
 import com.marble098.marbledo.notifications.PersistentCalendarNotification
-import com.marble098.marbledo.notifications.iconRes
-import com.marble098.marbledo.notifications.notificationPalette
-import com.marble098.marbledo.notifications.stateHue
 import com.marbledo.core.data.backup.AutomaticBackupStatus
 import com.marbledo.core.designsystem.LocalGlassNavInset
 import com.marbledo.core.designsystem.MarbleBoxBorder
 import com.marbledo.core.designsystem.MarbleContrast
 import com.marbledo.core.designsystem.MarblePalettes
 import com.marbledo.core.designsystem.MarbleSpacing
-import com.marbledo.core.designsystem.MarbleTextStyles
 import com.marbledo.domain.model.AppSettings
 import com.marbledo.domain.model.AppThemeMode
 import com.marbledo.domain.model.CalendarDisplayMode
@@ -195,38 +186,40 @@ fun SettingsScreen(
         )
     }
     val rootList = rememberLazyListState()
-    BackHandler(enabled = page != SettingsPage.ROOT) { page = SettingsPage.ROOT }
 
-    // A row pushes its page in from the trailing edge, and back slides it out again.
-    val towardsEnd = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
-    val slide = MarbleMotion.spatial<androidx.compose.ui.unit.IntOffset>()
-    AnimatedContent(
-        targetState = page,
-        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-        label = "settingsPage",
+    // A row pushes its page in from the trailing edge and back slides it out again. The back gesture
+    // drives the very same transition, so the page follows the finger and the list waits underneath.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val stage = remember { SeekableTransitionState(page) }
+    val stageScope = rememberCoroutineScope()
+    LaunchedEffect(page, settings.reduceMotion) {
+        if (settings.reduceMotion) stage.snapTo(page) else stage.animateTo(page)
+    }
+    PredictiveBackHandler(enabled = page != SettingsPage.ROOT) { gesture ->
+        try {
+            gesture.collect { event ->
+                if (!settings.reduceMotion) stage.seekTo(IosMotion.pageFraction(event.progress * BACK_GESTURE_TRAVEL), SettingsPage.ROOT)
+            }
+            page = SettingsPage.ROOT
+        } catch (cancelled: CancellationException) {
+            stageScope.launch { stage.animateTo(page) }
+            throw cancelled
+        }
+    }
+
+    rememberTransition(stage, label = "settingsPage").AnimatedContent(
+        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).clipToBounds(),
         transitionSpec = {
-            if (settings.reduceMotion) {
-                EnterTransition.None togetherWith ExitTransition.None
-            } else {
-                val forward = targetState != SettingsPage.ROOT
-                val enter = slideInHorizontally(slide) { width -> if (forward) width * towardsEnd else -width * towardsEnd / 3 }
-                val exit = slideOutHorizontally(slide) { width -> if (forward) -width * towardsEnd / 3 else width * towardsEnd }
-                (enter togetherWith exit).apply { targetContentZIndex = if (forward) 1f else 0f }
-            }.using(SizeTransform(clip = false))
+            if (settings.reduceMotion) IosMotion.none()
+            else IosMotion.pageTransform(forward = targetState != SettingsPage.ROOT, rtl = rtl)
         },
     ) { current ->
+        val list = if (current == SettingsPage.ROOT) rootList else rememberLazyListState()
+        IosPage {
         SettingsPageList(
-            state = if (current == SettingsPage.ROOT) rootList else rememberLazyListState(),
+            state = list,
+            top = if (current == SettingsPage.ROOT) MarbleSpacing.md else IosMetrics.pageBar + MarbleSpacing.sm,
         ) {
-            if (current != SettingsPage.ROOT) {
-                item(key = "header") {
-                    IosPageHeader(
-                        title = stringResource(current.title),
-                        backLabel = stringResource(R.string.settings_back),
-                        onBack = { page = SettingsPage.ROOT },
-                    )
-                }
-            }
             when (current) {
                 SettingsPage.ROOT -> settingsRoot(
                     settings = settings,
@@ -258,6 +251,7 @@ fun SettingsScreen(
                                 catalog = listedCatalog,
                                 extras = dayExtras,
                             )
+                            IosSectionFooter(stringResource(R.string.notification_preview_hint))
                         }
                     }
                     item { StatusBarBlock(settings, onUpdate) }
@@ -268,6 +262,18 @@ fun SettingsScreen(
                 SettingsPage.BACKUP -> item { BackupPage(lastBackup, onExport, onImport, onRestoreAutomatic) }
                 SettingsPage.ABOUT -> item { AboutPage(onCheckUpdates) }
             }
+        }
+        // The bar stays where it is while its page scrolls under it.
+        if (current == SettingsPage.ROOT) {
+            IosTitleBar(stringResource(current.title), list)
+        } else {
+            IosPageHeader(
+                title = stringResource(current.title),
+                backLabel = stringResource(R.string.settings_back),
+                onBack = { page = SettingsPage.ROOT },
+                state = list,
+            )
+        }
         }
     }
 
@@ -281,6 +287,9 @@ fun SettingsScreen(
         )
     }
 }
+
+/** How far a page travels under the finger; the last tenth is the release. */
+private const val BACK_GESTURE_TRAVEL = 0.9f
 
 /**
  * The pages of Settings. [ROOT] is the list everything hangs from, as in the iPhone's own Settings:
@@ -336,14 +345,14 @@ private val SETTINGS_INDEX: List<Pair<Int, SettingsPage>> = listOf(
 )
 
 @Composable
-private fun SettingsPageList(state: LazyListState, content: LazyListScope.() -> Unit) {
+private fun SettingsPageList(state: LazyListState, top: Dp, content: LazyListScope.() -> Unit) {
     LazyColumn(
         state = state,
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = MarbleSpacing.lg,
             end = MarbleSpacing.lg,
-            top = MarbleSpacing.md,
+            top = top,
             bottom = MarbleSpacing.lg + LocalGlassNavInset.current,
         ),
         verticalArrangement = Arrangement.spacedBy(IosMetrics.groupGap),
@@ -1051,10 +1060,13 @@ private fun NotificationDesignSelector(
         "editorial" to R.string.notification_design_editorial,
         "banner" to R.string.notification_design_banner,
     )
+    val sampleDay = TextNormalizer.formatDigits("12", LocalNumeralMode.current)
     // The four looks read as one horizontal strip of tiles — the same shape the cards themselves
     // now have — and every tile keeps a full-size touch target.
     LazyRow(
         modifier = Modifier.fillMaxWidth().selectableGroup(),
+        // Opens on the look in use, which may be the last of the row.
+        state = rememberLazyListState(options.indexOfFirst { it.first == selectedDesign }.coerceAtLeast(0)),
         contentPadding = PaddingValues(horizontal = IosMetrics.inset, vertical = MarbleSpacing.md),
         horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
     ) {
@@ -1076,8 +1088,10 @@ private fun NotificationDesignSelector(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                    val label = stringResource(labelRes)
                     Text(
-                        stringResource(labelRes),
+                        // The picture under it already says "large number", which never fitted here.
+                        label.substringBefore(" · "),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         color = if (selected) colors.primary else colors.onSurface,
@@ -1096,371 +1110,10 @@ private fun NotificationDesignSelector(
                 }
                 // Mini schematic of the look's anatomy, drawn from the same flags the layouts and
                 // the live preview use.
-                DesignSchematic(NotificationLook.from(design))
+                DesignSchematic(NotificationLook.from(design), sampleDay)
             }
         }
     }
-}
-
-@Composable
-private fun DesignSchematic(look: NotificationLook) {
-    val colors = MaterialTheme.colorScheme
-    val shape = MaterialTheme.shapes.small
-    Surface(shape = shape, color = colors.surface, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (look.band) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(colors.primary.copy(alpha = 0.9f)),
-                )
-            }
-            // The header row: badge/date on the start, the state on the end.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (look.badge) {
-                    Box(
-                        Modifier
-                            .size(12.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(colors.primary.copy(alpha = 0.85f)),
-                    )
-                }
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .height(if (look == NotificationLook.EDITORIAL) 5.dp else 4.dp)
-                        .clip(CircleShape)
-                        .background(colors.onSurface.copy(alpha = 0.6f)),
-                )
-                if (look.chipPill) {
-                    Box(
-                        Modifier
-                            .width(12.dp)
-                            .height(5.dp)
-                            .clip(CircleShape)
-                            .background(colors.primary.copy(alpha = 0.22f)),
-                    )
-                } else {
-                    Box(
-                        Modifier
-                            .size(4.dp)
-                            .clip(CircleShape)
-                            .background(colors.primary),
-                    )
-                }
-            }
-            if (look.headerDivider) {
-                HorizontalDivider(color = colors.outline.copy(alpha = 0.3f))
-            }
-            // The task row: the title keeps the width, the meta sits at the end.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(colors.onSurface.copy(alpha = 0.45f)),
-                )
-                Box(
-                    Modifier
-                        .width(10.dp)
-                        .height(3.dp)
-                        .clip(CircleShape)
-                        .background(colors.onSurfaceVariant.copy(alpha = 0.4f)),
-                )
-            }
-            Box(
-                Modifier
-                    .fillMaxWidth(0.55f)
-                    .height(3.dp)
-                    .clip(CircleShape)
-                    .background(colors.onSurfaceVariant.copy(alpha = 0.35f)),
-            )
-        }
-    }
-}
-
-/**
- * The in-app twin of the delivered card.
- *
- * It reads the same [PersistentCalendarNotification.NotificationBoxContent], the same
- * [notificationPalette] and the same [NotificationLook] flags as the shade, so the preview cannot
- * describe a card the notification no longer draws. Each look is rendered with its own anatomy —
- * badge and pill and panel, dot-and-word, masthead and rule, or band — and every section is a
- * horizontal row, exactly as the generated layouts do, which is what makes picking a look in
- * Settings a real choice.
- */
-@Composable
-private fun NotificationLivePreviewCard(
-    context: Context,
-    settings: AppSettings,
-    tasks: List<Task>,
-    catalog: com.marbledo.feature.calendar.OccasionCatalog,
-    extras: PersistentCalendarNotification.DayExtras,
-) {
-    val configuration = LocalConfiguration.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val now by produceState(initialValue = System.currentTimeMillis(), key1 = lifecycle) {
-        // Refresh immediately after returning to Settings; do no background preview work.
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while (true) {
-                val current = System.currentTimeMillis()
-                value = current
-                kotlinx.coroutines.delay(60_000L - current % 60_000L)
-            }
-        }
-    }
-    val content = remember(settings, tasks, catalog, now, configuration, extras) {
-        PersistentCalendarNotification.buildContent(context, settings, tasks, catalog, now, extras)
-    }
-    val shade = remember(settings.themeMode, configuration) {
-        notificationPalette(context, settings.themeMode)
-    }
-    val look = NotificationLook.from(settings.notificationDesign)
-    val themeAccent = shade.accent.toInt()
-    val badgeBitmap = remember(context, content.badgeDayDigits, content.monthLabel, content.mood, configuration, themeAccent, look) {
-        if (look.badge) NotificationArtwork.dateBadge(context, content.badgeDayDigits, content.monthLabel, content.mood, themeAccent) else null
-    }
-    val cardPlate = Color(shade.background)
-    val cardInk = Color(shade.text)
-    val cardMuted = Color(shade.muted)
-    val cardAccent = Color(shade.accent)
-    val cardHairline = Color(shade.hairline)
-    val onAccent = Color(shade.onAccent)
-    val stateHue = Color(shade.stateHue(content.state))
-    // The same three ink rules as the builder: on a pill, the hue re-checked against the pill's
-    // fill; on the band, the band's ink; otherwise the hue as it reads on the plate.
-    val chipFill = Color(NotificationChipFills.fill(content.state, shade.isDark))
-    val stateInk = when {
-        look.chipPill -> Color(NotificationChipFills.ink(shade, content.state))
-        look.band -> onAccent
-        else -> stateHue
-    }
-    val stateMarkColor = when {
-        look.chipPill -> stateInk
-        look.band -> Color(MarbleContrast.readable(shade.stateHue(content.state), shade.accent, MarbleContrast.UI_MINIMUM))
-        else -> stateHue
-    }
-    val headerInk = if (look.band) onAccent else cardInk
-    val previewDirection = if (settings.languageTag == "fa") LayoutDirection.Rtl else LayoutDirection.Ltr
-    val outerShape = RoundedCornerShape(20.dp)
-    // The date is the hero of the editorial look and a title everywhere else, so it takes the
-    // roles the type scale already reserves instead of improvising a size.
-    val dateStyle = when (look) {
-        NotificationLook.EDITORIAL -> MarbleTextStyles.dateDigits
-        NotificationLook.CLASSIC, NotificationLook.BANNER -> MarbleTextStyles.cardTitle
-        NotificationLook.MINIMAL -> MarbleTextStyles.itemTitle
-    }
-
-    @Composable
-    fun StateChip() {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (look.chipPill) 4.dp else 5.dp),
-            modifier = if (look.chipPill) {
-                Modifier.clip(RoundedCornerShape(12.dp)).background(chipFill).padding(horizontal = 8.dp, vertical = 3.dp)
-            } else {
-                Modifier
-            },
-        ) {
-            if (look.chipPill) {
-                Icon(painterResource(content.state.iconRes()), contentDescription = null, tint = stateMarkColor, modifier = Modifier.size(12.dp))
-            } else {
-                Box(Modifier.size(7.dp).clip(CircleShape).background(stateMarkColor))
-            }
-            Text(
-                content.stateLabel,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = stateInk,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 112.dp),
-            )
-        }
-    }
-
-    @Composable
-    fun HeaderRow() {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (look.badge && badgeBitmap != null) {
-                Image(
-                    bitmap = badgeBitmap.asImageBitmap(),
-                    contentDescription = null,
-                    modifier = Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)),
-                )
-            }
-            Text(
-                content.title,
-                style = dateStyle,
-                fontWeight = FontWeight.Bold,
-                color = headerInk,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            StateChip()
-        }
-    }
-
-    /**
-     * One line of the card: the text keeps the width and *when* sits at the end of the row, as wide
-     * as its own words, exactly like the generated layouts.
-     */
-    @Composable
-    fun CardLine(
-        text: String,
-        meta: String?,
-        style: TextStyle,
-        metaColor: Color,
-        maxLines: Int = 1,
-        icon: Int? = null,
-        iconTint: Color = cardAccent,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (icon != null) {
-                Icon(painterResource(icon), contentDescription = null, tint = iconTint, modifier = Modifier.size(16.dp))
-            }
-            Text(
-                text,
-                style = style,
-                color = cardInk,
-                maxLines = maxLines,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (meta != null) {
-                Text(
-                    meta,
-                    style = MarbleTextStyles.microLabel,
-                    color = metaColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 104.dp),
-                )
-            }
-        }
-    }
-
-    fun whenColor(late: Boolean): Color = if (late) Color(shade.overdue) else cardMuted
-
-    @Composable
-    fun TaskRows() {
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            if (content.hasTask) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        content.tasksLabel,
-                        style = MarbleTextStyles.metaLabel,
-                        fontWeight = FontWeight.Bold,
-                        color = cardAccent,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    content.tasksSummary?.let {
-                        Text(it, style = MarbleTextStyles.microLabel, color = cardMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-            CardLine(
-                text = content.taskTitle ?: content.emptyTaskText,
-                meta = content.taskMetaLine,
-                style = MarbleTextStyles.itemTitle,
-                metaColor = whenColor(content.taskOverdue),
-                maxLines = 2,
-            )
-            content.secondTaskTitle?.let { second ->
-                CardLine(
-                    text = second,
-                    meta = content.secondTaskMetaLine,
-                    style = MaterialTheme.typography.bodySmall,
-                    metaColor = whenColor(content.secondTaskOverdue),
-                )
-            }
-        }
-    }
-
-    /** The rest of the day: at most two lines, and nothing at all when there is nothing to say. */
-    @Composable
-    fun Digest() {
-        if (!content.hasDigest) return
-        val style = MaterialTheme.typography.bodySmall
-        HorizontalDivider(color = cardHairline, modifier = Modifier.padding(top = 8.dp))
-        Column(Modifier.padding(top = 7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            if (content.hasOccasions) {
-                CardLine(
-                    content.occasionsLine, content.occasionsMeta, style, Color(shade.occasion),
-                    icon = R.drawable.ic_notification_occasion_star, iconTint = Color(shade.occasion),
-                )
-            }
-            if (content.hasPayment) {
-                CardLine(
-                    content.paymentLine, content.paymentMeta, style, whenColor(content.paymentOverdue),
-                    icon = R.drawable.ic_notification_payment,
-                )
-            }
-            if (content.hasHabits) {
-                CardLine(content.habitsLine, content.habitsMeta, style, cardMuted, icon = R.drawable.ic_notification_habit)
-            }
-        }
-    }
-
-    CompositionLocalProvider(LocalLayoutDirection provides previewDirection) {
-        Surface(
-            shape = outerShape,
-            color = cardPlate,
-            contentColor = cardInk,
-            modifier = Modifier.fillMaxWidth().border(1.dp, cardHairline, outerShape)
-                .clearAndSetSemantics { contentDescription = content.accessibilityText(expanded = true) },
-        ) {
-            Column(Modifier.fillMaxWidth()) {
-                if (look.band) {
-                    // The band bleeds to the card's edge and carries the header row; the rest of
-                    // the card keeps the side padding.
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                            .background(cardAccent)
-                            .padding(horizontal = 14.dp, vertical = 9.dp),
-                    ) { HeaderRow() }
-                }
-                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)) {
-                    if (!look.band) {
-                        HeaderRow()
-                        if (look.headerDivider) {
-                            HorizontalDivider(color = cardHairline, modifier = Modifier.padding(top = 6.dp))
-                        }
-                    }
-                    // One surface only. The classic look's tonal panel and the editorial look's
-                    // vertical rule are gone: the panel read as a box stuck onto the card and the
-                    // rule fell on the first letter of the title in RTL.
-                    Box(Modifier.fillMaxWidth().padding(top = 6.dp)) { TaskRows() }
-                    Digest()
-                }
-            }
-        }
-    }
-    Text(
-        stringResource(R.string.notification_preview_hint),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }
 
 /** Reminder lead times offered for starred occasions; 0 keeps the reminder off. */
@@ -1644,7 +1297,8 @@ private fun StatusIconPreview(
     tint: Color,
 ) {
     if (bitmap != null) {
-        Image(bitmap = bitmap.asImageBitmap(), contentDescription = null, modifier = modifier)
+        // The status bar tints the white picture itself; so does this, or it is white on white.
+        Image(bitmap = bitmap.asImageBitmap(), contentDescription = null, colorFilter = ColorFilter.tint(tint), modifier = modifier)
     } else {
         Icon(
             painter = painterResource(NotificationArtwork.vectorIconRes(NotificationMood.OCCASION)),

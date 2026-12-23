@@ -1,15 +1,16 @@
 package com.marbledo.feature.tasks
 
+import com.marbledo.core.designsystem.IosIconButton
+import com.marbledo.core.designsystem.IosMotion
+import com.marbledo.core.designsystem.IosTick
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.TimerOff
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.foundation.selection.toggleable
 import com.marbledo.core.designsystem.IosSeparator
 import com.marbledo.core.designsystem.IosMenuItem
 import com.marbledo.core.designsystem.IosColors
 import com.marbledo.core.designsystem.iosCellShape
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -25,13 +26,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.HourglassTop
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Timer
@@ -39,7 +40,6 @@ import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material3.Checkbox
 import com.marbledo.core.designsystem.IosMenu
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -192,7 +192,7 @@ fun TaskRowCard(
     val swipeOffset by animateFloatAsState(
         targetValue = if (dragging) swipeTarget else 0f,
         // While the finger is down the row must track it exactly; springing here made it lag.
-        animationSpec = if (dragging) snap() else spring(dampingRatio = Spring.DampingRatioNoBouncy),
+        animationSpec = if (dragging) snap() else IosMotion.spring(0.36f),
         label = "taskSwipeOffset",
     )
     // Modifier.offset(x) mirrors x in RTL, so negate in RTL to keep the row locked to finger direction.
@@ -270,11 +270,10 @@ fun TaskRowCard(
                     .semantics { contentDescription = task.title },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    if (task.isCompleted) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                    contentDescription = null,
-                    tint = if (task.isCompleted && task.colorArgb == DEFAULT_TASK_COLOR_ARGB) IosColors.Green else tickColor,
-                    modifier = Modifier.size(26.dp),
+                IosTick(
+                    checked = task.isCompleted,
+                    fill = if (task.colorArgb == DEFAULT_TASK_COLOR_ARGB) IosColors.Green else tickColor,
+                    ring = tickColor,
                 )
             }
             Column(
@@ -355,7 +354,7 @@ fun TaskRowCard(
                 }
             }
             Box(Modifier.align(Alignment.CenterVertically)) {
-                IconButton(onClick = { menuExpanded = true }) {
+                IosIconButton(onClick = { menuExpanded = true }) {
                     Icon(
                         Icons.Outlined.MoreHoriz,
                         contentDescription = stringResource(R.string.tasks_more),
@@ -370,7 +369,7 @@ fun TaskRowCard(
                     )
                     IosMenuItem(
                         text = stringResource(R.string.tasks_open_countdown),
-                        icon = Icons.Outlined.Timer,
+                        icon = Icons.Outlined.HourglassTop,
                         enabled = task.dueAtEpochMillis != null,
                         onClick = { menuExpanded = false; onOpenCountdown() },
                     )

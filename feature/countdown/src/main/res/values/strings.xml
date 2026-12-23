@@ -13,7 +13,10 @@
     <string name="countdown_unit_day_one">day</string>
     <string name="countdown_unit_days_inline">days</string>
     <string name="countdown_unit_days">Days</string>
-    <string name="countdown_finished">It is here! 🎉</string>
+    <string name="countdown_unit_hours">hours</string>
+    <string name="countdown_unit_minutes">min</string>
+    <string name="countdown_unit_seconds">sec</string>
+    <string name="countdown_finished">It is here!</string>
     <string name="countdown_disable">Turn this countdown off</string>
     <string name="countdown_theme_marble_orb">Marble orb</string>
     <string name="countdown_theme_aurora_veil">Aurora veil</string>
@@ -71,4 +74,5 @@
     <string name="countdown_cancel">Cancel</string>
     <string name="countdown_past_error">Pick a time in the future.</string>
     <string name="countdown_picker_title">Choose date and time</string>
+    <string name="countdown_wait_done">%1$s%% of the wait is over</string>
 </resources>

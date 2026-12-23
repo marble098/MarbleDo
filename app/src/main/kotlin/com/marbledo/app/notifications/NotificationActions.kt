@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.marble098.marbledo.MainActivity
+import java.time.LocalDate
 
 /**
  * The three verbs every MarbleDo task notification offers, built in one place.
@@ -37,11 +38,16 @@ internal object NotificationActions {
         )
     }
 
-    /** Opens the quick-add sheet, for a thought that turns up while reading the shade. */
-    fun newTask(context: Context, requestCode: Int): PendingIntent {
+    /**
+     * Opens the quick-add sheet, for a thought that turns up while reading the shade. With a [date] the
+     * new task starts on that day, which is the day the card was turned to.
+     */
+    fun newTask(context: Context, requestCode: Int, date: LocalDate? = null): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW
+            data = Uri.parse("marbledo://add/${date?.toEpochDay() ?: "today"}")
             putExtra(MainActivity.EXTRA_OPEN_ADD, true)
+            if (date != null) putExtra(MainActivity.EXTRA_ADD_DATE, date.toString())
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         return PendingIntent.getActivity(
@@ -93,16 +99,35 @@ internal object NotificationActions {
     }
 
     /** The group summary's own "open the calendar" verb. */
-    fun openDay(context: Context, requestCode: Int): PendingIntent {
+    fun openDay(context: Context, requestCode: Int): PendingIntent =
+        openPage(context, "calendar", requestCode)
+
+    /** Opens one page of the app: what a tap on a row of the daily card does. */
+    fun openPage(context: Context, route: String, requestCode: Int): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW
-            data = Uri.parse("marbledo://calendar/today")
-            putExtra(MainActivity.EXTRA_DESTINATION, "calendar")
+            data = Uri.parse("marbledo://$route/today")
+            putExtra(MainActivity.EXTRA_DESTINATION, route)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         return PendingIntent.getActivity(
             context,
             requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    /** Turns the daily card to [date] without opening the app. */
+    fun showDay(context: Context, date: LocalDate): PendingIntent {
+        val intent = Intent(context, NotificationDayReceiver::class.java).apply {
+            action = NotificationDayReceiver.ACTION_SHOW_DAY
+            data = Uri.parse("marbledo://notification/day/${date.toEpochDay()}")
+            putExtra(NotificationDayReceiver.EXTRA_EPOCH_DAY, date.toEpochDay())
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            PersistentCalendarNotification.NOTIFICATION_ID,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- How the window of an alert enters and leaves. See IosFloatingWindow. -->
+    <style name="IosAlertWindow">
+        <item name="android:windowEnterAnimation">@anim/ios_alert_in</item>
+        <item name="android:windowExitAnimation">@anim/ios_alert_out</item>
+    </style>
+    <!-- How a page that covers the whole screen comes up from below. See IosCoverWindow. -->
+    <style name="IosCoverWindow">
+        <item name="android:windowEnterAnimation">@anim/ios_cover_in</item>
+        <item name="android:windowExitAnimation">@anim/ios_cover_out</item>
+    </style>
+</resources>

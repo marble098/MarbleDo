@@ -1,6 +1,6 @@
 """Structural regression checks for horizontal notifications and responsive controls.
 
-These are source/layout contract checks, not Android screenshot tests. In particular the compact
+These are source/layout contract checks, not Android screenshot tests. In particular the
 height estimate is a conservative geometry budget at the default font scale, not proof of OEM
 rendering. Font-scaled/device rendering still needs the manual matrix in the design contract.
 """
@@ -20,34 +20,40 @@ def source(path):
     return path.read_text(encoding='utf-8')
 
 
-def layouts(size='*'):
-    for path in sorted(LAYOUTS.glob(f'notification_*_{size}_*.xml')):
+def layouts():
+    for path in sorted(LAYOUTS.glob('notification_*.xml')):
         root = ET.parse(path).getroot()
         by_id = {v.get(ANDROID + 'id', '').split('/')[-1]: v for v in root.iter()}
         parents = {child: parent for parent in root.iter() for child in parent}
         yield path.name, root, by_id, parents
 
 
-def height_budget(view):
+def height_budget(view, hidden=()):
     """Allow 1.5em per line, count nested insets/gaps, and ignore match-parent backplates."""
+    if view.get(ANDROID + 'id', '').split('/')[-1] in hidden:
+        return 0
     def dp(key):
         return float(view.get(ANDROID + key, '0dp').removesuffix('dp'))
 
     inset = sum(dp(key) for key in ('paddingTop', 'paddingBottom', 'layout_marginTop', 'layout_marginBottom'))
     height = view.get(ANDROID + 'layout_height', 'wrap_content')
     if height.endswith('dp'):
-        return float(height[:-2]) + inset
+        # A fixed height includes its padding.
+        return float(height[:-2]) + dp('layout_marginTop') + dp('layout_marginBottom')
     if view.tag == 'TextView':
-        return int(view.get(ANDROID + 'maxLines')) * float(view.get(ANDROID + 'textSize')[:-2]) * 1.5 + inset
-    children = [height_budget(child) for child in view]
+        if height == 'match_parent':
+            return 0
+        lines = 1 if 'one-line-title' in hidden else int(view.get(ANDROID + 'maxLines'))
+        return lines * float(view.get(ANDROID + 'textSize')[:-2]) * 1.5 + inset
+    children = [height_budget(child, hidden) for child in view]
     if view.tag == 'LinearLayout' and view.get(ANDROID + 'orientation') == 'vertical':
         return sum(children) + inset
     return max(children, default=0) + inset
 
 
 class HorizontalNotificationTests(unittest.TestCase):
-    def test_all_sixteen_variants_are_covered(self):
-        self.assertEqual(16, len(list(layouts())))
+    def test_all_eight_variants_are_covered(self):
+        self.assertEqual(8, len(list(layouts())))
 
     def test_zero_width_weighted_views_are_only_in_horizontal_linear_rows(self):
         """A weighted 0dp title in a vertical date column disappears completely."""
@@ -79,9 +85,7 @@ class HorizontalNotificationTests(unittest.TestCase):
         bound keeps one long word from pushing the title out of the row.
         """
         for name, _, ids, parents in layouts():
-            expanded = '_expanded_' in name
-            stems = ['notification_task'] + (['notification_task_second'] if expanded else [])
-            for stem in stems:
+            for stem in ('notification_task', 'notification_task_second'):
                 title, meta = ids[stem + '_title'], ids[stem + '_meta']
                 with self.subTest(layout=name, task=stem):
                     self.assertIs(parents[title], parents[meta])
@@ -89,11 +93,11 @@ class HorizontalNotificationTests(unittest.TestCase):
                     self.assertEqual('0dp', title.get(ANDROID + 'layout_width'))
                     self.assertEqual('1', title.get(ANDROID + 'layout_weight'))
                     self.assertEqual('wrap_content', meta.get(ANDROID + 'layout_width'))
-                    self.assertEqual('104dp' if expanded else '84dp', meta.get(ANDROID + 'maxWidth'))
+                    self.assertEqual('104dp', meta.get(ANDROID + 'maxWidth'))
                     self.assertEqual('1', meta.get(ANDROID + 'maxLines'))
 
     def test_the_digest_rows_are_single_lines_that_can_be_hidden_one_by_one(self):
-        for name, _, ids, parents in layouts('expanded'):
+        for name, _, ids, parents in layouts():
             container = ids['notification_digest_container']
             for stem in ('occasions', 'payment', 'habits'):
                 row = ids[f'notification_{stem}_row']
@@ -105,12 +109,12 @@ class HorizontalNotificationTests(unittest.TestCase):
                     self.assertEqual('1', ids[f'notification_{stem}_text'].get(ANDROID + 'maxLines'))
                     self.assertEqual('1', ids[f'notification_{stem}_meta'].get(ANDROID + 'maxLines'))
         content = source(APP / 'app/notifications/PersistentCalendarNotification.kt')
-        # Three kinds of row, two on screen: this is what bounds the height of a full day.
-        self.assertIn('private const val MAX_DIGEST_LINES = 2', content)
+        # Two kinds of task row and three of digest, four on screen: this bounds the height of a full day.
+        self.assertIn('private const val MAX_ROWS = 4', content)
 
     def test_the_banner_band_cannot_stretch_the_card(self):
         """An ImageView reports its bitmap's height, so a 160 dp cap made a 160 dp blue block."""
-        artwork = source(APP / 'app/notifications/NotificationArtwork.kt')
+        artwork = source(APP / 'app/notifications/NotificationCardArtwork.kt')
         cap = int(re.search(r'const val BAND_CAP_HEIGHT_DP = (\d+)f', artwork).group(1))
         heights = set()
         for name, _, ids, parents in layouts():
@@ -119,52 +123,49 @@ class HorizontalNotificationTests(unittest.TestCase):
             band = parents[parents[ids['notification_band_start']]]
             height = int(band.get(ANDROID + 'layout_height').removesuffix('dp'))
             with self.subTest(layout=name):
-                self.assertLessEqual(height, 38)
+                self.assertLessEqual(height, 54)
             heights.add(height)
         self.assertEqual(max(heights), cap)
 
-    def test_collapsed_geometry_budgets_the_whole_card_not_just_the_badge(self):
-        for name, root, ids, _ in layouts('compact'):
-            with self.subTest(layout=name):
-                self.assertLessEqual(height_budget(root), 48, name)
-                self.assertEqual('1', ids['notification_task_title'].get(ANDROID + 'maxLines'))
-                self.assertEqual('1', ids['notification_task_meta'].get(ANDROID + 'maxLines'))
-                self.assertNotIn('notification_task_second_row', ids)
-                self.assertNotIn('notification_digest_container', ids)
-                self.assertNotIn('notification_secondary_dates', ids)
+    def test_a_full_day_fits_the_height_systemui_gives(self):
+        """About 250 dp is left between the row's header and its buttons; the buttons are cut first.
+
+        The builder shows four rows at most: two tasks and two lines, or a title of two lines, a task
+        and a line.
+        """
+        full_days = (
+            ('one-line-title', 'notification_habits_row'),
+            ('notification_task_second_row', 'notification_payment_row', 'notification_habits_row'),
+        )
+        for name, root, _, _ in layouts():
+            for hidden in full_days:
+                with self.subTest(layout=name, hidden=hidden):
+                    self.assertLessEqual(height_budget(root, hidden), 256)
 
     def test_text_can_grow_with_font_scale_without_a_fixed_height(self):
         for name, root, _, _ in layouts():
             for view in root.iter('TextView'):
                 with self.subTest(layout=name, view=view.get(ANDROID + 'id')):
-                    self.assertEqual('wrap_content', view.get(ANDROID + 'layout_height'))
+                    # A day number is centred on its disc; the card is not used above a scale of 1.15.
+                    on_disc = view.get(ANDROID + 'id').endswith('_number')
+                    self.assertEqual('match_parent' if on_disc else 'wrap_content', view.get(ANDROID + 'layout_height'))
                     self.assertEqual('false', view.get(ANDROID + 'includeFontPadding'))
 
     def test_state_words_cannot_consume_the_entire_header(self):
         for name, _, ids, _ in layouts():
-            self.assertEqual('112dp' if '_expanded_' in name else '88dp',
-                             ids['notification_state_label'].get(ANDROID + 'maxWidth'), name)
+            self.assertEqual('112dp', ids['notification_state_label'].get(ANDROID + 'maxWidth'), name)
 
     def test_builder_hides_the_entire_unused_second_task_row(self):
         builder = source(APP / 'app/notifications/CalendarNotificationViews.kt')
-        self.assertIn('setViewVisibility(R.id.notification_task_second_row, if (content.secondTaskTitle == null) View.GONE else View.VISIBLE)', builder)
-        self.assertIn('setViewVisibility(R.id.notification_tasks_label, if (content.hasTask) View.VISIBLE else View.GONE)', builder)
-        for name, _, ids, _ in layouts('expanded'):
-            self.assertIn('notification_task_second_row', ids, name)
+        self.assertIn('show(ids.row, task != null || index == 0)', builder)
+        self.assertIn('show(ids.tick, task != null)', builder)
+        self.assertIn('show(R.id.notification_digest_container, card.lines.isNotEmpty())', builder)
 
-    def test_the_card_states_one_calendar_in_both_the_shade_and_the_preview(self):
-        """No Gregorian/lunar line anywhere: not in the builder, not in the live preview.
-
-        It was the line that always truncated ("قمری ۹ ج…"), and the card is meant to be read in
-        two seconds rather than to carry a third calendar.
-        """
-        for path in (APP / 'app/notifications/CalendarNotificationViews.kt', APP / 'SettingsScreen.kt',
-                     APP / 'app/notifications/PersistentCalendarNotification.kt'):
-            text = source(path)
-            self.assertNotIn('secondaryDatesLine', text, path.name)
-            self.assertNotIn('notification_secondary_dates', text, path.name)
-        for name, _, ids, _ in layouts():
-            self.assertNotIn('notification_secondary_dates', ids, name)
+    def test_a_task_can_be_ticked_off_in_its_own_row(self):
+        builder = source(APP / 'app/notifications/CalendarNotificationViews.kt')
+        self.assertIn('setOnClickPendingIntent(ids.tick, taps.done(task.id))', builder)
+        self.assertIn('setOnClickPendingIntent(ids.row, taps.task(task.id))', builder)
+        self.assertIn('setContentDescription(ids.tick, context.getString(R.string.notification_tick, task.title))', builder)
 
 
 class ResponsiveControlTests(unittest.TestCase):
@@ -205,7 +206,7 @@ class ResponsiveControlTests(unittest.TestCase):
         self.assertIn('role = Role.RadioButton', swatch)
 
     def test_live_notification_preview_refreshes_on_resume_not_in_the_background(self):
-        preview = source(APP / 'SettingsScreen.kt').split('private fun NotificationLivePreviewCard(', 1)[1]
+        preview = source(APP / 'NotificationPreviewCard.kt')
         self.assertIn('lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED)', preview)
         self.assertIn('60_000L - current % 60_000L', preview)
-        self.assertIn('content.accessibilityText(expanded = true)', preview)
+        self.assertIn('contentDescription = card.spoken()', preview)

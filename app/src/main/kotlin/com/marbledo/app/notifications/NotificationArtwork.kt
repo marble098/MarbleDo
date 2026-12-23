@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
@@ -13,12 +12,10 @@ import android.graphics.PorterDuffColorFilter
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
-import android.graphics.Shader
 import android.graphics.Typeface
 import android.os.Build
 import android.util.LruCache
 import androidx.core.content.res.ResourcesCompat
-import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.IconCompat
 import com.marble098.marbledo.R
 import com.marble098.marbledo.core.designsystem.R as DesignR
@@ -50,9 +47,9 @@ enum class NotificationMood {
 }
 
 /**
- * Draws the "smart" notification artwork: a status-bar icon that shows today's day number with a
- * mood mark, and a colored date badge used as the large icon. Everything is generated on-device so
- * the icon is different every single day without shipping thirty-one static assets.
+ * Draws the status-bar icon: today's day number with a mark for the mood of the day. It is generated
+ * on the device, so the icon is different every day without shipping thirty-one static assets. The
+ * pictures of the card itself are in [NotificationCardArtwork].
  *
  * The status bar gives an icon a strip of roughly eighteen pixels, and that budget is what the
  * artwork is designed around:
@@ -98,7 +95,6 @@ object NotificationArtwork {
     private const val MARK_FRACTION = 0.23f
 
     private val statusBitmapCache = LruCache<String, Bitmap>(28)
-    private val dateBadgeCache = LruCache<String, Bitmap>(8)
     private val tintCache = LruCache<String, Bitmap>(24)
     private val typefaceCache = ConcurrentHashMap<Int, Typeface>()
     @Volatile private var baseVazirTypeface: Typeface? = null
@@ -114,30 +110,6 @@ object NotificationArtwork {
         hasOccasion -> NotificationMood.OCCASION
         tasksDueToday > 0 -> NotificationMood.TASKS_DUE
         else -> NotificationMood.QUIET
-    }
-
-    fun accentColor(context: Context, mood: NotificationMood): Int = when (mood) {
-        NotificationMood.HOLIDAY -> color(context, R.color.notification_holiday)
-        NotificationMood.RELIGIOUS -> color(context, R.color.notification_religious)
-        NotificationMood.OCCASION -> color(context, R.color.notification_occasion)
-        NotificationMood.TASKS_DUE -> color(context, R.color.notification_tasks)
-        NotificationMood.QUIET -> color(context, R.color.notification_quiet)
-    }
-
-    /**
-     * The plate behind the mood mark on the date badge.
-     *
-     * The badge itself is painted in the app theme's accent, so the mood chip is drawn in its own
-     * fixed colour instead of a blend of the two: a blend of a pale dark-theme accent with a pale
-     * mood colour produced a plate that was lighter than the white mark on it, which is what made
-     * the small glyph disappear. These plates all clear 9:1 with white.
-     */
-    private fun moodChipColor(context: Context, mood: NotificationMood): Int = when (mood) {
-        NotificationMood.HOLIDAY -> color(context, R.color.notification_badge_chip_holiday)
-        NotificationMood.RELIGIOUS -> color(context, R.color.notification_badge_chip_religious)
-        NotificationMood.OCCASION -> color(context, R.color.notification_badge_chip_occasion)
-        NotificationMood.TASKS_DUE -> color(context, R.color.notification_badge_chip_tasks)
-        NotificationMood.QUIET -> color(context, R.color.notification_badge_chip_quiet)
     }
 
     /** Static vector fallback shown when the dynamic bitmap cannot be drawn. */
@@ -256,184 +228,10 @@ object NotificationArtwork {
     }.getOrNull()
 
     /**
-     * Colored large icon: the date badge. The plate is painted in the **app theme's accent** — the
-     * same palette the screens use — with the day's mood carried in its own chip at the foot of the
-     * badge, so one theme switch repaints the shade with it instead of leaving indigo behind.
-     */
-    fun dateBadge(
-        context: Context,
-        dayDigits: String,
-        monthLabel: String,
-        mood: NotificationMood,
-        accentColor: Int = 0,
-    ): Bitmap? =
-        runCatching {
-            val themeAccent = if (accentColor != 0) accentColor else accentColor(context, mood)
-            val moodColor = accentColor(context, mood)
-            val cacheKey = "$dayDigits:$monthLabel:${mood.name}:$themeAccent:$moodColor"
-            synchronized(dateBadgeCache) {
-                dateBadgeCache.get(cacheKey)?.takeIf { !it.isRecycled }?.let { return@runCatching it }
-            }
-            val size = 256
-            val side = size.toFloat()
-            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            // The gradient comes from the theme, exactly like the app's own surfaces: a lifted top
-            // edge and a deep foot, so the badge has the same light as a Material card.
-            val deep = ColorUtils.blendARGB(themeAccent, Color.BLACK, 0.32f)
-            val plate = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(
-                    0f,
-                    0f,
-                    0f,
-                    side,
-                    ColorUtils.blendARGB(themeAccent, Color.WHITE, 0.22f),
-                    deep,
-                    Shader.TileMode.CLAMP,
-                )
-            }
-            val outerRect = RectF(0f, 0f, side, side)
-            val radius = side * 0.26f
-            canvas.drawRoundRect(outerRect, radius, radius, plate)
-
-            // Subtle top calendar header band + crisp inner rim for modern depth.
-            val headerClip = Path().apply {
-                addRoundRect(outerRect, radius, radius, Path.Direction.CW)
-            }
-            canvas.save()
-            canvas.clipPath(headerClip)
-            val headerBand = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                alpha = 28
-            }
-            canvas.drawRect(0f, 0f, side, side * 0.31f, headerBand)
-            val headerDivider = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                alpha = 36
-                strokeWidth = 2f
-            }
-            canvas.drawLine(0f, side * 0.31f, side, side * 0.31f, headerDivider)
-            canvas.restore()
-
-            val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                alpha = 44
-                style = Paint.Style.STROKE
-                strokeWidth = 3f
-            }
-            canvas.drawRoundRect(RectF(1.5f, 1.5f, side - 1.5f, side - 1.5f), radius - 1.5f, radius - 1.5f, rimPaint)
-
-            val monthPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                alpha = 240
-                textAlign = Paint.Align.CENTER
-                typeface = vazirTypeface(context, 700)
-            }
-            monthPaint.textSize = fitTextSize(monthLabel, monthPaint, side * 0.74f, side * 0.15f)
-            drawInkCentered(canvas, monthLabel, monthPaint, side / 2f, side * 0.175f)
-
-            // The same ink-filling layout the status icon uses, so the two always agree.
-            val run = DigitRun(vazirTypeface(context, DIGIT_WEIGHT), dayDigits, DIGIT_GAP_EM)
-            val dayBox = RectF(side * 0.14f, side * 0.34f, side * 0.86f, side * 0.78f)
-            run.draw(
-                canvas = canvas,
-                textSize = run.fittedSize(dayBox.width(), dayBox.height()),
-                centerX = dayBox.centerX(),
-                centerY = dayBox.centerY(),
-                color = Color.WHITE,
-            )
-            // The mood lives in a chip of its own colour at the foot of the badge: the meaning
-            // (holiday, religious, occasion, tasks) stays semantic while the plate follows theme.
-            if (mood != NotificationMood.QUIET) {
-                val chipHeight = side * 0.15f
-                val chipWidth = side * 0.36f
-                val chipRect = RectF(
-                    (side - chipWidth) / 2f,
-                    side * 0.815f,
-                    (side + chipWidth) / 2f,
-                    side * 0.815f + chipHeight,
-                )
-                val chip = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = moodChipColor(context, mood)
-                }
-                canvas.drawRoundRect(chipRect, chipHeight / 2f, chipHeight / 2f, chip)
-                drawMoodMark(
-                    canvas = canvas,
-                    mood = mood,
-                    centerX = side / 2f,
-                    centerY = chipRect.centerY(),
-                    size = side * 0.085f,
-                    color = Color.WHITE,
-                )
-            }
-            synchronized(dateBadgeCache) {
-                dateBadgeCache.put(cacheKey, bitmap)
-            }
-            bitmap
-        }.getOrNull()
-
-    // ---------------------------------------------------------------------------------------
-    // Themed notification chrome. The RemoteViews card may not run reflective tint calls, so the
-    // few shapes that must carry the *theme accent* (which no fixed drawable can know) arrive as
-    // ready-painted bitmaps; each one is applied with a first-class `setImageViewBitmap()`.
-    //
-    // Only shapes that survive stretching are bitmaps: the banner's flat fill, its two caps (which
-    // are never scaled, see `scaleType="matrix"` in the layout) and the editorial rule (a plain
-    // rectangle). Anything with a corner that has to scale — the card plate, the task panel, the
-    // state pill, the hairlines — is a shape drawable chosen with `setImageViewResource()`.
-    // ---------------------------------------------------------------------------------------
-
-    /** The dp width of a banner cap in the layout; the bitmap is drawn at exactly this width. */
-    const val BAND_CAP_DP = 20f
-
-    /**
-     * One cap of the banner band: a [BAND_CAP_DP]-wide strip whose *outer* top corner is rounded at
-     * the card radius. [leading] is the cap on the left edge of the screen; the right one is its mirror.
-     *
-     * The bitmap is [BAND_CAP_HEIGHT_DP] tall, the height of the taller band, and drawn unscaled from
-     * the top. It must never be taller than that: an ImageView reports the size of its bitmap when it
-     * is measured, and a 160 dp cap once stretched the whole banner to 160 dp of solid accent.
-     */
-    fun bandCap(context: Context, accentColor: Int, leading: Boolean): Bitmap? = runCatching {
-        val metrics = context.resources.displayMetrics
-        val width = (BAND_CAP_DP * metrics.density).roundToInt().coerceAtLeast(4)
-        val height = (BAND_CAP_HEIGHT_DP * metrics.density).roundToInt()
-        val key = "bandcap:$accentColor:$leading:$width:$height"
-        synchronized(tintCache) { tintCache.get(key)?.takeIf { !it.isRecycled }?.let { return@runCatching it } }
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentColor }
-        val radius = width.toFloat()
-        // A rounded rectangle twice as wide as the cap, positioned so that only the outer corner
-        // falls inside the bitmap; the inner edge is therefore straight and meets the fill.
-        val left = if (leading) 0f else -radius
-        canvas.drawRoundRect(RectF(left, 0f, left + 2 * radius, height + radius), radius, radius, paint)
-        bitmap.density = metrics.densityDpi
-        synchronized(tintCache) { tintCache.put(key, bitmap) }
-        bitmap
-    }.getOrNull()
-
-    /** The flat middle of the banner band: a solid colour, which `fitXY` cannot distort. */
-    fun bandFill(context: Context, accentColor: Int): Bitmap? = solid(context, "bandfill", accentColor, 4, 4)
-
-    private fun solid(context: Context, kind: String, color: Int, width: Int, height: Int): Bitmap? = runCatching {
-        val key = "$kind:$color:$width:$height"
-        synchronized(tintCache) { tintCache.get(key)?.takeIf { !it.isRecycled }?.let { return@runCatching it } }
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        Canvas(bitmap).drawColor(color)
-        bitmap.density = context.resources.displayMetrics.densityDpi
-        synchronized(tintCache) { tintCache.put(key, bitmap) }
-        bitmap
-    }.getOrNull()
-
-    /** The taller of the two bands: `BAND_HEIGHT` in scripts/generate_notification_layouts.py. */
-    const val BAND_CAP_HEIGHT_DP = 38f
-
-    /**
      * A vector drawable recoloured to [color] and returned as a bitmap.
      *
-     * The card needs a tinted star for the occasion heading, and a `setInt("setColorFilter", …)`
-     * is a reflective RemoteViews action that a locked-down SystemUI may reject — which takes the
+     * The state's mark takes the colour of the state, and a `setInt("setColorFilter", …)` is a
+     * reflective RemoteViews action that a locked-down SystemUI may reject — which takes the
      * whole row (and the status-bar icon) with it. Painting the drawable here keeps every action
      * on the card first-class.
      */
@@ -615,13 +413,15 @@ object NotificationArtwork {
      * lets "۸" and "۲۸" fill the icon equally; digits are shapes that never join, so each one can be
      * placed on its own and the pair stays optically centred.
      */
-    private class DigitRun(
+    internal class DigitRun(
         private val typeface: Typeface,
         private val text: String,
         private val gapEm: Float,
     ) {
         private val probe = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.typeface = typeface
+            // Qualified on purpose: a bare `typeface` here is the paint's own, still empty one, and
+            // the ink was then measured in the phone's default font and drawn in ours.
+            this.typeface = this@DigitRun.typeface
             textSize = PROBE_TEXT_SIZE
             textAlign = Paint.Align.LEFT
         }
@@ -642,6 +442,8 @@ object NotificationArtwork {
             gapEm * max(0, text.length - 1)
         private val topEm: Float = inks.minOfOrNull { it.top } ?: 0f
         private val bottomEm: Float = inks.maxOfOrNull { it.bottom } ?: 0f
+
+        fun width(textSize: Float): Float = widthEm * textSize
 
         /** Text size at which the run's ink exactly fills the box on its tighter axis. */
         fun fittedSize(boxWidth: Float, boxHeight: Float): Float {
@@ -676,31 +478,6 @@ object NotificationArtwork {
             }
         }
     }
-
-    /** Largest text size at which [text] still fits [maxWidth] by [maxHeight] at its ink box. */
-    private fun fitTextSize(text: String, paint: Paint, maxWidth: Float, maxHeight: Float): Float {
-        if (text.isBlank()) return maxHeight.coerceAtMost(maxWidth)
-        paint.textSize = PROBE_TEXT_SIZE
-        val bounds = Rect()
-        paint.getTextBounds(text, 0, text.length, bounds)
-        if (bounds.isEmpty) return maxHeight.coerceAtMost(maxWidth)
-        return min(
-            maxWidth / bounds.width() * PROBE_TEXT_SIZE,
-            maxHeight / bounds.height() * PROBE_TEXT_SIZE,
-        )
-    }
-
-    /** Draws [text] so the centre of its ink sits exactly on the given point. */
-    private fun drawInkCentered(canvas: Canvas, text: String, paint: Paint, centerX: Float, centerY: Float) {
-        if (text.isBlank()) return
-        val bounds = Rect()
-        paint.getTextBounds(text, 0, text.length, bounds)
-        canvas.drawText(text, centerX, centerY - bounds.exactCenterY(), paint)
-    }
-
-    // ---------------------------------------------------------------------------------------
-    // Mood marks
-    // ---------------------------------------------------------------------------------------
 
     /** One compact monochrome mark that keeps the status icon recognizable for each mood. */
     private fun drawMoodMark(
@@ -785,14 +562,11 @@ object NotificationArtwork {
         close()
     }
 
-    private fun color(context: Context, resId: Int): Int =
-        ResourcesCompat.getColor(context.resources, resId, context.theme)
-
     /**
      * Loads the bundled Vazirmatn face and, on API 28+, picks the requested variable weight so the
      * generated artwork matches the in-app typography ladder.
      */
-    private fun vazirTypeface(context: Context, weight: Int): Typeface {
+    internal fun vazirTypeface(context: Context, weight: Int): Typeface {
         typefaceCache[weight]?.let { return it }
         val base = baseVazirTypeface ?: (ResourcesCompat.getFont(context.applicationContext, DesignR.font.vazirmatn_variable)
             ?: Typeface.DEFAULT).also { baseVazirTypeface = it }

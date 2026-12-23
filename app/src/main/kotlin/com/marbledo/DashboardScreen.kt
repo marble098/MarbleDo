@@ -1,5 +1,22 @@
 package com.marble098.marbledo
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import com.marbledo.core.designsystem.CounterDigits
+import com.marbledo.feature.calendar.LunarAnchors
+import com.marbledo.feature.countdown.CountdownCard
+import com.marbledo.core.designsystem.IosTitleBar
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.sp
+import com.marbledo.core.designsystem.IosElevation
+import com.marbledo.core.designsystem.IosFilledButton
+import com.marbledo.core.designsystem.IosMotion
+import com.marbledo.core.designsystem.IosSegmentTrack
+import com.marbledo.core.designsystem.IosSinkIndication
+import com.marbledo.core.designsystem.IosTick
+import com.marbledo.core.designsystem.iosBleed
+import com.marbledo.core.designsystem.iosShadow
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.runtime.derivedStateOf
@@ -56,7 +73,6 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -64,12 +80,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -81,7 +95,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Search
@@ -93,13 +106,9 @@ import androidx.compose.material.icons.outlined.ViewList
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateIntAsState
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import com.marbledo.core.designsystem.IosMenu
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import com.marbledo.core.designsystem.IosChip
@@ -108,6 +117,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -167,7 +177,7 @@ import com.marbledo.feature.calendar.UpcomingOccasion
 import com.marbledo.feature.calendar.PersianDateUtils
 import com.marbledo.feature.countdown.CountdownCreateSheet
 import com.marbledo.feature.countdown.CountdownFace
-import com.marbledo.feature.countdown.CountdownMiniCard
+import com.marbledo.feature.countdown.CountdownRow
 import com.marbledo.feature.countdown.ThemeSwatchRow
 import com.marbledo.feature.countdown.countdownThemeLabel as themeLabelOf
 import com.marbledo.feature.tasks.TaskEditorSheet
@@ -254,6 +264,8 @@ fun DashboardScreen(
     onInitialAddDateConsumed: () -> Unit = {},
     pendingEditTaskId: Long? = null,
     onPendingEditTaskConsumed: () -> Unit = {},
+    openFinance: Boolean = false,
+    onFinanceOpened: () -> Unit = {},
     onCalendarDisplaySelected: (CalendarDisplayMode) -> Unit = {},
     onViewModeChange: (DashboardViewMode) -> Unit = {},
     favoriteOccasionIds: Set<String> = emptySet(),
@@ -309,6 +321,12 @@ fun DashboardScreen(
             addDateIso = initialAddDateIso
             showQuickAdd = true
             onInitialAddDateConsumed()
+        }
+    }
+    LaunchedEffect(openFinance) {
+        if (openFinance) {
+            selectedTabName = DashboardTab.FINANCE.name
+            onFinanceOpened()
         }
     }
     LaunchedEffect(initialPlanRequest) {
@@ -471,7 +489,7 @@ fun DashboardScreen(
                     onOpenCalendar = onOpenCalendar,
                     onOpenAgenda = { showDayAgenda = true },
                     onShare = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                         runCatching {
                             context.startActivity(
                                 Intent.createChooser(
@@ -492,10 +510,7 @@ fun DashboardScreen(
             block {
                 DashboardTabRow(
                     selected = selectedTab,
-                    onSelect = { tab ->
-                        if (tab != selectedTab) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        selectedTabName = tab.name
-                    },
+                    onSelect = { tab -> selectedTabName = tab.name },
                 )
             }
 
@@ -513,10 +528,7 @@ fun DashboardScreen(
                                 doneCount = state.completedCount,
                                 totalCount = state.allTasks.count { !it.isArchived },
                                 mode = settings.dashboardViewMode,
-                                onSelectMode = { mode ->
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onViewModeChange(mode)
-                                },
+                                onSelectMode = onViewModeChange,
                                 onAdd = {
                                     sharedText = ""
                                     showQuickAdd = true
@@ -537,8 +549,9 @@ fun DashboardScreen(
                     if (categoriesOpen && categoryChoices.isNotEmpty()) {
                         block {
                                 LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.xs),
-                                    contentPadding = PaddingValues(start = MarbleSpacing.xxs, end = MarbleSpacing.md),
+                                    modifier = Modifier.iosBleed(),
+                                    horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
+                                    contentPadding = PaddingValues(horizontal = MarbleSpacing.lg),
                                 ) {
                                     item {
                                         IosChip(
@@ -562,7 +575,7 @@ fun DashboardScreen(
                     // out on the filter chip instead of a floating label somewhere else.
                     block {
                         Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            modifier = Modifier.iosBleed().horizontalScroll(rememberScrollState()).padding(horizontal = MarbleSpacing.lg),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
                         ) {
@@ -620,10 +633,8 @@ fun DashboardScreen(
                     block {
                         AnimatedVisibility(
                             visible = state.selectedIds.isNotEmpty(),
-                            enter = fadeIn(animationSpec = MarbleMotion.effects()) +
-                                expandVertically(animationSpec = MarbleMotion.spatial()),
-                            exit = fadeOut(animationSpec = MarbleMotion.effects()) +
-                                shrinkVertically(animationSpec = MarbleMotion.spatial()),
+                            enter = IosMotion.unfold(),
+                            exit = IosMotion.fold(),
                         ) {
                             Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
                                 Row(
@@ -664,7 +675,7 @@ fun DashboardScreen(
                                 val gridRows = state.visibleTasks.chunked(2)
                                 items(gridRows, key = { row -> row.joinToString("-") { it.id.toString() } }) { row ->
                                     Row(
-                                        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(bottom = 10.dp),
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
                                         row.forEach { task ->
@@ -672,12 +683,13 @@ fun DashboardScreen(
                                                 task = task,
                                                 selected = task.id in state.selectedIds,
                                                 onToggle = {
-                                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                                     viewModel.toggleCompleted(task)
                                                 },
                                                 onEdit = { editingTask = task },
                                                 onLongPress = { viewModel.toggleSelection(task.id) },
-                                                modifier = Modifier.weight(1f),
+                                                // Two cards of one row end on the same line.
+                                                modifier = Modifier.weight(1f).fillMaxHeight(),
                                             )
                                         }
                                         if (row.size == 1) {
@@ -717,7 +729,7 @@ fun DashboardScreen(
                                                     last = index == grouped.tasks.lastIndex,
                                                     selected = task.id in state.selectedIds,
                                                     onToggle = {
-                                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                                         viewModel.toggleCompleted(task)
                                                     },
                                                     onOpenCountdown = { onOpenFocus(task) },
@@ -739,7 +751,7 @@ fun DashboardScreen(
                                                         isLast = index == grouped.tasks.lastIndex,
                                                         selected = task.id in state.selectedIds,
                                                         onToggle = {
-                                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                                             viewModel.toggleCompleted(task)
                                                         },
                                                         onOpenCountdown = { onOpenFocus(task) },
@@ -790,21 +802,23 @@ fun DashboardScreen(
                         DashboardViewMode.GRID -> {
                             // Every countdown becomes a card; the first one is just the most urgent stop.
                             block {
-                                    FlowRow(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    ) {
-                                        countdowns.forEach { task ->
-                                            CountdownMiniCard(
-                                                title = task.title,
-                                                dueAtEpochMillis = task.dueAtEpochMillis ?: 0L,
-                                                themeId = task.countdownTheme,
-                                                onClick = { editingTask = task },
-                                                onLongPress = { onOpenFocus(task) },
-                                            )
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    countdowns.chunked(2).forEach { pair ->
+                                        Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            pair.forEach { task ->
+                                                CountdownCard(
+                                                    title = task.title,
+                                                    dueAtEpochMillis = task.dueAtEpochMillis ?: 0L,
+                                                    themeId = task.countdownTheme,
+                                                    onClick = { editingTask = task },
+                                                    onLongPress = { onOpenFocus(task) },
+                                                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                                                )
+                                            }
+                                            if (pair.size == 1) Spacer(Modifier.weight(1f))
                                         }
                                     }
+                                }
                             }
                         }
                         else -> {
@@ -818,7 +832,6 @@ fun DashboardScreen(
                                         onDisableRequested = {
                                             viewModel.editTask(heroCountdown.copy(countdownEnabled = false))
                                         },
-                                        modifier = Modifier.padding(MarbleSpacing.lg),
                                     )
                                 }
                             }
@@ -836,11 +849,10 @@ fun DashboardScreen(
                                     IosGroup(header = stringResource(R.string.dash_upcoming_countdowns)) {
                                         countdowns.drop(1).forEachIndexed { index, task ->
                                             if (index > 0) IosSeparator(startInset = IosMetrics.tileSeparatorInset)
-                                            CountdownMiniCard(
+                                            CountdownRow(
                                                 title = task.title,
                                                 dueAtEpochMillis = task.dueAtEpochMillis ?: 0L,
                                                 themeId = task.countdownTheme,
-                                                fillWidth = true,
                                                 onClick = { editingTask = task },
                                                 onLongPress = { onOpenFocus(task) },
                                             )
@@ -963,14 +975,16 @@ fun DashboardScreen(
             }
         }
 
+        IosTitleBar(greetingFor(now.hour), homeList)
+
         if (selectedTab != DashboardTab.FINANCE) {
             // The finance stop has its own two labelled creation actions; keep the task shortcut
             // out of the way there instead of asking the user to guess what the floating plus adds.
             // The task header has its own add button, so the floating one waits until that is gone.
             AnimatedVisibility(
                 visible = selectedTab != DashboardTab.TODAY || taskHeaderGone,
-                enter = fadeIn() + scaleIn(initialScale = 0.7f),
-                exit = fadeOut() + scaleOut(targetScale = 0.7f),
+                enter = fadeIn(MarbleMotion.fastEffects()) + scaleIn(MarbleMotion.spatial(), initialScale = 0.6f),
+                exit = fadeOut(MarbleMotion.fastEffects()) + scaleOut(MarbleMotion.spatial(), targetScale = 0.6f),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(horizontal = MarbleSpacing.lg)
@@ -1086,15 +1100,7 @@ private fun DashboardTabRow(
     onSelect: (DashboardTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(CircleShape)
-            .background(iosFill())
-            .padding(3.dp)
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
+    IosSegmentTrack(count = DashboardTab.entries.size, selectedIndex = selected.ordinal, modifier = modifier) {
         DashboardTab.entries.forEach { tab ->
             val isSelected = tab == selected
             IosSegment(
@@ -1111,17 +1117,15 @@ private fun DashboardTabRow(
 /** The round plus that stays at the thumb while the list scrolls. */
 @Composable
 private fun FloatingAddButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        shadowElevation = 8.dp,
-        modifier = modifier.size(54.dp),
+    Box(
+        modifier
+            .size(54.dp)
+            .clickable(interactionSource = null, indication = IosSinkIndication(depth = 0.08f), role = Role.Button, onClick = onClick)
+            .iosShadow(CircleShape, IosElevation.BAR)
+            .background(MaterialTheme.colorScheme.primary, CircleShape),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.Add, contentDescription = label, modifier = Modifier.size(28.dp))
-        }
+        Icon(Icons.Outlined.Add, contentDescription = label, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(28.dp))
     }
 }
 
@@ -1180,8 +1184,12 @@ private fun TaskListHeader(
 ) {
     val colors = MaterialTheme.colorScheme
     val numeralMode = LocalNumeralMode.current
-    val fraction = if (totalCount > 0) (doneCount.toFloat() / totalCount).coerceIn(0f, 1f) else 0f
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
+    val fraction by animateFloatAsState(
+        if (totalCount > 0) (doneCount.toFloat() / totalCount).coerceIn(0f, 1f) else 0f,
+        MarbleMotion.spatial(),
+        label = "listProgress",
+    )
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.md)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -1204,45 +1212,39 @@ private fun TaskListHeader(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.lg),
         ) {
-            // A plain bar instead of a Material indicator: it keeps the row 6dp tall and reads at
-            // a glance without a second line of text.
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(6.dp)
-                    .clip(CircleShape)
-                    .background(iosFill()),
-            ) {
+            // The count sits on its own bar, so the bar keeps its full length next to the button.
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    TextNormalizer.formatDigits(stringResource(R.string.dash_progress_done_total, doneCount, totalCount), numeralMode),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
                 Box(
                     Modifier
-                        .fillMaxWidth(fraction)
-                        .fillMaxHeight()
+                        .fillMaxWidth()
+                        .height(6.dp)
                         .clip(CircleShape)
-                        .background(IosColors.Green),
-                )
-            }
-            Text(
-                TextNormalizer.formatDigits(stringResource(R.string.dash_progress_done_total, doneCount, totalCount), numeralMode),
-                style = MarbleTextStyles.microLabel,
-                color = colors.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Surface(
-                onClick = onAdd,
-                shape = CircleShape,
-                color = colors.primary,
-                contentColor = colors.onPrimary,
-            ) {
-                Row(
-                    modifier = Modifier.heightIn(min = 34.dp).padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        .background(iosFill()),
                 ) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.dash_new_task), style = MarbleTextStyles.metaLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Box(
+                        Modifier
+                            .fillMaxWidth(fraction)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(IosColors.Green),
+                    )
                 }
+            }
+            IosFilledButton(
+                onClick = onAdd,
+                contentPadding = PaddingValues(start = 12.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+                minHeight = 40.dp,
+            ) {
+                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.padding(end = 4.dp).size(20.dp))
+                Text(stringResource(R.string.dash_new_task), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -1267,13 +1269,7 @@ private fun DailyHeaderCard(
     onOpenAgenda: () -> Unit,
     onShare: () -> Unit,
 ) {
-    // A 2 a.m. dashboard is not "good morning": the night has its own greeting and sky.
-    val greeting = when (currentHour) {
-        in 5..11 -> stringResource(R.string.dash_greeting_morning)
-        in 12..17 -> stringResource(R.string.dash_greeting_afternoon)
-        in 18..22 -> stringResource(R.string.dash_greeting_evening)
-        else -> stringResource(R.string.dash_greeting_night)
-    }
+    val greeting = greetingFor(currentHour)
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val colors = MaterialTheme.colorScheme
     // One plain sentence answers "how is today going?" before the counters are read.
@@ -1321,25 +1317,29 @@ private fun DailyHeaderCard(
                         color = colors.onSurface,
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
-                    // Each counter is as wide as its own label. Equal thirds broke "انجام‌شده" on a 320dp phone.
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    // Three equal columns, so the counters line up whatever their words are; a label too
+                    // long for its third gets smaller before it is cut.
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(MarbleSpacing.xs)) {
                         HeaderMetric(
                             label = stringResource(R.string.dash_stat_today),
                             value = todayOpen,
                             accent = colors.primary,
                             numeralMode = numeralMode,
+                            modifier = Modifier.weight(1f),
                         )
                         HeaderMetric(
                             label = stringResource(R.string.dash_stat_done),
                             value = completedCount,
                             accent = iosPositive(),
                             numeralMode = numeralMode,
+                            modifier = Modifier.weight(1f),
                         )
                         HeaderMetric(
                             label = stringResource(R.string.dash_stat_all),
                             value = openCount,
                             accent = colors.onSurface,
                             numeralMode = numeralMode,
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
@@ -1358,6 +1358,17 @@ private fun DailyHeaderCard(
         }
     }
 }
+
+/** A 2 a.m. dashboard is not "good morning": the night has its own greeting. */
+@Composable
+private fun greetingFor(hour: Int): String = stringResource(
+    when (hour) {
+        in 5..11 -> R.string.dash_greeting_morning
+        in 12..17 -> R.string.dash_greeting_afternoon
+        in 18..22 -> R.string.dash_greeting_evening
+        else -> R.string.dash_greeting_night
+    },
+)
 
 /** One header counter: a number and a wrapping label, with no card of its own. */
 @Composable
@@ -1385,7 +1396,8 @@ private fun HeaderMetric(
             label,
             style = MarbleTextStyles.metaLabel,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = MarbleTextStyles.metaLabel.fontSize, stepSize = 0.5.sp),
         )
     }
 }
@@ -1401,23 +1413,27 @@ private fun CountdownHero(
 ) {
     val due = task.dueAtEpochMillis ?: return
     val theme = CountdownTheme.from(themeId)
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm)) {
-        Text(stringResource(R.string.dash_next_moment), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(task.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        CountdownFace(title = task.title, dueAtEpochMillis = due, theme = theme, modifier = Modifier.fillMaxWidth())
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier.fillMaxWidth()) {
+        Column(Modifier.padding(MarbleSpacing.lg), verticalArrangement = Arrangement.spacedBy(MarbleSpacing.md)) {
+            Column(verticalArrangement = Arrangement.spacedBy(MarbleSpacing.xxs)) {
+                Text(stringResource(R.string.dash_next_moment), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(task.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            CountdownFace(title = task.title, dueAtEpochMillis = due, theme = theme, modifier = Modifier.fillMaxWidth())
+            // The day in three calendars has a line of its own; beside the buttons it broke in the middle.
             Text(
                 calendarLabel(due),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            IosTextButton(onClick = onOpenFocus) {
-                Text(stringResource(R.string.dash_focus_mode))
-            }
-            IosTextButton(onClick = onDisableRequested) { Text(stringResource(R.string.dash_turn_off)) }
+        }
+        IosSeparator()
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+            IosTextButton(onClick = onOpenFocus, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.dash_focus_mode)) }
+            VerticalDivider(Modifier.padding(vertical = MarbleSpacing.md), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            IosTextButton(onClick = onDisableRequested, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.dash_turn_off)) }
         }
     }
 }
@@ -1555,9 +1571,10 @@ private fun DashboardModeSwitcher(mode: DashboardViewMode, onSelect: (DashboardV
         DashboardViewMode.TIMELINE to (Icons.Outlined.Timeline to stringResource(R.string.dash_view_timeline)),
         DashboardViewMode.GRID to (Icons.Outlined.GridView to stringResource(R.string.dash_view_grid)),
     )
-    Row(
-        Modifier.width(156.dp).clip(CircleShape).background(iosFill()).padding(3.dp).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    IosSegmentTrack(
+        count = choices.size,
+        selectedIndex = choices.indexOfFirst { it.first == mode },
+        modifier = Modifier.width(156.dp),
     ) {
         choices.forEach { (value, iconAndLabel) ->
             val selected = value == mode
@@ -1640,13 +1657,11 @@ private fun TaskGridCard(
     } else {
         Color(task.colorArgb.toInt())
     }
-    Card(
-        modifier = modifier.clip(MaterialTheme.shapes.extraLarge).combinedClickable(onClick = onEdit, onLongClick = onLongPress, role = Role.Button),
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    Box(
+        modifier
+            .clip(MaterialTheme.shapes.extraLarge)
+            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
+            .combinedClickable(onClick = onEdit, onLongClick = onLongPress, role = Role.Button),
     ) {
         Column(
             Modifier.fillMaxWidth().padding(MarbleSpacing.md),
@@ -1665,12 +1680,7 @@ private fun TaskGridCard(
                         .semantics(mergeDescendants = true) { contentDescription = task.title },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        if (task.isCompleted) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                        contentDescription = null,
-                        tint = if (task.isCompleted) accentColor else MaterialTheme.colorScheme.outline,
-                        modifier = Modifier.size(20.dp),
-                    )
+                    IosTick(checked = task.isCompleted, size = 24.dp, fill = accentColor)
                 }
                 Text(
                     task.title,
@@ -1707,10 +1717,10 @@ private fun TaskGridCard(
 }
 
 /**
- * The timeline layout for the countdowns: "now" on the leading edge, every countdown a stop on the
- * road. Tapping a stop opens the focus view; holding it opens the editor.
+ * The timeline layout for the countdowns: today at the start, every countdown a stop on the road. The
+ * road is part of the row, so it scrolls with its stops. Tapping a stop opens the focus view; holding it
+ * opens the editor.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CountdownRoad(
     countdowns: List<Task>,
@@ -1720,42 +1730,29 @@ private fun CountdownRoad(
     modifier: Modifier = Modifier,
 ) {
     val numeralMode = LocalNumeralMode.current
-    // "Now" comes from the screen's ticking state, not a fresh clock read mid-composition (D-8).
-    val nowEpoch = nowEpochMillis
     IosGroup(modifier) {
-        Box(Modifier.fillMaxWidth().padding(MarbleSpacing.lg)) {
-            Box(
-                Modifier
-                    .padding(top = 12.dp, start = 20.dp, end = 20.dp)
-                    .fillMaxWidth()
-                    .height(2.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.24f)),
-            )
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top,
-            ) {
-                RoadNode(
-                    title = stringResource(R.string.dash_days_today),
-                    detail = "",
-                    accent = MaterialTheme.colorScheme.tertiary,
-                    isNow = true,
-                    onClick = {},
-                    onLongPress = {},
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = MarbleSpacing.sm, vertical = MarbleSpacing.lg),
+            verticalAlignment = Alignment.Top,
+        ) {
+            RoadStop(title = stringResource(R.string.dash_days_today), days = null, first = true, last = countdowns.isEmpty())
+            countdowns.forEachIndexed { index, task ->
+                // "Now" comes from the screen's ticking state, not a fresh clock read mid-composition (D-8).
+                val due = task.dueAtEpochMillis ?: nowEpochMillis
+                val calendarDays = calendarDaysUntil(due, nowEpochMillis)
+                // Full days, as on the countdown above: 23 days and 18 hours are not 24 days here and 23 there.
+                val days = ((due - nowEpochMillis) / 86_400_000L).coerceAtLeast(1L)
+                RoadStop(
+                    title = task.title,
+                    // Today and tomorrow have a name.
+                    days = if (calendarDays > 1L) TextNormalizer.formatDigits(days.toString(), numeralMode) else null,
+                    near = daysLeftLabel(calendarDays).takeIf { calendarDays <= 1L },
+                    unit = stringResource(if (days == 1L) R.string.dash_road_one_day else R.string.dash_road_day),
+                    first = false,
+                    last = index == countdowns.lastIndex,
+                    onClick = { onOpenFocus(task) },
+                    onLongPress = { onEdit(task) },
                 )
-                countdowns.forEach { task ->
-                    val days = calendarDaysUntil(task.dueAtEpochMillis ?: nowEpoch, nowEpoch)
-                    RoadNode(
-                        title = task.title,
-                        detail = TextNormalizer.formatDigits(daysLeftLabel(days), numeralMode),
-                        accent = MaterialTheme.colorScheme.primary,
-                        isNow = false,
-                        onClick = { onOpenFocus(task) },
-                        onLongPress = { onEdit(task) },
-                    )
-                }
             }
         }
     }
@@ -1767,46 +1764,62 @@ internal fun calendarDaysUntil(due: Long, now: Long, zone: ZoneId = ZoneId.syste
     return ChronoUnit.DAYS.between(day(now), day(due)).coerceAtLeast(0L)
 }
 
-/** One stop on the countdown road: a node on the track with the title and the time left. */
+/** One stop on the countdown road: its piece of the road with the node, the days left and the title. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RoadNode(
+private fun RoadStop(
     title: String,
-    detail: String,
-    accent: Color,
-    isNow: Boolean,
-    onClick: () -> Unit,
-    onLongPress: () -> Unit,
+    days: String?,
+    first: Boolean,
+    last: Boolean,
+    near: String? = null,
+    unit: String = "",
+    onClick: (() -> Unit)? = null,
+    onLongPress: () -> Unit = {},
 ) {
+    val road = MaterialTheme.colorScheme.outlineVariant
+    val accent = MaterialTheme.colorScheme.primary
+    val ground = MaterialTheme.colorScheme.surface
     Column(
         Modifier
+            .width(if (first) 72.dp else 104.dp)
             .clip(MaterialTheme.shapes.medium)
-            .combinedClickable(onClick = onClick, onLongClick = onLongPress, role = Role.Button)
-            .padding(horizontal = 3.dp, vertical = 4.dp),
+            .then(if (onClick != null) Modifier.combinedClickable(onClick = onClick, onLongClick = onLongPress, role = Role.Button) else Modifier)
+            .padding(vertical = MarbleSpacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(MarbleSpacing.sm),
     ) {
-        Box(
-            Modifier
-                .size(if (isNow) 12.dp else 16.dp)
-                .clip(CircleShape)
-                .background(accent),
-        )
+        Canvas(Modifier.fillMaxWidth().height(16.dp)) {
+            val rtl = layoutDirection == LayoutDirection.Rtl
+            val centre = size.width / 2f
+            val start = if (first) centre else if (rtl) size.width else 0f
+            val end = if (last) centre else if (rtl) 0f else size.width
+            drawLine(road, Offset(start, size.height / 2f), Offset(end, size.height / 2f), 2.dp.toPx())
+            // The ring of today is open; the stops ahead are full.
+            drawCircle(accent, 7.dp.toPx())
+            if (first) drawCircle(ground, 4.5.dp.toPx())
+        }
+        if (days != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                CounterDigits(days, 22.dp, Modifier.alignByBaseline(), color = MaterialTheme.colorScheme.onSurface)
+                Text(
+                    unit,
+                    style = MarbleTextStyles.metaLabel,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.alignByBaseline(),
+                )
+            }
+        }
+        if (near != null) Text(near, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
             title,
             style = MarbleTextStyles.metaLabel,
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 96.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = MarbleSpacing.xs),
             textAlign = TextAlign.Center,
         )
-        if (detail.isNotBlank()) {
-            Text(
-                detail,
-                style = MarbleTextStyles.metaLabel,
-                color = accent,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-        }
     }
 }
 

@@ -140,9 +140,6 @@
     <string name="habit_widget_progress">امروز %1$s از %2$s</string>
     <string name="habit_widget_all_done">همهٔ امروز ختم شد ✓</string>
     <string name="habit_widget_streak">%1$s روز پیاپی</string>
-    <string name="habit_widget_slip">لغزش امروز</string>
-    <string name="habit_widget_clean">پاک</string>
-    <string name="habit_widget_open">رفتن به عادت‌ها</string>
     <string name="channel_habits">یادآوری عادت‌ها</string>
     <string name="channel_habits_description">یک یادآوری آرام برای هر عادت</string>
     <string name="habit_notification_title">%1$s · وقت عادت است</string>

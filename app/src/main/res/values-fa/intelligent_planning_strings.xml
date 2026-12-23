@@ -29,25 +29,13 @@
     <string name="review_advice_undated">برای یک کار بدون تاریخ، زمان بگذار و بگو چقدر طول می‌کشد.</string>
     <string name="review_advice_reduce">کمی جای نفس بگذار. هفتهٔ پیش رو از این هفته شلوغ‌تر است.</string>
     <string name="review_advice_keep">همین ریتم خوب است. برای کارهای پیش‌بینی‌نشده وقت خالی بگذار و هفتهٔ بعد دوباره سر بزن.</string>
-    <string name="notification_today_progress">امروز %1$d از %2$d انجام شده</string>
-    <string name="notification_overdue_count">%1$d عقب‌افتاده</string>
-    <string name="notification_today_count">%1$d کار برای امروز</string>
-    <string name="notification_next">کار بعدی</string>
-    <string name="notification_overdue">منتظر تو</string>
-    <string name="notification_occasions">مناسبت‌های امروز</string>
-    <string name="notification_more">%1$d مورد دیگر · باز کردن تقویم</string>
     <string name="notification_all_day">تمام‌روز</string>
-    <string name="notification_due_today">امروز · %1$s</string>
     <string name="notification_private">برای دیدن برنامهٔ خصوصی‌ات، ماربل‌دو را باز کن.</string>
-    <string name="notification_done_next">انجام شد</string>
-    <string name="notification_preview_hint">این پیش‌نمایش، کارت بازشده را در تمام عرضِ در دسترس نشان می‌دهد. اندازهٔ اعلان در حالت جمع‌شده را اندروید تعیین می‌کند.</string>
+    <string name="notification_preview_hint">روی یک روز بزن تا کارت همان روز را نشان دهد؛ در اعلان هم همین‌طور کار می‌کند و پس از کمی به امروز برمی‌گردد.</string>
     <string name="notification_reminder_detail">موعد: %1$s</string>
     <string name="notification_checklist">%1$d از %2$d مرحله انجام شده</string>
     <string name="planning_added_count">%1$d کار ساخته شد. با «برگرداندن» می‌توانی همه را برگردانی.</string>
     <string name="planning_save_failed">ذخیره نشد و کاری اضافه نشد. دوباره امتحان کن.</string>
     <!-- واژه‌های بازطراحی: یک واژه برای هر سطر، نه جمله. -->
-    <string name="notification_focus_next">بعدی</string>
-    <string name="notification_focus_overdue">عقب‌افتاده</string>
-    <string name="notification_progress_pair">%1$s از %2$s</string>
     <string name="notification_occasions_overflow">+%1$s</string>
 </resources>

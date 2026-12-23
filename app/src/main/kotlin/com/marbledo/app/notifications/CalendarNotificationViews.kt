@@ -1,58 +1,78 @@
 package com.marble098.marbledo.notifications
 
+import android.app.PendingIntent
 import android.content.Context
-import android.graphics.Bitmap
+import android.graphics.Typeface
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.StyleSpan
 import android.view.View
 import android.widget.RemoteViews
 import com.marble098.marbledo.R
 import com.marbledo.core.designsystem.MarbleContrast
-import com.marbledo.domain.model.AppThemeMode
+import java.time.LocalDate
 
 /**
- * The one place that turns [PersistentCalendarNotification.NotificationBoxContent] into the
- * framework-decorated rows of the ongoing notification.
+ * Turns a [NotificationCard] into the `RemoteViews` SystemUI draws.
  *
- * The card is a header with the date and a **state** ("۳ عقب‌افتاده" / "امروز"), the **tasks** with
- * when each one is due, and a short **digest** of the rest of the day whose rows are hidden one by
- * one when there is nothing to say. Which elements dress that skeleton is decided by the
- * [NotificationLook] the user picked, and this builder only ever touches the ids that look
- * declares: a `RemoteViews` action on a missing id aborts the whole apply and takes the row,
- * status-bar icon included, off the screen.
+ * A custom view fails all or nothing: an action on an id the layout does not have, or a widget outside
+ * the allowlist, drops the whole row with its status-bar icon. This builder therefore touches the ids
+ * that belong to one look only inside `if (look.…) { … }`, and the tests read this file and compare it
+ * with the eight layouts.
  *
- * **Colour is decided in one place.** A custom `RemoteViews` card is drawn inside SystemUI's
- * shade, which follows the wallpaper or the device theme, so the card paints its own plate and
- * states every text colour on top of it, all from one [NotificationPalette] derived from the app
- * theme and checked with [MarbleContrast].
+ * **Colour is decided in one place.** The card is drawn inside SystemUI's shade, which follows the
+ * wallpaper or the phone's own theme, so it paints its own plate and states every colour on top of it,
+ * all from one [NotificationPalette] that was checked with [MarbleContrast].
  *
- * **Only first-class actions.** Every colour is applied with `setTextColor`, `setImageViewResource`
- * or `setImageViewBitmap`; the reflective `setInt("setBackgroundColor")` / `setColorFilter` calls
- * that a locked-down SystemUI rejects are never used. Shapes that have to scale (plate, panel, pill,
- * hairlines) are shape drawables with a light and a dark twin; bitmaps are reserved for the few
- * shapes that carry the theme accent and survive stretching.
+ * **Only first-class actions.** Colours arrive through `setTextColor`, `setImageViewResource` and
+ * `setImageViewBitmap`, never through the reflective `setInt(…)` a locked-down SystemUI rejects.
  */
 internal object CalendarNotificationViews {
 
-    private fun layout(look: NotificationLook, expanded: Boolean, rtl: Boolean): Int = when (look) {
-        NotificationLook.MINIMAL -> if (expanded) {
-            if (rtl) R.layout.notification_minimal_expanded_rtl else R.layout.notification_minimal_expanded_ltr
-        } else {
-            if (rtl) R.layout.notification_minimal_compact_rtl else R.layout.notification_minimal_compact_ltr
-        }
-        NotificationLook.EDITORIAL -> if (expanded) {
-            if (rtl) R.layout.notification_editorial_expanded_rtl else R.layout.notification_editorial_expanded_ltr
-        } else {
-            if (rtl) R.layout.notification_editorial_compact_rtl else R.layout.notification_editorial_compact_ltr
-        }
-        NotificationLook.BANNER -> if (expanded) {
-            if (rtl) R.layout.notification_banner_expanded_rtl else R.layout.notification_banner_expanded_ltr
-        } else {
-            if (rtl) R.layout.notification_banner_compact_rtl else R.layout.notification_banner_compact_ltr
-        }
-        NotificationLook.CLASSIC -> if (expanded) {
-            if (rtl) R.layout.notification_classic_expanded_rtl else R.layout.notification_classic_expanded_ltr
-        } else {
-            if (rtl) R.layout.notification_classic_compact_rtl else R.layout.notification_classic_compact_ltr
-        }
+    /** What a tap on each part of the card does. */
+    class Taps(
+        val calendar: PendingIntent,
+        val habits: PendingIntent,
+        val finance: PendingIntent,
+        val day: (LocalDate) -> PendingIntent,
+        val task: (Long) -> PendingIntent,
+        val done: (Long) -> PendingIntent,
+    )
+
+    private class DayIds(val cell: Int, val name: Int, val mark: Int, val number: Int, val dot: Int)
+    private class TaskIds(val row: Int, val tick: Int, val title: Int, val meta: Int)
+    private class LineIds(val row: Int, val icon: Int, val text: Int, val meta: Int)
+
+    private val DAYS = listOf(
+        DayIds(R.id.notification_day_0, R.id.notification_day_0_name, R.id.notification_day_0_mark, R.id.notification_day_0_number, R.id.notification_day_0_dot),
+        DayIds(R.id.notification_day_1, R.id.notification_day_1_name, R.id.notification_day_1_mark, R.id.notification_day_1_number, R.id.notification_day_1_dot),
+        DayIds(R.id.notification_day_2, R.id.notification_day_2_name, R.id.notification_day_2_mark, R.id.notification_day_2_number, R.id.notification_day_2_dot),
+        DayIds(R.id.notification_day_3, R.id.notification_day_3_name, R.id.notification_day_3_mark, R.id.notification_day_3_number, R.id.notification_day_3_dot),
+        DayIds(R.id.notification_day_4, R.id.notification_day_4_name, R.id.notification_day_4_mark, R.id.notification_day_4_number, R.id.notification_day_4_dot),
+        DayIds(R.id.notification_day_5, R.id.notification_day_5_name, R.id.notification_day_5_mark, R.id.notification_day_5_number, R.id.notification_day_5_dot),
+        DayIds(R.id.notification_day_6, R.id.notification_day_6_name, R.id.notification_day_6_mark, R.id.notification_day_6_number, R.id.notification_day_6_dot),
+    )
+    private val TASKS = listOf(
+        TaskIds(R.id.notification_task_row, R.id.notification_task_tick, R.id.notification_task_title, R.id.notification_task_meta),
+        TaskIds(R.id.notification_task_second_row, R.id.notification_task_second_tick, R.id.notification_task_second_title, R.id.notification_task_second_meta),
+    )
+    private val OCCASIONS = LineIds(R.id.notification_occasions_row, R.id.notification_occasions_icon, R.id.notification_occasions_text, R.id.notification_occasions_meta)
+    private val PAYMENT = LineIds(R.id.notification_payment_row, R.id.notification_payment_icon, R.id.notification_payment_text, R.id.notification_payment_meta)
+    private val HABITS = LineIds(R.id.notification_habits_row, R.id.notification_habits_icon, R.id.notification_habits_text, R.id.notification_habits_meta)
+
+    /** Room beside the card on a phone: the shade's own margins and the padding of its content. */
+    private const val SHADE_MARGINS_DP = 72f
+
+    private fun layout(look: NotificationLook, rtl: Boolean): Int = when (look) {
+        NotificationLook.CLASSIC -> if (rtl) R.layout.notification_classic_rtl else R.layout.notification_classic_ltr
+        NotificationLook.MINIMAL -> if (rtl) R.layout.notification_minimal_rtl else R.layout.notification_minimal_ltr
+        NotificationLook.EDITORIAL -> if (rtl) R.layout.notification_editorial_rtl else R.layout.notification_editorial_ltr
+        NotificationLook.BANNER -> if (rtl) R.layout.notification_banner_rtl else R.layout.notification_banner_ltr
+    }
+
+    /** The first task in bold. It is a span because the same view also says that there is no task. */
+    private fun emphasized(title: String?): CharSequence? = title?.let {
+        SpannableString(it).apply { setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
     }
 
     private fun plateRes(dark: Boolean): Int =
@@ -61,157 +81,136 @@ internal object CalendarNotificationViews {
     private fun hairlineRes(dark: Boolean): Int =
         if (dark) R.drawable.notification_hairline_dark else R.drawable.notification_hairline_light
 
-    private fun stateMark(state: NotificationState): Int = when (state) {
-        NotificationState.OVERDUE -> R.drawable.ic_notification_warning
-        NotificationState.TODAY -> R.drawable.ic_stat_calendar_tasks
-        NotificationState.OCCASION -> R.drawable.ic_notification_occasion_star
-        NotificationState.QUIET -> R.drawable.ic_stat_calendar
-    }
-
     fun create(
         context: Context,
-        content: PersistentCalendarNotification.NotificationBoxContent,
-        badge: Bitmap?,
-        expanded: Boolean,
-        design: String = NotificationLook.CLASSIC.key,
-        rtl: Boolean = false,
-        accentColor: Int = 0,
-        palette: NotificationPalette? = null,
+        card: NotificationCard,
+        look: NotificationLook,
+        colors: NotificationPalette,
+        rtl: Boolean,
+        taps: Taps? = null,
     ): RemoteViews {
-        val look = NotificationLook.from(design)
-        val colors = palette ?: notificationPalette(context, AppThemeMode.AUTO, dark = systemIsDark(context))
-        val accent = if (accentColor != 0) accentColor else colors.accent.toInt()
-        val state = content.state
-        val stateHue = colors.stateHue(state).toInt()
+        val accent = colors.accent.toInt()
         val onAccent = colors.onAccent.toInt()
-
-        // The header's own ink: the plate's text, or the band's ink when the header is a band.
-        val headerInk = if (look.band) onAccent else colors.text.toInt()
-        // The state's word and mark. On a pill both take the state hue re-checked against the
-        // pill's fill; as a dot-and-word they take the hue checked against the plate; on the band
-        // the word is the band's ink and only the dot keeps the hue (lifted until it reads there).
+        val text = colors.text.toInt()
+        val muted = colors.muted.toInt()
+        val urgent = colors.overdue.toInt()
+        val state = card.state
+        val stateHue = colors.stateHue(state).toInt()
+        // The state's word and mark. On a pill both take the state's hue checked against the pill's
+        // own fill; as a dot and a word they take the hue checked against the plate; on the band the
+        // word is the band's ink and only the dot keeps the hue, lifted until it reads there.
         val stateInk = when {
             look.chipPill -> NotificationChipFills.ink(colors, state)
             look.band -> onAccent
             else -> stateHue
         }
-        val stateMarkColor = when {
+        val stateMark = when {
             look.chipPill -> stateInk
             look.band -> MarbleContrast.readable(stateHue, accent, MarbleContrast.UI_MINIMUM)
             else -> stateHue
         }
 
-        return RemoteViews(context.packageName, layout(look, expanded, rtl)).apply {
+        return RemoteViews(context.packageName, layout(look, rtl)).apply {
+            fun bitmap(id: Int, picture: android.graphics.Bitmap?) {
+                if (picture != null) setImageViewBitmap(id, picture)
+            }
+            fun show(id: Int, visible: Boolean) = setViewVisibility(id, if (visible) View.VISIBLE else View.GONE)
+            fun words(id: Int, value: CharSequence?, color: Int) {
+                setTextViewText(id, value ?: "")
+                setTextColor(id, color)
+            }
+
             // The plate first. Every colour below was checked against this fill.
             setImageViewResource(R.id.notification_card_plate, plateRes(colors.isDark))
-            setContentDescription(R.id.notification_root, content.accessibilityText(expanded))
+            setContentDescription(R.id.notification_root, card.spoken())
 
-            // ---- header: date, state ------------------------------------------------------
-            setTextViewText(R.id.notification_title, content.title)
-            setTextColor(R.id.notification_title, headerInk)
-            setTextViewText(R.id.notification_state_label, content.stateLabel)
-            setTextColor(R.id.notification_state_label, stateInk)
-            setTintedIcon(
-                context, R.id.notification_state_icon,
-                if (look.chipPill) stateMark(state) else R.drawable.ic_notification_state_dot,
-                stateMarkColor,
-            )
+            // ---- the header: the date, the state, the other calendars ------------------------------
+            words(R.id.notification_title, card.headline(look), if (look.band) onAccent else text)
+            words(R.id.notification_dates, card.otherDates, if (look.band) onAccent else muted)
+            words(R.id.notification_state_label, card.stateLabel, stateInk)
+            bitmap(R.id.notification_state_icon, NotificationArtwork.tintedVector(
+                context, if (look.chipPill) state.iconRes() else R.drawable.ic_notification_state_dot, stateMark,
+            ))
+            if (taps != null) setOnClickPendingIntent(R.id.notification_header, taps.calendar)
             if (look.chipPill) {
                 setImageViewResource(R.id.notification_state_chip_plate, NotificationChipFills.drawable(state, colors.isDark))
             }
             if (look.badge) {
-                if (badge != null) setImageViewBitmap(R.id.notification_badge, badge)
-                else setViewVisibility(R.id.notification_badge, View.GONE)
+                bitmap(R.id.notification_badge, NotificationCardArtwork.calendarTile(context, card.weekday, card.dayNumber, card.isHoliday, colors.isDark))
             }
-            if (look.band) {
-                // Three slices: the start and end caps are never scaled, the fill is flat. Which
-                // cap is on the left depends on the layout direction, not on the reading order.
-                NotificationArtwork.bandCap(context, accent, leading = !rtl)?.let { setImageViewBitmap(R.id.notification_band_start, it) }
-                NotificationArtwork.bandFill(context, accent)?.let { setImageViewBitmap(R.id.notification_band_fill, it) }
-                NotificationArtwork.bandCap(context, accent, leading = rtl)?.let { setImageViewBitmap(R.id.notification_band_end, it) }
+            if (look.numeral) {
+                bitmap(R.id.notification_numeral, NotificationCardArtwork.numeral(context, card.dayNumber, if (card.isHoliday) urgent else accent))
             }
             if (look.headerDivider) {
                 setImageViewResource(R.id.notification_header_divider, hairlineRes(colors.isDark))
             }
+            if (look.band) {
+                // Three slices: the caps are never scaled and the fill is flat. Which cap is on the
+                // left depends on the direction of the layout.
+                bitmap(R.id.notification_band_start, NotificationCardArtwork.bandCap(context, accent, left = !rtl))
+                bitmap(R.id.notification_band_fill, NotificationCardArtwork.bandFill(context, accent))
+                bitmap(R.id.notification_band_end, NotificationCardArtwork.bandCap(context, accent, left = rtl))
+            }
 
-            // ---- priority 1: the tasks ------------------------------------------------------
-            setTextViewText(R.id.notification_task_title, content.taskTitle ?: content.emptyTaskText)
-            setTextColor(R.id.notification_task_title, colors.text.toInt())
-            setTextViewText(R.id.notification_task_meta, content.taskMetaLine.orEmpty())
-            setTextColor(R.id.notification_task_meta, if (content.taskOverdue) colors.overdue.toInt() else colors.muted.toInt())
-            setViewVisibility(R.id.notification_task_meta, if (content.taskMetaLine == null) View.GONE else View.VISIBLE)
+            // ---- the strip: seven days, one of them on the card ------------------------------------
+            DAYS.zip(card.days).forEach { (ids, day) ->
+                words(ids.name, day.name, muted)
+                words(ids.number, day.number, if (day.isShown) onAccent else if (day.isHoliday) urgent else text)
+                if (day.isShown || day.isToday) bitmap(ids.mark, NotificationCardArtwork.dayMark(context, accent, filled = day.isShown))
+                setViewVisibility(ids.mark, if (day.isShown || day.isToday) View.VISIBLE else View.INVISIBLE)
+                bitmap(ids.dot, NotificationCardArtwork.dot(context, accent))
+                setViewVisibility(ids.dot, if (day.isBusy) View.VISIBLE else View.INVISIBLE)
+                setContentDescription(ids.cell, day.spoken)
+                if (taps != null) setOnClickPendingIntent(ids.cell, taps.day(day.date))
+            }
 
-            if (!expanded) return@apply
+            // ---- the tasks -----------------------------------------------------------------------
+            bitmap(R.id.notification_progress, NotificationCardArtwork.progress(
+                context, card.progress, accent, if (colors.isDark) NOTIFICATION_HAIRLINE_DARK.toInt() else NOTIFICATION_HAIRLINE_LIGHT.toInt(),
+                widthDp = (context.resources.configuration.screenWidthDp - SHADE_MARGINS_DP).coerceIn(240f, 480f), rtl = rtl,
+            ))
+            TASKS.forEachIndexed { index, ids ->
+                val task = card.tasks.getOrNull(index)
+                // Without a task the first row says so, and has nothing to tick.
+                show(ids.row, task != null || index == 0)
+                show(ids.tick, task != null)
+                words(ids.title, if (index == 0) emphasized(task?.title) ?: card.emptyText else task?.title, if (task != null) text else muted)
+                words(ids.meta, task?.due, if (task?.isLate == true) urgent else muted)
+                show(ids.meta, task?.due != null)
+                if (task != null) {
+                    bitmap(ids.tick, NotificationCardArtwork.tick(context, if (task.isLate) urgent else muted))
+                    setContentDescription(ids.tick, context.getString(R.string.notification_tick, task.title))
+                    if (taps != null) {
+                        setOnClickPendingIntent(ids.row, taps.task(task.id))
+                        setOnClickPendingIntent(ids.tick, taps.done(task.id))
+                    }
+                }
+            }
 
-            setViewVisibility(R.id.notification_task_second_row, if (content.secondTaskTitle == null) View.GONE else View.VISIBLE)
-            setTextViewText(R.id.notification_tasks_label, content.tasksLabel)
-            setTextColor(R.id.notification_tasks_label, accent)
-            setViewVisibility(R.id.notification_tasks_label, if (content.hasTask) View.VISIBLE else View.GONE)
-            setTextViewText(R.id.notification_task_second_title, content.secondTaskTitle.orEmpty())
-            setTextColor(R.id.notification_task_second_title, colors.text.toInt())
-            setViewVisibility(R.id.notification_task_second_title, if (content.secondTaskTitle == null) View.GONE else View.VISIBLE)
-            setTextViewText(R.id.notification_task_second_meta, content.secondTaskMetaLine.orEmpty())
-            setTextColor(R.id.notification_task_second_meta, if (content.secondTaskOverdue) colors.overdue.toInt() else colors.muted.toInt())
-            setViewVisibility(R.id.notification_task_second_meta, if (content.secondTaskMetaLine == null) View.GONE else View.VISIBLE)
-            setTextViewText(R.id.notification_tasks_summary, content.tasksSummary.orEmpty())
-            setTextColor(R.id.notification_tasks_summary, colors.muted.toInt())
-            setViewVisibility(R.id.notification_tasks_summary, if (content.hasTask && content.tasksSummary != null) View.VISIBLE else View.GONE)
-
-            // ---- priority 2: the digest, hidden row by row and whole on an empty day --------------
-            setViewVisibility(R.id.notification_digest_container, if (content.hasDigest) View.VISIBLE else View.GONE)
+            // ---- the digest, hidden row by row and whole on an empty day ---------------------------
+            show(R.id.notification_digest_container, card.lines.isNotEmpty())
             setImageViewResource(R.id.notification_digest_divider, hairlineRes(colors.isDark))
-
-            setViewVisibility(R.id.notification_occasions_row, if (content.hasOccasions) View.VISIBLE else View.GONE)
-            setTintedIcon(context, R.id.notification_occasions_icon, R.drawable.ic_notification_occasion_star, colors.occasion.toInt())
-            setTextViewText(R.id.notification_occasions_text, content.occasionsLine)
-            setTextColor(R.id.notification_occasions_text, colors.text.toInt())
-            setTextViewText(R.id.notification_occasions_meta, content.occasionsMeta.orEmpty())
-            setTextColor(R.id.notification_occasions_meta, colors.occasion.toInt())
-            setViewVisibility(R.id.notification_occasions_meta, if (content.occasionsMeta == null) View.GONE else View.VISIBLE)
-
-            setViewVisibility(R.id.notification_payment_row, if (content.hasPayment) View.VISIBLE else View.GONE)
-            setTintedIcon(context, R.id.notification_payment_icon, R.drawable.ic_notification_payment, accent)
-            setTextViewText(R.id.notification_payment_text, content.paymentLine)
-            setTextColor(R.id.notification_payment_text, colors.text.toInt())
-            setTextViewText(R.id.notification_payment_meta, content.paymentMeta.orEmpty())
-            setTextColor(R.id.notification_payment_meta, if (content.paymentOverdue) colors.overdue.toInt() else colors.muted.toInt())
-            setViewVisibility(R.id.notification_payment_meta, if (content.paymentMeta == null) View.GONE else View.VISIBLE)
-
-            setViewVisibility(R.id.notification_habits_row, if (content.hasHabits) View.VISIBLE else View.GONE)
-            setTintedIcon(context, R.id.notification_habits_icon, R.drawable.ic_notification_habit, accent)
-            setTextViewText(R.id.notification_habits_text, content.habitsLine)
-            setTextColor(R.id.notification_habits_text, colors.text.toInt())
-            setTextViewText(R.id.notification_habits_meta, content.habitsMeta.orEmpty())
-            setTextColor(R.id.notification_habits_meta, colors.muted.toInt())
-            setViewVisibility(R.id.notification_habits_meta, if (content.habitsMeta == null) View.GONE else View.VISIBLE)
-        }
-    }
-
-    /**
-     * `setInt("setColorFilter", …)` is reflective and can abort the row, so a mark that has to be
-     * in a semantic colour is shipped as a pre-tinted bitmap instead — drawn once per colour and
-     * cached by [NotificationArtwork.tintedVector].
-     */
-    private fun RemoteViews.setTintedIcon(context: Context, viewId: Int, drawableRes: Int, color: Int) {
-        NotificationArtwork.tintedVector(context, drawableRes, color)?.let { bitmap ->
-            setImageViewBitmap(viewId, bitmap)
+            fun line(ids: LineIds, line: NotificationLine?, icon: Int, fill: Int, valueInk: Int, tap: PendingIntent?) {
+                show(ids.row, line != null)
+                bitmap(ids.icon, NotificationCardArtwork.iconTile(context, icon, fill))
+                words(ids.text, line?.text, text)
+                words(ids.meta, line?.value, if (line?.isUrgent == true) urgent else valueInk)
+                show(ids.meta, line?.value != null)
+                if (line != null && tap != null) setOnClickPendingIntent(ids.row, tap)
+            }
+            line(OCCASIONS, card.occasions, R.drawable.ic_notification_occasion_star, NotificationTiles.OCCASION, colors.occasion.toInt(), taps?.calendar)
+            line(PAYMENT, card.payment, R.drawable.ic_notification_payment, NotificationTiles.PAYMENT, muted, taps?.finance)
+            line(HABITS, card.habits, R.drawable.ic_notification_habit, NotificationTiles.HABITS, muted, taps?.habits)
         }
     }
 }
 
 /**
- * The semantic state the header states, in the order the card prefers to talk about them.
- *
- * Public because it is a field of the public [PersistentCalendarNotification.NotificationBoxContent]:
- * a public data class cannot expose an `internal` type, and the Settings preview reads the state to
- * pick the same colours the shade paints.
+ * The tiles behind the white marks of the digest, one colour for each kind. They are shapes and not
+ * text, and each is dark enough for its white mark to stand out from it (3:1).
  */
-enum class NotificationState { OVERDUE, TODAY, OCCASION, QUIET }
-
-/** The mark that belongs to a state, for the pill of the classic look and the Settings preview. */
-internal fun NotificationState.iconRes(): Int = when (this) {
-    NotificationState.OVERDUE -> R.drawable.ic_notification_warning
-    NotificationState.TODAY -> R.drawable.ic_stat_calendar_tasks
-    NotificationState.OCCASION -> R.drawable.ic_notification_occasion_star
-    NotificationState.QUIET -> R.drawable.ic_stat_calendar
+internal object NotificationTiles {
+    const val OCCASION = 0xFF8E4EC6.toInt()
+    const val PAYMENT = 0xFF248A3D.toInt()
+    const val HABITS = 0xFFC93400.toInt()
 }

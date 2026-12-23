@@ -2,61 +2,74 @@
 
 ## Reading order
 
-A notification is a small planner, not a second app screen. It reads in this order in both Persian
-and English:
+A notification is a small planner, not a second app screen. Expanded, it answers four questions in
+this order, in both Persian and English:
 
-1. The weekday and Jalali date, with a labelled state, in one horizontal header. It is the card's
-   only date; Gregorian and lunar dates belong to the calendar screen.
-2. The next task, and *when* it is due at the end of the row. Today is a clock ("۱۳:۰۰"); any other
-   day is said in words ("دیروز", "۲ روز پیش", "فردا ۱۱:۰۰"), in the overdue colour when it is late.
-3. Expanded only: the heading with the number of open tasks and how much of today is done, and a
-   second task.
-4. Expanded only, below a hairline: the digest. It has **at most two** single-line rows, taken in
-   this order: today's occasions, a payment that is late or within three days, today's habits, and
+1. **What day is it?** The Jalali date with a labelled state in one row, and **the same day in the
+   Gregorian and the lunar calendar on a line of its own under it**. In one line with the Jalali date
+   the other two were cut to "قمری ۹ ج…" on every phone; in a line as wide as the card they fit.
+2. **What does the week look like?** Seven days from today. A dot means a task or a payment is due, a
+   red number is a holiday or a Friday, a disc marks the day on the card and a ring marks today.
+3. **What do I do next?** A line that fills as today's tasks are done, then up to two tasks. *When* is
+   at the end of the row: today is a clock ("۱۳:۰۰"), any other day is said in words ("دیروز",
+   "۲ روز پیش", "فردا ۱۱:۰۰"), in the overdue colour when it is late.
+4. **What else is there?** Below a hairline: the day's occasions, the nearest payment, the habits, or
    the next public holiday when a row is still free.
+
+The second and the fourth block share **four rows at most** (`MAX_ROWS`), and a first title of two
+lines counts as two. That keeps a full day at about 250dp, which is what SystemUI leaves between the
+row's header and its buttons; it cuts a taller card from the bottom, buttons first.
 
 The words never count hours. The card is redrawn when something changes and after midnight, so
 "in 3 hours" would be wrong most of the time it is on screen.
 
-The compact custom-content area on modern Android can be as short as 48dp. It therefore contains
-two single-line rows. The expanded card is about 190dp on a full day and 115dp on an empty one, in
-every look. Expanded content uses wrap-content heights, not a fixed-height box that clips larger
-fonts; the second task and each digest row disappear when empty, including their gaps.
+Collapsed, it is the platform's own row and not a custom layout: the date in three calendars as the
+title, the next task and when it is due as the text, the state in the header. It has no large icon,
+because that takes the width the three dates need. The same words are the fallback of the expanded card
+when the font is scaled over 1.15 or the screen is narrower than 360dp.
 
 The card is private on the lock screen: titles and amounts are replaced by a public version there.
 
-## Actions
+## What a tap does
 
-Finish, postpone and new task. Opening the task is what a tap on the card does. Without a task the
-card offers the calendar and a new task.
+- **A day of the strip** turns the card to that day in place, without opening the app. The collapsed
+  row and the status-bar number stay on today. After 90 seconds
+  (`PersistentCalendarNotificationWorker.RETURN_SECONDS`) the card goes back to today by itself, and
+  its first button does so at once.
+- **The circle of a task** ticks it off; its row opens the task.
+- **The header** and the occasion row open the calendar, the payment row opens finance, the habits row
+  opens the habits.
+- **The buttons**: finish, postpone and new task. On another day than today they are "back to today" and
+  "new task", which then starts on that day.
 
 ## Four looks, one information hierarchy
 
-- **Classic:** a day badge and a tonal state pill.
+- **Classic:** a calendar tile and a tonal state pill.
 - **Minimal:** plain text and a state dot.
-- **Editorial:** a larger expanded date and a masthead divider.
-- **Banner:** an accent-band header with the task rows on the card plate below.
+- **Editorial:** the day as one large number and a masthead divider.
+- **Banner:** an accent-band header with the rest on the card plate below.
 
-The banner's band has a fixed height (22dp compact, 38dp expanded). An ImageView reports the height
-of its bitmap when it is measured, so the cap bitmap must never be taller than the band: a 160dp cap
-once stretched the whole card to 341dp. `BAND_HEIGHT` in the generator and `BAND_CAP_HEIGHT_DP` in
-`NotificationArtwork.kt` are checked against each other.
+The banner's band is 54dp high. An ImageView reports the height of its bitmap when it is measured, so
+the cap bitmap must never be taller than the band: a 160dp cap once stretched the whole card to 341dp.
+`BAND_HEIGHT` in the generator and `BAND_CAP_HEIGHT_DP` in `NotificationCardArtwork.kt` are checked
+against each other, and so are the sizes of the other pictures.
 
 State words are checked against the surface they actually occupy. Rounded banner caps use
 fixed-width matrix slices, not a stretched rounded bitmap. All runtime colour changes use
-RemoteViews-supported image or text actions. The fallback layouts also carry explicit text colours.
+RemoteViews-supported image or text actions, and no image carries a tint in the layout: where a tint is
+honoured it wins over the picture the builder sets.
 
-`scripts/generate_notification_layouts.py` is the layout source of truth. All four looks have a
-compact/expanded and LTR/RTL pair. Generated XML is never edited directly. A zero-width weighted
-view may only be a direct child of a horizontal LinearLayout.
+`scripts/generate_notification_layouts.py` is the layout source of truth. All four looks have an
+LTR/RTL pair. Generated XML is never edited directly. A zero-width weighted view may only be a direct
+child of a horizontal LinearLayout.
 
 ## Settings preview
 
-The preview consumes the same content model, palette, state-ink policy and look flags as the
-notification. It mirrors the expanded row structure, including the digest. It is not a pixel screenshot of SystemUI: the device
-still supplies notification chrome, actions and available width. The hint below the preview makes
-that distinction explicit. Its clock refreshes immediately on resume and pauses in the background.
-The preview's spoken description uses the same reading order as the delivered notification.
+`NotificationPreviewCard.kt` draws the same `NotificationCard`, palette, pictures, state-ink policy and
+look flags as the notification, and its strip works too. It is not a pixel screenshot of SystemUI: the
+device still supplies notification chrome, actions and available width. Its clock refreshes immediately
+on resume and pauses in the background. The preview's spoken description uses the same reading order as
+the delivered notification.
 
 ## Responsive controls
 
@@ -71,12 +84,12 @@ The preview's spoken description uses the same reading order as the delivered no
 
 ## Verification
 
-Automated checks cover all sixteen generated layouts, RemoteViews widget/id/guard contracts,
-header/task/occasion row relationships, positive width allocation, metadata limits, optional-row
-visibility, bilingual direction parity, spoken collapsed/expanded content, control roles and
-responsive form structure. The compact geometry check counts every nested inset and gap with a
-conservative 1.5em line allowance at default font scale. It is a structural budget, **not** an
-Android renderer or an OEM compatibility certification.
+Automated checks cover all eight generated layouts, RemoteViews widget/id/guard contracts,
+header/strip/task/digest row relationships, positive width allocation, metadata limits, optional-row
+visibility, bilingual direction parity, spoken content, control roles and responsive form structure.
+The geometry check counts every nested inset and gap with a conservative 1.5em line allowance at default
+font scale. It is a structural budget, **not** an Android renderer or an OEM compatibility
+certification.
 
 Manual device acceptance matrix (not replaced by these tests):
 

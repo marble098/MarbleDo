@@ -13,7 +13,10 @@
     <string name="countdown_unit_day_one">روز</string>
     <string name="countdown_unit_days_inline">روز</string>
     <string name="countdown_unit_days">روز</string>
-    <string name="countdown_finished">رسیدیم! 🎉</string>
+    <string name="countdown_unit_hours">ساعت</string>
+    <string name="countdown_unit_minutes">دقیقه</string>
+    <string name="countdown_unit_seconds">ثانیه</string>
+    <string name="countdown_finished">رسیدیم!</string>
     <string name="countdown_disable">خاموش کردن این شمارش</string>
     <string name="countdown_theme_marble_orb">گوی مرمر</string>
     <string name="countdown_theme_aurora_veil">شفق قطبی</string>
@@ -71,4 +74,5 @@
     <string name="countdown_cancel">انصراف</string>
     <string name="countdown_past_error">زمانی در آینده انتخاب کن.</string>
     <string name="countdown_picker_title">انتخاب تاریخ و ساعت</string>
+    <string name="countdown_wait_done">%1$s٪ از راه رفته است</string>
 </resources>

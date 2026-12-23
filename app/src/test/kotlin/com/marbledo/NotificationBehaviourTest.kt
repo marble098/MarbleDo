@@ -140,7 +140,9 @@ class NotificationBehaviourTest {
         assertFalse(notification.contains(".setCustomContentView("))
         assertFalse(notification.contains(".setCustomHeadsUpContentView("))
         assertTrue(notification.contains(".setCustomBigContentView(expandedView)"))
-        assertTrue(notification.contains("NotificationCompat.BigTextStyle().bigText(detailedText)"))
+        assertTrue(notification.contains("NotificationCompat.BigTextStyle().setBigContentTitle(today.title).bigText(detailedText)"))
+        // The large icon would take the width the three dates need in the collapsed row.
+        assertFalse(notification.contains(".setLargeIcon("))
         assertTrue(notification.contains("configuration.fontScale <= 1.15f"))
         assertFalse(notification.contains(".setGroupSummary(true)"))
         assertTrue(notification.contains("manager.cancel(SUMMARY_TAG, NOTIFICATION_ID)"))
@@ -172,7 +174,11 @@ class NotificationBehaviourTest {
     @Test
     fun `the daily card can finish, postpone or add a task without opening a list`() {
         val card = read("PersistentCalendarNotification.kt")
-        val withTask = card.substringAfter("// At most three actions").substringBefore("} else {")
+        val branches = card.substringAfter("// At most three actions")
+        val anotherDay = branches.substringBefore("} else if (focus != null) {")
+        assertEquals(1, Regex("\\.addAction\\(").findAll(anotherDay).count())
+        assertTrue(anotherDay.contains("NotificationActions.showDay(localized, today.date)"), "another day must offer the way back")
+        val withTask = branches.substringAfter("} else if (focus != null) {").substringBefore("} else {")
         assertEquals(2, Regex("\\.addAction\\(").findAll(withTask).count())
         assertTrue(withTask.contains("NotificationActions.done("))
         assertTrue(withTask.contains("NotificationActions.snoozePicker("))

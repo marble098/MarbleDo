@@ -140,9 +140,6 @@
     <string name="habit_widget_progress">%1$s / %2$s today</string>
     <string name="habit_widget_all_done">Everything is done today</string>
     <string name="habit_widget_streak">%1$s day run</string>
-    <string name="habit_widget_slip">Slip today</string>
-    <string name="habit_widget_clean">Clean</string>
-    <string name="habit_widget_open">Open habits</string>
     <string name="channel_habits">Habit nudges</string>
     <string name="channel_habits_description">One quiet reminder per habit, at the time you chose</string>
     <string name="habit_notification_title">%1$s · time for your habit</string>

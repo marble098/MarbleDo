@@ -44,6 +44,7 @@ import com.marbledo.core.data.db.MarbleDatabase
 import com.marbledo.core.data.repository.RoomHabitRepository
 import com.marbledo.core.data.settings.SettingsRepository
 import com.marbledo.core.designsystem.MarblePalettes
+import com.marbledo.core.designsystem.hostReadsRightToLeft
 import com.marbledo.domain.model.AppSettings
 import com.marbledo.domain.model.AppThemeMode
 import com.marbledo.domain.model.Habit
@@ -108,7 +109,8 @@ class MarbleHabitWidget : GlanceAppWidget() {
         // Glance lays out in the system direction, but the widget must follow the language the
         // user chose inside the app: Persian is right-to-left, English is left-to-right.
         val isRtl = settings.languageTag == "fa"
-        val bodyAlignment = if (isRtl) TextAlign.End else TextAlign.Start
+        val mirrored = isRtl != hostReadsRightToLeft(context)
+        val bodyAlignment = if (mirrored) TextAlign.End else TextAlign.Start
         val rows = todays.take(MAX_WIDGET_ROWS)
         val hidden = (todays.size - rows.size).coerceAtLeast(0)
         val score = widgetContext.getString(
@@ -128,7 +130,7 @@ class MarbleHabitWidget : GlanceAppWidget() {
             .padding(4.dp)
             .background(ColorProvider(palette.backgroundTop))
             .cornerRadius(26.dp)
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .padding(16.dp)
         val root = if (openApp != null) base.clickable(openApp) else base
 
         provideContent {
@@ -136,7 +138,7 @@ class MarbleHabitWidget : GlanceAppWidget() {
                 Column(modifier = root) {
                     // The scoreboard: one number, one status word, one streak.
                     directionalRow(
-                        isRtl = isRtl,
+                        mirrored = mirrored,
                         modifier = GlanceModifier.fillMaxWidth(),
                         items = listOf(
                             {
@@ -144,7 +146,7 @@ class MarbleHabitWidget : GlanceAppWidget() {
                                     Text(
                                         text = widgetContext.getString(R.string.habit_widget_name),
                                         modifier = GlanceModifier.fillMaxWidth(),
-                                        style = TextStyle(color = ColorProvider(palette.accent), fontSize = 9.sp, fontWeight = FontWeight.Bold, textAlign = bodyAlignment),
+                                        style = TextStyle(color = ColorProvider(palette.accent), fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = bodyAlignment),
                                         maxLines = 1,
                                     )
                                     Spacer(GlanceModifier.height(1.dp))
@@ -157,7 +159,7 @@ class MarbleHabitWidget : GlanceAppWidget() {
                                     Text(
                                         text = status,
                                         modifier = GlanceModifier.fillMaxWidth(),
-                                        style = TextStyle(color = ColorProvider(palette.muted), fontSize = 10.sp, textAlign = bodyAlignment),
+                                        style = TextStyle(color = ColorProvider(palette.muted), fontSize = 12.sp, textAlign = bodyAlignment),
                                         maxLines = 1,
                                     )
                                 }
@@ -176,7 +178,7 @@ class MarbleHabitWidget : GlanceAppWidget() {
                                                 R.string.habit_widget_streak,
                                                 TextNormalizer.formatDigits(bestStreak.toString(), numeral),
                                             ),
-                                            style = TextStyle(color = ColorProvider(palette.accent), fontSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+                                            style = TextStyle(color = ColorProvider(palette.accent), fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
                                             maxLines = 1,
                                         )
                                     }
@@ -196,14 +198,14 @@ class MarbleHabitWidget : GlanceAppWidget() {
                             Text(
                                 text = widgetContext.getString(R.string.habit_widget_empty),
                                 modifier = GlanceModifier.fillMaxWidth(),
-                                style = TextStyle(color = ColorProvider(palette.onCard), fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = bodyAlignment),
+                                style = TextStyle(color = ColorProvider(palette.onCard), fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = bodyAlignment),
                                 maxLines = 1,
                             )
                             Spacer(GlanceModifier.height(3.dp))
                             Text(
                                 text = widgetContext.getString(R.string.habit_widget_empty_body),
                                 modifier = GlanceModifier.fillMaxWidth(),
-                                style = TextStyle(color = ColorProvider(palette.muted), fontSize = 11.sp, textAlign = bodyAlignment),
+                                style = TextStyle(color = ColorProvider(palette.muted), fontSize = 13.sp, textAlign = bodyAlignment),
                                 maxLines = 2,
                             )
                         }
@@ -216,7 +218,7 @@ class MarbleHabitWidget : GlanceAppWidget() {
                                 today = today,
                                 palette = palette,
                                 numeral = numeral,
-                                isRtl = isRtl,
+                                mirrored = mirrored,
                                 align = bodyAlignment,
                             )
                             Spacer(GlanceModifier.height(5.dp))
@@ -229,7 +231,7 @@ class MarbleHabitWidget : GlanceAppWidget() {
                                     TextNormalizer.formatDigits(hidden.toString(), numeral),
                                 ),
                                 modifier = GlanceModifier.fillMaxWidth(),
-                                style = TextStyle(color = ColorProvider(palette.muted), fontSize = 9.sp, textAlign = bodyAlignment),
+                                style = TextStyle(color = ColorProvider(palette.muted), fontSize = 12.sp, textAlign = bodyAlignment),
                                 maxLines = 1,
                             )
                         }
@@ -247,19 +249,19 @@ class MarbleHabitWidget : GlanceAppWidget() {
         today: LocalDate,
         palette: HabitPalette,
         numeral: NumeralMode,
-        isRtl: Boolean,
+        mirrored: Boolean,
         align: TextAlign,
     ) {
         val value = HabitAnalytics.valueOn(HabitAnalytics.entriesByDate(entries), today)
         val done = HabitAnalytics.isDone(habit, value)
         val isQuit = habit.kind == HabitKind.QUIT
         directionalRow(
-            isRtl = isRtl,
+            mirrored = mirrored,
             modifier = GlanceModifier
                 .fillMaxWidth()
                 .background(ColorProvider(palette.card))
                 .cornerRadius(14.dp)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = 10.dp, vertical = 4.dp),
             items = listOf(
                 {
                     Box(
@@ -281,14 +283,14 @@ class MarbleHabitWidget : GlanceAppWidget() {
                         Text(
                             text = habit.name,
                             modifier = GlanceModifier.fillMaxWidth(),
-                            style = TextStyle(color = ColorProvider(palette.onCard), fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = align),
+                            style = TextStyle(color = ColorProvider(palette.onCard), fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = align),
                             maxLines = 1,
                         )
                         if (habit.tracking == com.marbledo.domain.model.HabitTracking.COUNT && !isQuit) {
                             Text(
                                 text = TextNormalizer.formatDigits("$value/${habit.dailyTarget}", numeral),
                                 modifier = GlanceModifier.fillMaxWidth(),
-                                style = TextStyle(color = ColorProvider(palette.muted), fontSize = 9.sp, textAlign = align),
+                                style = TextStyle(color = ColorProvider(palette.muted), fontSize = 11.sp, textAlign = align),
                                 maxLines = 1,
                             )
                         }
@@ -296,11 +298,10 @@ class MarbleHabitWidget : GlanceAppWidget() {
                 },
                 { Spacer(GlanceModifier.width(6.dp)) },
                 {
+                    // The circle is small, the place to touch is not.
                     Box(
                         modifier = GlanceModifier
-                            .size(28.dp)
-                            .background(ColorProvider(if (isQuit && !done) palette.track else if (done) palette.accent else palette.track))
-                            .cornerRadius(14.dp)
+                            .size(44.dp)
                             .clickable(
                                 actionRunCallback<HabitToggleAction>(
                                     actionParametersOf(HABIT_ID_KEY to habit.id),
@@ -308,19 +309,27 @@ class MarbleHabitWidget : GlanceAppWidget() {
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = when {
-                                isQuit && !done -> "!"
-                                done -> "\u2713"
-                                else -> ""
-                            },
-                            style = TextStyle(
-                                color = ColorProvider(if (done) palette.backgroundTop else palette.onCard),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center,
-                            ),
-                        )
+                        Box(
+                            modifier = GlanceModifier
+                                .size(28.dp)
+                                .background(ColorProvider(if (isQuit && !done) palette.track else if (done) palette.accent else palette.track))
+                                .cornerRadius(14.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = when {
+                                    isQuit && !done -> "!"
+                                    done -> "\u2713"
+                                    else -> ""
+                                },
+                                style = TextStyle(
+                                    color = ColorProvider(if (done) palette.backgroundTop else palette.onCard),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                ),
+                            )
+                        }
                     }
                 },
             ),
@@ -328,19 +337,18 @@ class MarbleHabitWidget : GlanceAppWidget() {
     }
 
     /**
-     * Glance lays rows out in the device direction only, so when the app language is Persian the
-     * children are emitted in reverse order to mirror the in-app RTL layout; English keeps the
-     * natural left-to-right order.
+     * Glance lays rows out in the direction of the launcher. When the app speaks a language that reads
+     * the other way, the children are emitted in reverse order.
      */
     @androidx.compose.runtime.Composable
     private fun directionalRow(
-        isRtl: Boolean,
+        mirrored: Boolean,
         modifier: GlanceModifier = GlanceModifier,
         verticalAlignment: Alignment.Vertical = Alignment.Vertical.CenterVertically,
         items: List<@Composable RowScope.() -> Unit>,
     ) {
         Row(modifier = modifier, verticalAlignment = verticalAlignment) {
-            (if (isRtl) items.asReversed() else items).forEach { item -> item() }
+            (if (mirrored) items.asReversed() else items).forEach { item -> item() }
         }
     }
 
